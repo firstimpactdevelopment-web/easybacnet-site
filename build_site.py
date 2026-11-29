@@ -78,6 +78,17 @@ GA_MEASUREMENT_ID = "G-BH9W9B8YRJ"
 # Google's own certified CMP (AdSense > Privacy & messaging > GDPR message).
 ADSENSE_CLIENT = "ca-pub-8667608030467156"
 
+# USB-C Ethernet adapter we have tested on a phone. Guides insert it with {{ADAPTER}};
+# change it here only. Results per adapter: ../docs/usb-ethernet-adapters.md (app repo).
+ADAPTER_NAME = "Amazon Basics Aluminum USB-C to RJ45 Gigabit Ethernet Adapter (UTC-GE-AL)"
+ADAPTER_URL = "https://www.amazon.com/dp/B08989MYQ2"
+ADAPTER_HTML = (
+    'We test with the <a href="%s" rel="nofollow noopener" target="_blank">%s</a>. '
+    'A link light only means you are plugged in: check that the phone&rsquo;s IP address is in '
+    'the same range as the controllers (<a href="subnets.html">why the switch can give you the wrong network</a>).'
+    % (ADAPTER_URL, ADAPTER_NAME)
+)
+
 # GA4 with Consent Mode v2 + the AdSense loader. Analytics storage defaults to
 # DENIED and only loads gtag/config after the visitor accepts the cookie banner
 # (GDPR/ePrivacy). Ad consent is left to Google's CMP, so no ad_* default here
@@ -263,6 +274,8 @@ def screenshot_block(slug, prefix):
 def page(slug, title, question, answer_html, body_html, related, description,
          published=None, updated=None):
     """One guide page: semantic HTML plus FAQPage JSON-LD."""
+    answer_html = answer_html.replace("{{ADAPTER}}", ADAPTER_HTML)
+    body_html = body_html.replace("{{ADAPTER}}", ADAPTER_HTML)
     prefix = "../" if slug.startswith("guides/") else ""
     rel = ""
     if related:
@@ -567,6 +580,7 @@ GUIDES.append(dict(
 
 GUIDES.append(dict(
     slug="guides/how-to-find-your-bacnet-points-list",
+    updated="2026-11-27",
     title="How do I find my BACnet IP points list? | Easy BACnet",
     question="How do I find my BACnet IP points list?",
     description="Five ways to get a BACnet IP points list: contractor submittals, a BMS export, the manufacturer's published list, a network scan, or reading Object_List.",
@@ -618,7 +632,7 @@ GUIDES.append(dict(
   USB-C Ethernet adapter into the controls switch (or join the controls Wi-Fi if the
   site has one), tap <strong>Scan for Devices</strong>, then <strong>Export
   Results</strong>. It reads every point on each device it found and builds an Excel
-  spreadsheet (<code>.xlsx</code>) you can email from the phone.</p>
+  spreadsheet (<code>.xlsx</code>) you can email from the phone. {{ADAPTER}}</p>
 
   <h2>5. Read Object_List directly</h2>
   <p>If you're writing your own tooling: every device object has an
@@ -634,8 +648,9 @@ GUIDES.append(dict(
   BACnet does both, and stops auto-loading at 2,000 objects on very large devices.</p>
 
   <h2>If the scan finds nothing</h2>
-  <p>That's common, and it's almost always the network rather than the controllers.
-  See <a href="why-cant-i-find-my-bacnet-devices.html">why can't I find my BACnet IP devices</a>.</p>
+  <p>That's common. Start by confirming your phone or laptop is on the same network as
+  the controllers before looking at the controllers themselves; the steps are in
+  <a href="why-cant-i-find-my-bacnet-devices.html">why can't I find my BACnet IP devices</a>.</p>
 """,
     related=[
         ("bacnet-points-lists/index", "Free BACnet points lists by manufacturer"),
@@ -844,6 +859,7 @@ Technical contact: [name, email].</code></pre>
 
 GUIDES.append(dict(
     slug="guides/why-cant-i-find-my-bacnet-devices",
+    updated="2026-11-27",
     title="Why can't I find my BACnet IP devices? | Easy BACnet",
     question="Why can't I find my BACnet IP devices?",
     description="Why a BACnet IP scan finds nothing, in plain terms: usually the wrong network, or BACnet IP is turned off in the device. How to tell which and fix it.",
@@ -864,7 +880,7 @@ GUIDES.append(dict(
   on the building's Wi-Fi isn't enough. Ask whoever runs the site which network the
   controls are on. If there's no controls Wi-Fi, plug in: a USB-C Ethernet adapter
   into a spare port on the controls switch (often inside the JACE or supervisory
-  panel) gets you there.</p>
+  panel) gets you there. {{ADAPTER}}</p>
   <p>A quick check: Easy BACnet shows your phone's IP address on the scan screen.
   Compare it with a controller's IP from its label, its display or the site drawings.
   On most sites the first three numbers should match: a phone on 10.20.30.250 can find
@@ -948,7 +964,80 @@ GUIDES.append(dict(
 ))
 
 GUIDES.append(dict(
+    slug="guides/usb-ethernet-adapter-for-bacnet",
+    title="Which USB-C Ethernet adapter works for BACnet IP? | Easy BACnet",
+    updated="2026-11-27",
+    question="Which USB-C Ethernet adapter works with Easy BACnet?",
+    description="The USB-C Ethernet adapter we test Easy BACnet with, which adapter chips Android phones usually support, and how to check you landed on the controls network.",
+    answer_html="""<p>We test Easy BACnet with the
+    <a href="%(url)s" rel="nofollow noopener" target="_blank">%(name)s</a>. Most adapters
+    built on a Realtek (RTL8152, RTL8153, RTL8156) or ASIX (AX88179, AX88772) chip work too,
+    because most Android phones include drivers for those. Your phone has to recognize the
+    adapter, though: when it does, the app's network card says <em>Ethernet (USB
+    adapter)</em>. Plugging in only gets you a link. You still need an IP address on the same
+    network as the controllers.</p>""" % dict(url=ADAPTER_URL, name=ADAPTER_NAME),
+    body_html="""
+  <h2>Tested adapters</h2>
+  <table>
+    <tr><th>Adapter</th><th>Chip</th><th>Phone</th><th>Result</th></tr>
+    <tr><td><a href="%(url)s" rel="nofollow noopener" target="_blank">%(name)s</a></td><td>ASIX AX88179A</td><td>Google Pixel 9 Pro XL</td><td>Works: scan, points, writes, remotes, control panels and the Device Emulator all ran over the cable</td></tr>
+  </table>
+  <p>We add adapters to this table as we test them.</p>
+
+  <h2>Will my adapter work?</h2>
+  <p>It depends on the phone more than the app. Android only sees an adapter if the phone
+  ships with a driver for the chip inside it, and you can't add one yourself. Easy BACnet
+  uses whatever wired connection Android gives it, so if your phone recognizes the adapter,
+  the app works with it.</p>
+  <ul>
+    <li><strong>Usually fine:</strong> adapters with a Realtek RTL8152 / RTL8153 / RTL8156 or
+    ASIX AX88179 / AX88772 chip. Most name-brand USB-C Ethernet adapters and the Ethernet
+    port on most USB-C hubs use one of these. The product listing usually names the chip.</li>
+    <li><strong>Often not:</strong> very cheap adapters with less common chips (for example
+    CoreChip SR9900 or Davicom DM9601). Many phones have no driver for them.</li>
+    <li><strong>Check before site day.</strong> Plug it in at home or the office and look at
+    the network card in Easy BACnet. <em>Ethernet (USB adapter)</em> means the phone
+    accepted it. Still showing Wi-Fi with the cable in means it didn't.</li>
+  </ul>
+
+  <h2>Plugged in is not the same as on the network</h2>
+  <p>A link light on the switch only means the cable is connected. Which network you land
+  on depends on the port's VLAN and the IP address you get. Many buildings run the office,
+  cameras, guest Wi-Fi and controls on one switch, on separate networks. A scan only finds
+  devices on the network the phone is actually on.</p>
+  <p>The quick check: Easy BACnet shows the phone's IP address on the network card.
+  Compare it with a controller's address from its label, display or the drawings. On most
+  sites the first three numbers should match (phone 10.20.30.250, controller 10.20.30.12).
+  If they don't, you're on the wrong network. See <a href="subnets.html">what is a subnet,
+  and why doesn't the switch give me the right one?</a></p>
+
+  <h2>Getting an IP address</h2>
+  <p>If the controls network has DHCP, the phone gets an address by itself within a few
+  seconds. Many controls networks don't. Then you need a free static address in the
+  controls range from the controls contractor, and a phone that lets you set one on a USB
+  Ethernet adapter. Not every Android phone does, so check yours before you go. If the
+  app says <em>Ethernet has no IP address</em>, this is why.</p>
+
+  <h2>What to expect when you plug in</h2>
+  <ul>
+    <li>Some phones drop Wi-Fi while the adapter is in. That's normal, and Easy BACnet uses
+    the wired connection first anyway.</li>
+    <li>Easy BACnet speaks BACnet IP only. The adapter doesn't connect to an MS/TP (RS-485)
+    trunk. See <a href="does-easy-bacnet-support-mstp-rs485.html">does Easy BACnet support
+    MS/TP?</a></li>
+    <li>Your phone has one USB-C port, so it can't charge while the adapter is in, unless you use
+    a hub with power pass-through.</li>
+  </ul>""" % dict(url=ADAPTER_URL, name=ADAPTER_NAME),
+    related=[
+        ("guides/subnets", "Why am I on the wrong network even though I'm plugged into the switch?"),
+        ("guides/why-cant-i-find-my-bacnet-devices", "Why can't I find my BACnet IP devices?"),
+        ("guides/how-to-use-easy-bacnet", "How do I scan for my BACnet points list?"),
+    ],
+))
+
+GUIDES.append(dict(
     slug="guides/subnets",
+    updated="2026-11-27",
     title="What is a subnet? BACnet/IP discovery | Easy BACnet",
     question="Why am I on the wrong network even though I'm plugged into the switch?",
     description="A switch port doesn't mean you're on the controls network. What a subnet is, why a port hands you the wrong one (VLANs, DHCP), and how to fix it.",
@@ -1001,7 +1090,7 @@ GUIDES.append(dict(
   <ul>
     <li><strong>Use a controls switch port.</strong> Most controls panels and JACE
     enclosures have a small switch with a spare port. A USB-C Ethernet adapter on the
-    phone gets you onto it.</li>
+    phone gets you onto it. {{ADAPTER}}</li>
     <li><strong>Get an address.</strong> If the controls VLAN has DHCP you'll get one
     automatically. If not, ask the controls contractor for a free static IP address in
     that range (an address like 10.20.30.250 that nothing else uses). Not
@@ -1057,22 +1146,26 @@ GUIDES.append(dict(
     <tr><td>3, 4, 7, 9&ndash;16</td><td>Available; each vendor and integrator uses them their own way</td></tr>
   </table>
 
-  <p>Head-ends and programs use different slots. Operator overrides from a front end
-  usually land at 8, and control logic and schedules commonly write somewhere in the
-  9&ndash;16 range. A WriteProperty that carries no priority goes to 16. Agree a
-  priority with any integrator before they command anything.</p>
+  <p>Outside the slots the standard names, which slot is used for what is decided
+  site by site. The controls contractor or the building's controls standard sets it,
+  and the head-end, the programs, the schedules and any integration usually each have
+  their own. A WriteProperty that carries no priority goes to 16. Before anyone
+  commands anything, find out from whoever manages the controls which slot is theirs
+  to use.</p>
 
   <h2>Why the point is stuck</h2>
   <p>Someone wrote at a priority and never released it. The usual suspects:</p>
   <ul>
-    <li>A tech overrode a point at 8 during a service call and left it.</li>
+    <li>A tech overrode a point during a service call and never released it.</li>
     <li>A graphic has an override button but no obvious release.</li>
     <li>An integration that commands points stopped running and left its last value
     in place.</li>
   </ul>
-  <p>Read the priority array to see which slot is active. Priority 8 is almost
-  always someone with a tool or a front-end override. 1, 2, 5 or 6 belongs to a
-  safety or equipment-protection function: leave it alone and find out why.</p>
+  <p>Read the priority array to see which slot is active, then find out who uses
+  that slot on this site; the controls contractor or the site's standard will know.
+  The standard reserves 1 and 2 for life safety, 5 for critical equipment control and
+  6 for minimum on/off, so if one of those is holding the point, find out why before
+  anything is released.</p>
   <p>A related case: the program is still writing at its usual slot, but a higher
   slot is outranking it. The logic looks broken when it isn't. Clearing the higher
   slot puts it back in control.</p>
@@ -1253,7 +1346,7 @@ GUIDES.append(dict(
 GUIDES.append(dict(
     slug="guides/how-to-use-easy-bacnet",
     title="How to Scan for Your BACnet Points List | Easy BACnet",
-    updated="2026-11-21",
+    updated="2026-11-27",
     question="How do I scan for my BACnet points list?",
     description="Step by step: get on the controls network, scan for BACnet IP devices, check their points, and share the whole lot as an Excel report from your phone.",
     answer_html="""<p>Get the phone onto the same network as the building controls
@@ -1271,7 +1364,7 @@ GUIDES.append(dict(
     its own VLAN or a flat network behind the supervisory controller, not on the
     office Wi-Fi. The usual way in is a USB-C Ethernet adapter plugged into a spare
     port on the controls switch (often in the JACE or supervisory panel), with a static
-    IP in the controls range or DHCP if that VLAN has it. If the site has a Wi-Fi access
+    IP in the controls range or DHCP if that VLAN has it. {{ADAPTER}} If the site has a Wi-Fi access
     point on the controls network, that works too. Guest Wi-Fi or mobile data will find
     nothing. See <a href="why-cant-i-find-my-bacnet-devices.html">why can't I find my
     BACnet devices?</a> if the scan comes back empty.</li>
@@ -1426,8 +1519,8 @@ GUIDES.append(dict(
     description="Turn on write mode, choose a priority, confirm the write, then the part people forget: release the point back to automatic control before you leave.",
     answer_html="""<p>In <strong>Easy BACnet Mode</strong>, open the menu (three dots),
     tap <strong>Write mode</strong> and accept the warning. Open the point, tap
-    <strong>Write Value</strong>, enter the new value, leave the priority at
-    <strong>8</strong> unless the site uses something else, tap
+    <strong>Write Value</strong>, enter the new value, set the priority to the slot
+    the site uses (the controls contractor can tell you which), tap
     <strong>Review&hellip;</strong>, check the summary, then <strong>Write it</strong>.
     When you are done, tap <strong>Release to Auto</strong> on the same point. A BACnet
     command does not expire; if you don't release it, the point stays where you left it
@@ -1454,8 +1547,8 @@ GUIDES.append(dict(
     <li><strong>Commanded At</strong> &mdash; the highest priority currently holding
     the point. <em>Not commanded &mdash; following its own program</em> means every
     slot in the priority array is empty and the point is sitting at its relinquish
-    default. <em>Priority 8 (68)</em> means a value of 68 is in slot 8 and is in
-    control.</li>
+    default. A priority number with a value in brackets means that value is sitting
+    in that slot and is in control.</li>
     <li><strong>Falls Back To</strong> &mdash; the relinquish default: what the point
     goes to once every slot is released.</li>
   </ul>
@@ -1470,13 +1563,15 @@ GUIDES.append(dict(
   <h2>Step 3 &mdash; Write</h2>
   <p>Tap <strong>Write Value</strong>. Enter the new value; for a binary point you
   pick <em>Active (On)</em> or <em>Inactive (Off)</em> from a list instead of typing.
-  Choose a <strong>Priority</strong>. The default, <strong>8</strong>, is
-  <em>Manual Operator</em> in the BACnet standard and is what most front ends use for
-  operator overrides. Leave it there unless the site's standard says otherwise, and
-  stay away from 1 and 2, which are reserved for life safety.</p>
-  <p>Priority slots don't belong to anyone. If Commanded At already shows priority 8,
-  that may be an override someone left from the head-end; writing at 8 replaces their
-  value, and releasing 8 clears it. Note what was there before you touch it.</p>
+  Then set the <strong>Priority</strong>. The field comes filled in so it is never
+  blank, but which slot a manual command belongs in is the site's decision, not the
+  app's: the controls contractor, the building's controls standard or whoever manages
+  the system will know. If nobody can tell you, find out before you write. (For
+  reference, the BACnet standard reserves 1 and 2 for life safety.)</p>
+  <p>Priority slots don't belong to anyone. If Commanded At already shows the slot
+  you're about to use, that may be an override someone left from the head-end; writing
+  to that slot replaces their value, and releasing it clears theirs too. Note what was
+  there before you touch it.</p>
   <p>Tap <strong>Review&hellip;</strong>. The <em>Confirm write</em> summary shows the
   point, the device, the old value, the new value and the priority. Tap <strong>Write
   it</strong>. The app sends the write, waits for the acknowledgement, then re-reads
@@ -1499,7 +1594,7 @@ GUIDES.append(dict(
   <em>Falls Back To</em> value if the array is empty, and <strong>Commanded
   At</strong> should read <em>Not commanded</em> again.</p>
   <div class="callout">
-  <p>A supply fan commanded on at priority 8 and never released keeps running until
+  <p>A supply fan commanded on and never released keeps running until
   someone finds the override, which can be months. Releasing is part of the job, not
   an extra.</p>
   </div>
@@ -1613,7 +1708,8 @@ GUIDES.append(dict(
     <li><strong>Width</strong> &mdash; 1 to 4 columns (setpoints and multi-state pickers need
     at least 2).</li>
     <li><strong>Write priority</strong> &mdash; the BACnet priority (1&ndash;16) its writes and
-    releases use. 8 (Manual Operator) is the default; see
+    releases use. Set it to the slot the site uses for this kind of command; the
+    controls contractor or site standard decides that. See
     <a href="bacnet-priority-and-stuck-overrides.html">BACnet priority</a>.</li>
     <li><strong>Colour</strong> &mdash; Theme default, Blue, Green (running / normal), Amber
     (caution) or Red (stops equipment).</li>
@@ -1820,7 +1916,7 @@ GUIDES.append(dict(
 
   <h2>Step 5 &mdash; Configure each control</h2>
   <p><strong>Tap</strong> a control to open its options: <strong>Rename control</strong>,
-  <strong>Width</strong>, <strong>Write priority</strong> (1&ndash;16, default 8),
+  <strong>Width</strong>, <strong>Write priority</strong> (1&ndash;16, the slot the site uses),
   <strong>Step size</strong> for a setpoint, <strong>Value to send</strong> for a button,
   <strong>State names</strong> for a multi-state (one per line, first line = state 1),
   <strong>Change device</strong> when the panel has several devices, <strong>Colour</strong>,
@@ -2340,7 +2436,7 @@ GUIDES.append(dict(
 GUIDES.append(dict(
     slug="guides/bacnet-scanner-app-android",
     title="BACnet IP scanner app for Android | Easy BACnet",
-    updated="2026-11-22",
+    updated="2026-11-27",
     question="Is there a BACnet IP scanner app for Android?",
     description="Yes. How to discover, read and command BACnet/IP devices from an Android phone, what a phone can and cannot reach, and the subnet and MS/TP catches.",
     answer_html="""<p>Yes. <a href="../index.html">Easy BACnet</a> is an Android app that
@@ -2360,7 +2456,7 @@ GUIDES.append(dict(
   <h2>Getting on the network</h2>
   <p>Controls networks are rarely on the building Wi-Fi. The usual way in is a spare port on
   the controls switch, or the BAS VLAN at an IT closet, with the adapter set to a static IP
-  in the controls range (or DHCP, if that VLAN has it). A scan only covers the network
+  in the controls range (or DHCP, if that VLAN has it). {{ADAPTER}} A scan only covers the network
   the phone is on, so a phone on guest Wi-Fi or the office network finds nothing. See <a href="why-cant-i-find-my-bacnet-devices.html">why can't I find
   my BACnet IP devices?</a> and <a href="subnets.html">what is a subnet, and why doesn't
   the switch give me the right one?</a></p>
@@ -2380,8 +2476,8 @@ GUIDES.append(dict(
 
   <h2>Reading is safe; writing has rails</h2>
   <p>Discovering and reading change nothing on the equipment. Writing is off every time the
-  app starts and has to be turned on from the menu. Each write goes out at a priority you
-  pick (8, Manual Operator, by default), the point is read back afterwards so you can see
+  app starts and has to be turned on from the menu. Each write goes out at the priority you
+  set (which slot to use is the site's call), the point is read back afterwards so you can see
   which priority is in command, and <strong>Release to Auto</strong> writes NULL to the
   priority slot holding the point (you pick it if several are held) to hand it back. See
   <a href="bacnet-priority-and-stuck-overrides.html">BACnet priority and stuck
@@ -2422,6 +2518,7 @@ GUIDES.append(dict(
 
 GUIDES.append(dict(
     slug="guides/read-bacnet-values-from-phone",
+    updated="2026-11-27",
     title="How to read BACnet values from a phone | Easy BACnet",
     question="How do I read BACnet values from a phone?",
     description="Step by step: join the controls network, discover BACnet IP devices, then open a point and read its live value, units and status on an Android phone.",
@@ -2437,7 +2534,7 @@ GUIDES.append(dict(
   <ul>
     <li><strong>Your phone on the controls network.</strong> Usually that means a USB-C
     Ethernet adapter plugged into the controls switch (in a JACE or supervisory panel, or the
-    BAS VLAN), with a static IP in the controls range or DHCP if that VLAN has it. A few sites
+    BAS VLAN), with a static IP in the controls range or DHCP if that VLAN has it. {{ADAPTER}} A few sites
     have a controls Wi-Fi network. Guest Wi-Fi or mobile data reaches nothing. See
     <a href="why-cant-i-find-my-bacnet-devices.html">why can't I find my
     BACnet IP devices?</a> and <a href="subnets.html">the subnet guide</a> if the scan
@@ -2645,8 +2742,8 @@ GUIDES.append(dict(
   no priority is stored at priority 16, the lowest; it is accepted but may be outranked. That
   is the &ldquo;I wrote it and nothing changed&rdquo; case, covered in
   <a href="bacnet-value-does-not-change-when-written.html">why doesn't my BACnet
-  value change when I write to it?</a> Easy BACnet always sends a priority (8 by
-  default).</p>
+  value change when I write to it?</a> Easy BACnet always sends the priority you
+  set.</p>
 """,
     related=[
         ("guides/how-to-write-to-a-bacnet-point", "How do I write to a BACnet point?"),
@@ -2678,8 +2775,8 @@ GUIDES.append(dict(
 
   <h2>Case 1 &mdash; the value did not change</h2>
   <p>A commandable point has a 16-slot priority array and follows the highest-priority slot
-  that is not NULL (1 is highest). If something holds slot 5 and you write at slot 8, your
-  value is stored but the point keeps following slot 5. <strong>Commanded At</strong> shows
+  that is not NULL (1 is highest). If something holds a lower-numbered slot than the one you
+  wrote, your value is stored but the point keeps following that slot. <strong>Commanded At</strong> shows
   the winning priority and its value.</p>
 {{fig:priority}}
   <p>Two things to check:</p>
@@ -2687,11 +2784,12 @@ GUIDES.append(dict(
     <li><strong>Which slot is winning?</strong> By the standard, 1 and 2 are manual and
     automatic life safety, 5 is critical equipment control, and 6 is minimum on/off (a
     fan's minimum run time holding a Binary Output, for example). If one of those holds the
-    point there is usually a reason; leave it until you know what it is. Anything else above
-    8 may be a head-end, a sequence, or an override another tech left behind.</li>
+    point there is usually a reason; leave it until you know what it is. Any other slot may
+    be a head-end, a sequence, or an override another tech left behind; the site's controls
+    contractor can tell you who uses which.</li>
     <li><strong>Did your write carry a priority?</strong> A WriteProperty with no priority
-    lands at 16, the lowest, so almost anything outranks it. Easy BACnet always sends one
-    (8 by default); some other tools and scripts do not.</li>
+    lands at 16, the lowest, so almost anything outranks it. Easy BACnet always sends the
+    one you set; some other tools and scripts do not.</li>
   </ul>
   <p>Usually the right fix is to <strong>release</strong> the slot that should not be held
   (write NULL at that priority) so the point goes back to its program, rather than writing
@@ -2746,6 +2844,7 @@ GUIDES.append(dict(
 
 GUIDES.append(dict(
     slug="guides/export-bacnet-points-to-csv",
+    updated="2026-11-27",
     title="Export BACnet IP points to Excel or CSV | Easy BACnet",
     question="How do I export a BACnet IP points list to Excel or CSV, and what is an EDE file?",
     description="Scan a building from your phone and export every BACnet IP device and point as an Excel spreadsheet to share or save as CSV. Plus how EDE files differ.",
@@ -2770,7 +2869,7 @@ GUIDES.append(dict(
   <h2>Step by step: collect and export from a phone</h2>
   <ol>
     <li><strong>Get on the controls network.</strong> Usually a USB-C Ethernet adapter into
-    the controls switch or BAS VLAN, with an IP in the controls range.</li>
+    the controls switch or BAS VLAN, with an IP in the controls range. {{ADAPTER}}</li>
     <li><strong>Scan.</strong> Open Easy BACnet, tap <strong>Easy BACnet Mode</strong>, then
     <strong>Scan for Devices</strong>. Wait for <em>Success! Found N device(s)</em> (up to a
     minute). For controllers on other subnets, add them with menu &rarr; <strong>Add device
@@ -2890,7 +2989,7 @@ GUIDES.append(dict(
     <tr><th>The symptom</th><th>Use</th><th>What you'll see</th></tr>
     <tr><td>The BMS says it commanded the unit, the unit does nothing</td><td>Device Emulator</td><td>Whether the write arrives at all, and at what priority. No write = a head-end or mapping problem.</td></tr>
     <tr><td>Command reaches the controller, equipment doesn't run</td><td>Custom remote</td><td>Command on, status off: the problem is past BACnet (hand/off/auto switch, overload, fault).</td></tr>
-    <tr><td>You change a setpoint and it snaps back</td><td>Custom remote</td><td>&ldquo;Sent 72 at priority 8, but it still reads 70&rdquo;: something higher is holding it.</td></tr>
+    <tr><td>You change a setpoint and it snaps back</td><td>Custom remote</td><td>&ldquo;Sent 72 &hellip; but it still reads 70&rdquo;: something higher is holding it.</td></tr>
     <tr><td>Points drop offline now and then</td><td>Custom remote</td><td>The status line goes to <em>No response from device</em> and values grey out while you watch.</td></tr>
     <tr><td>New unit not installed yet, integrator wants to test</td><td>Device Emulator</td><td>The head-end's writes land on the phone with the new unit's Device ID.</td></tr>
     <tr><td>Two supervisors fight over one point</td><td>Device Emulator</td><td>Writes from two sender IP addresses, at different priorities.</td></tr>
@@ -2952,7 +3051,7 @@ GUIDES.append(dict(
     <li><strong>1:</strong> a write to a read-only input, refused: &ldquo;read-only input&rdquo;.</li>
     <li><strong>2:</strong> a setpoint sent as the wrong data type, refused with the reason.</li>
     <li><strong>3:</strong> a write with no priority lands at 16. It was accepted, but the
-    point still reads 70 because priority 8 holds it. This is the classic &ldquo;the BMS
+    point still reads 70 because a higher slot already holds it. This is the classic &ldquo;the BMS
     sent it and nothing happened&rdquo;.</li>
   </ol>
   <p>The free version emulates one Device ID with up to three points; Easy BACnet Pro removes
@@ -3069,7 +3168,7 @@ GUIDES.append(dict(
     <li><strong>1:</strong> a write to a read-only input, refused: &ldquo;read-only input&rdquo;.</li>
     <li><strong>2:</strong> a setpoint sent as the wrong data type, refused with the reason.</li>
     <li><strong>3:</strong> a write with no priority lands at 16. It was accepted, but the
-    point still reads 70 because priority 8 holds it. This is the classic &ldquo;the BMS
+    point still reads 70 because a higher slot already holds it. This is the classic &ldquo;the BMS
     sent it and nothing happened&rdquo;.</li>
   </ol>
   <p><strong>Points on this device</strong> shows each point's current value and which
@@ -3145,7 +3244,8 @@ GUIDES.append(dict(
   configured.</p>
 
   <h3>3. Check the outputs respond</h3>
-  <p>On a commandable output, write a value at priority 8 and watch the equipment: the
+  <p>On a commandable output, write a value at the slot the site has agreed for testing
+  (the controls contractor will say which) and watch the equipment: the
   valve strokes, the fan starts, the feedback point follows. Then <strong>release
   it</strong> so you do not leave an override behind, and re-read to confirm it went back
   to auto. Only do this where moving the equipment is safe and the people on site know. See
@@ -3310,7 +3410,8 @@ GUIDES.append(dict(
     <li><strong>The point and what it's doing:</strong> Present Value, units, status, and the
     <em>Commanded At</em> priority from the point screen.</li>
     <li><strong>What you expected versus what you saw.</strong> &ldquo;RTU-3 SF-C reads On,
-    commanded at priority 8, fan not turning&rdquo; tells everyone whose problem it is.</li>
+    Commanded At shows an override holding it, fan not turning&rdquo; tells everyone whose
+    problem it is.</li>
     <li><strong>Where you're plugged in:</strong> which panel, switch and port.</li>
   </ul>
   <p>For a controls call, an exported spreadsheet of the device's points is often the
@@ -3468,7 +3569,7 @@ GUIDES.append(dict(
   <table>
     <tr><th>Term</th><th>What it means</th></tr>
     <tr><td><strong><a href="bacnet-priority-and-stuck-overrides.html">Priority array</a></strong></td><td>16 slots on a commandable object. The lowest-numbered slot holding a value wins (1 is highest).</td></tr>
-    <tr><td><strong>Command priority</strong></td><td>The slot (1&ndash;16) you write at. 8 is conventionally Manual Operator; 1&ndash;2 are life safety, 5 critical equipment, 6 minimum on/off; programs often use 10&ndash;16.</td></tr>
+    <tr><td><strong>Command priority</strong></td><td>The slot (1&ndash;16) a write goes into. The standard names 1&ndash;2 life safety, 5 critical equipment control, 6 minimum on/off and 8 manual operator, and leaves the rest open; which slot a tool or program uses is set by each site.</td></tr>
     <tr><td><strong>Relinquish_Default</strong></td><td>The value the object uses when every priority slot is empty.</td></tr>
     <tr><td><strong>Release (relinquish)</strong></td><td>Writing NULL to a slot to clear it. See <a href="bacnet-priority-and-stuck-overrides.html">how to release an override</a>.</td></tr>
     <tr><td><strong>Commandable</strong></td><td>Has a priority array. Analog/Binary/Multi-state Outputs always do; Values (AV, BV, MSV) only if the vendor built them that way. Inputs never do.</td></tr>
@@ -3702,7 +3803,7 @@ GUIDES.append(dict(
     equipment.</strong> A write to a commandable point sits in its
     <a href="bacnet-priority-and-stuck-overrides.html">priority array</a> and holds until
     someone releases it. If you know the
-    point, write at a sensible priority (normally 8) and release when you're done, it's routine
+    point, write at the priority the site uses and release when you're done, it's routine
     work. Commanding points you don't understand on an occupied building can upset comfort,
     waste energy or trip equipment. Easy BACnet keeps write mode off until you turn it on, and
     turns it off again every time the app starts.</p>""",
@@ -3731,10 +3832,10 @@ GUIDES.append(dict(
     <li><strong>Read and note first.</strong> Confirm the device, the point name and the
     current value, and whether it's commandable (the point screen shows <em>Commanded At</em>
     for commandable points).</li>
-    <li><strong>Use priority 8 unless you have a reason not to.</strong> It's the
-    conventional manual operator level: above the program, which usually writes at 10&ndash;16,
-    and below life safety (1&ndash;2), critical equipment (5) and minimum on/off (6). Don't
-    use 1 or 2.</li>
+    <li><strong>Write at the slot the site uses.</strong> Which priority a manual command
+    belongs in is the site's decision, set by the controls contractor or the building's
+    controls standard, so ask before you write. For reference, the BACnet standard reserves
+    1 and 2 for life safety, 5 for critical equipment control and 6 for minimum on/off.</li>
     <li><strong>Change one thing at a time</strong> and watch the equipment respond.</li>
     <li><strong>Release when finished</strong> and check Commanded At shows the program back
     in control. The <strong>Session write log</strong> in the main menu lists everything you

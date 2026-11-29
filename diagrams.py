@@ -290,9 +290,9 @@ def d_release():
     b.append(line(262, 36 + 7 * rh + 8, 296, 36 + 7 * rh + 8, stroke=ACC, sw=2.5, arrow="acc"))
     b.append(text(280, 36 + 7 * rh - 4, "", size=10))
     b.append(box(16, 36 + 16 * rh + 40, 528, 46, fill=BOX2, stroke=ACC))
-    b.append(text(280, 36 + 16 * rh + 68, "WriteProperty  Present_Value = NULL  @ priority 8", size=13,
+    b.append(text(280, 36 + 16 * rh + 68, "WriteProperty  Present_Value = NULL  @ the slot holding it", size=13,
                   anchor="middle", fill=ACC, mono=True, weight=600))
-    return svg(36 + 16 * rh + 98, "".join(b), "Writing NULL at priority 8 empties that slot so control falls to the program at 16")
+    return svg(36 + 16 * rh + 98, "".join(b), "Writing NULL to the slot that holds the point empties it, so control falls to the program at 16")
 
 
 def d_objectid():
@@ -493,7 +493,7 @@ def d_packet():
 def d_writeflow():
     b = []
     steps = [("Read and note", "Present_Value, who holds it (Commanded At), the fallback"),
-             ("Write at priority 8", "One point, one value. Tell whoever runs the system."),
+             ("Write at the agreed priority", "The site’s slot, one point, one value. Tell the operator."),
              ("Verify", "Re-read the point and look at the equipment itself"),
              ("Release", "Write NULL at the same priority (Release to Auto)"),
              ("Verify it went back", "Commanded At empty or back to the program’s slot")]
@@ -506,7 +506,7 @@ def d_writeflow():
         b.append(text(40, y + 26, str(i + 1), size=16, anchor="middle", weight=800, fill=col))
         b.append(text(76, y + 16, t, size=15, weight=800, fill=col))
         b.append(text(76, y + 38, d, size=13, fill=MUTED))
-    return svg(16 + 5 * 74 - 8, "".join(b), "Safe write cycle: read, write at priority 8, verify, release, verify")
+    return svg(16 + 5 * 74 - 8, "".join(b), "Safe write cycle: read, write at the site’s agreed priority, verify, release the same slot, verify")
 
 
 DIAGRAMS = {
