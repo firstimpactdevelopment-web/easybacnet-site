@@ -1204,7 +1204,7 @@ GUIDES.append(dict(
 GUIDES.append(dict(
     slug="guides/bacnet-object-types-explained",
     title="BACnet Object Types List: Type Numbers, AI/AO/AV/BI/BV",
-    updated="2026-11-17",
+    updated="2026-12-02",
     question="What do the BACnet object types mean?",
     description="Reference table of BACnet object types: Analog and Binary Input/Output/Value, Multi-state, Device, Schedule, Trend Log and the rest, with what each is for.",
     answer_html="""<p>BACnet describes everything in a controller as an
@@ -1224,7 +1224,7 @@ GUIDES.append(dict(
     <tr><td>3</td><td>Binary Input</td><td>A two-state input: fan status, flow switch, filter or freezestat contact.</td></tr>
     <tr><td>4</td><td>Binary Output</td><td>A two-state command: a relay starting a fan or pump, a two-position valve.</td></tr>
     <tr><td>5</td><td>Binary Value</td><td>A two-state software point: an enable, an occupancy flag, a software alarm.</td></tr>
-    <tr><td>6</td><td>Calendar</td><td>A list of dates (holidays) that schedules refer to.</td></tr>
+    <tr><td>6</td><td>Calendar</td><td>A list of dates (holidays) that schedules refer to. <a href="bacnet-trend-logs-and-schedules.html">View and edit one</a>.</td></tr>
     <tr><td>8</td><td>Device</td><td>The controller itself: name, vendor, model, firmware, and the <code>Object_List</code> of everything else.</td></tr>
     <tr><td>10</td><td>File</td><td>A file on the device, used by some vendors for programs, configuration or logs.</td></tr>
     <tr><td>12</td><td>Loop</td><td>A PID loop: setpoint, controlled variable, output and tuning.</td></tr>
@@ -1232,9 +1232,9 @@ GUIDES.append(dict(
     <tr><td>14</td><td>Multi-State Output</td><td>A command with named states: Off / Low / High.</td></tr>
     <tr><td>15</td><td>Notification Class</td><td>Where alarms are routed and who gets them.</td></tr>
     <tr><td>16</td><td>Program</td><td>A control program running on the device.</td></tr>
-    <tr><td>17</td><td>Schedule</td><td>A weekly schedule with exceptions that writes to other points.</td></tr>
+    <tr><td>17</td><td>Schedule</td><td>A weekly schedule with exceptions that writes to other points. <a href="bacnet-trend-logs-and-schedules.html">View and change one</a>.</td></tr>
     <tr><td>19</td><td>Multi-State Value</td><td>A software point with named states: Occupied / Unoccupied / Standby.</td></tr>
-    <tr><td>20</td><td>Trend Log</td><td>Samples of another point, logged inside the controller.</td></tr>
+    <tr><td>20</td><td>Trend Log</td><td>Samples of another point, logged inside the controller. <a href="bacnet-trend-logs-and-schedules.html">Read one as a chart</a>.</td></tr>
     <tr><td>23</td><td>Accumulator</td><td>A running total, typically pulses from a utility meter.</td></tr>
   </table>
   <p>The numbers are the type codes sent on the wire. Type and instance are packed
@@ -1346,7 +1346,7 @@ GUIDES.append(dict(
 GUIDES.append(dict(
     slug="guides/how-to-use-easy-bacnet",
     title="How to Scan for Your BACnet Points List | Easy BACnet",
-    updated="2026-11-27",
+    updated="2026-12-02",
     question="How do I scan for my BACnet points list?",
     description="Step by step: get on the controls network, scan for BACnet IP devices, check their points, and share the whole lot as an Excel report from your phone.",
     answer_html="""<p>Get the phone onto the same network as the building controls
@@ -1387,7 +1387,9 @@ GUIDES.append(dict(
     <li><strong>Easy BACnet Mode</strong> &mdash; the scan, read and export flow
     this guide covers.</li>
     <li><strong>Browser Mode</strong> &mdash; a diagnostic view with routing and
-    vendor detail, and a tool to read any property of any object by number.</li>
+    vendor detail: each device's trend logs as a chart, its schedules and holiday
+    calendars (<a href="bacnet-trend-logs-and-schedules.html">guide</a>), and a tool to read any property of any object by
+    number.</li>
     <li><strong>Custom Remotes</strong> &mdash; your own control screen for one device
     (<a href="how-to-build-a-custom-remote.html">guide</a>).</li>
     <li><strong>Control Panel Builder</strong> &mdash; one control screen for up to 32
@@ -1980,6 +1982,7 @@ GUIDES.append(dict(
 
 GUIDES.append(dict(
     slug="guides/cant-find-what-im-looking-for",
+    updated="2026-12-02",
     title="Can't find your BACnet devices? What to do | Easy BACnet",
     question="What do I do if I can't find my BACnet devices?",
     description="A plain-English checklist for when a scan finds nothing, misses a device, shows a device with no points, or a point with no value.",
@@ -2067,7 +2070,9 @@ GUIDES.append(dict(
     <li><strong>If every point on the device shows dashes</strong>, it has stopped
     answering. Scan again to confirm it is still there.</li>
     <li><strong>Some objects have no Present_Value.</strong> Trend logs, notification
-    classes, programs and files hold configuration or history, not a live reading.</li>
+    classes, programs and files hold configuration or history, not a live reading. Trend
+    logs and schedules open in Browser Mode instead
+    (<a href="bacnet-trend-logs-and-schedules.html">how</a>).</li>
   </ul>
 
   <h2>Who to call</h2>
@@ -3201,9 +3206,162 @@ GUIDES.append(dict(
 ))
 
 GUIDES.append(dict(
+    slug="guides/bacnet-trend-logs-and-schedules",
+    title="View a BACnet Trend Log and Change a Schedule from Your Phone | Easy BACnet",
+    published="2026-12-02",
+    updated="2026-12-02",
+    question="How do I read a BACnet trend log or change a schedule from my phone?",
+    description="Open a controller's Trend Log as a chart and a list, read its weekly Schedule, holidays and Calendar, and change them on site, all over BACnet IP from an Android phone.",
+    answer_html="""<p>In <a href="../index.html">Easy BACnet</a>, open <strong>Browser Mode</strong>,
+    scan, and tap the device. Choose <strong>Trend logs</strong> to see what a controller has
+    logged as a chart and a list of records, or <strong>Schedules and calendars</strong> to see
+    its weekly times, holidays and special days. Reading changes nothing. To change a schedule
+    or a calendar, turn on write mode, tap <strong>Edit</strong>, and confirm: the app sends it
+    to the controller and reads it back, so what you see afterwards is what the controller
+    holds.</p>""",
+    body_html="""
+  <h2>Before you start</h2>
+  <ul>
+    <li>The phone must reach the controller over BACnet IP. If the scan finds nothing, see
+    <a href="why-cant-i-find-my-bacnet-devices.html">why can't I find my BACnet devices?</a>
+    Being plugged in is not the same as being on the right network:
+    <a href="subnets.html">what is a subnet?</a></li>
+    <li>Not every controller keeps trend logs or schedules. Many keep them in the head-end
+    (the BMS server), not in the controllers. If the lists below come up empty, the history
+    and schedules live somewhere else.</li>
+    <li>Changing a schedule changes when equipment runs. Do it only on a site you are
+    authorised to work on, and write down the old times first.</li>
+  </ul>
+
+  <h2>Step 1 &mdash; Open the device in Browser Mode</h2>
+  <p>From the start screen tap <strong>Browser Mode</strong>, then <strong>Scan the
+  network</strong>. A controller that doesn't answer a scan can be added with
+  <strong>Connection check</strong> and its IP address. Tap the device.</p>
+  <div class="shotrow big"><figure><img src="../img/bro-tools.png" alt="Device menu in Browser Mode with Trend logs and Schedules and calendars marked" width="480" height="1069" loading="lazy"><figcaption>What to open on a device</figcaption></figure></div>
+  <ol class="shotkey">
+    <li><strong>1:</strong> <strong>Trend logs</strong>: the logged history of points.</li>
+    <li><strong>2:</strong> <strong>Schedules and calendars</strong>: weekly times, holidays
+    and special days.</li>
+  </ol>
+  <p>The app reads the device's object list and shows only the Trend Log, or the Schedule and
+  Calendar, objects. Tap one to open it.</p>
+
+  <h2>Step 2 &mdash; Read a trend log</h2>
+  <p>A <strong>Trend Log</strong> is a buffer inside the controller that samples another point
+  (a zone temperature, a fan status) on a timer or when it changes. The app reads the newest
+  500 records with the BACnet <strong>ReadRange</strong> service; the menu lets you load 100,
+  2,000 or 10,000 instead.</p>
+  <div class="shotrow big"><figure><img src="../img/bro-trend.png" alt="Trend log screen with the record readout, chart and record list marked" width="480" height="1069" loading="lazy"><figcaption>A zone temperature, logged every second</figcaption></figure></div>
+  <ol class="shotkey">
+    <li><strong>1:</strong> the record under your finger. Drag along the chart to read any
+    point in time.</li>
+    <li><strong>2:</strong> the chart. Analog values draw as a line, on/off and multi-state
+    values as steps. A vertical mark means logging was stopped, cleared or interrupted
+    there.</li>
+    <li><strong>3:</strong> every record, newest first, with its status flags when the
+    point was in alarm, faulted or overridden.</li>
+  </ol>
+  <p>The top of the screen says how many records the log holds, how often it logs and which
+  point it logs. To send the records on, use the menu &rarr; <strong>Share as CSV</strong>;
+  the file opens in Excel with a timestamp and value on every row.</p>
+  <ul>
+    <li><strong>&ldquo;The log is empty&rdquo;</strong> usually means logging is off, or the
+    log was set up but never started. That's a setting in the controller's programming
+    tool.</li>
+    <li><strong>Gaps in the time.</strong> The log only records while logging is on and the
+    controller is running. A long gap after a power cut is normal.</li>
+  </ul>
+
+  <h2>Step 3 &mdash; Read a schedule</h2>
+  <p>A <strong>Schedule</strong> object holds a weekly program of times and values and writes
+  the current value to the points it controls. The screen shows the whole week as bars
+  (today is marked with a dot) and the change times under each day.</p>
+  <div class="shotrow big"><figure><img src="../img/bro-schedule.png" alt="Schedule screen with the points it writes to, today's row and the Edit button marked" width="480" height="1069" loading="lazy"><figcaption>An occupancy schedule for one air handler</figcaption></figure></div>
+  <ol class="shotkey">
+    <li><strong>1:</strong> which point the schedule writes to, and at which
+    <a href="bacnet-priority-and-stuck-overrides.html">priority</a>. If a higher priority
+    is holding that point, the schedule can be right and the equipment still won't follow
+    it.</li>
+    <li><strong>2:</strong> today. The bar is shaded where the schedule sends a higher
+    value; <em>Outside times</em> is the value it falls back to before the first change of
+    the day.</li>
+    <li><strong>3:</strong> <strong>Edit</strong>, shown once write mode is on.</li>
+  </ol>
+  <p>Below the week is the <strong>exception schedule</strong>: holidays and special days
+  that replace the weekly times on the dates they cover.</p>
+  <div class="shotrow big"><figure><img src="../img/bro-exceptions.png" alt="Exceptions list with a calendar-based holiday, a one-day exception and the Add an exception button marked" width="480" height="1069" loading="lazy"><figcaption>Holidays and special days</figcaption></figure></div>
+  <ol class="shotkey">
+    <li><strong>1:</strong> an exception that follows a <strong>Calendar</strong> object, so
+    every date in that calendar gets these times.</li>
+    <li><strong>2:</strong> a one-day exception. When two exceptions cover the same day,
+    the one with the lower priority number wins (1 beats 16).</li>
+    <li><strong>3:</strong> add another (write mode on).</li>
+  </ol>
+
+  <h2>Step 4 &mdash; Change a day</h2>
+  <p>Turn on write mode (the app asks you to confirm), then tap <strong>Edit</strong> next to a
+  day. Each line is a time and the value the schedule switches to at that time.</p>
+  <div class="shotrow big"><figure><img src="../img/bro-day-edit.png" alt="Day editor with a time and value line, the Release option and the Apply to days marked" width="480" height="1069" loading="lazy"><figcaption>Editing Wednesday</figcaption></figure></div>
+  <ol class="shotkey">
+    <li><strong>1:</strong> tap the time to change it; type the value. For an on/off
+    schedule 1 is Active and 0 is Inactive; for a setpoint, type the number.</li>
+    <li><strong>2:</strong> <strong>Release (Null)</strong> hands control back from that time
+    on, instead of sending a value.</li>
+    <li><strong>3:</strong> <strong>Apply to</strong>: tick other days to give them the same
+    times in one go.</li>
+  </ol>
+  <p>Tap <strong>Save</strong>. The app shows exactly what it will send before anything goes
+  out.</p>
+  <div class="shotrow big"><figure><img src="../img/bro-confirm.png" alt="Confirmation before writing, listing the new times for each day" width="480" height="1069" loading="lazy"><figcaption>Nothing is sent until you confirm</figcaption></figure></div>
+  <ol class="shotkey">
+    <li><strong>1:</strong> the new times for every day being changed.</li>
+    <li><strong>2:</strong> the controller uses them straight away.</li>
+  </ol>
+  <p>After <strong>Write it</strong>, the app reads the schedule back. If the controller kept
+  something different from what was sent (some have a fixed number of exception slots and
+  drop the extra ones), it says so and shows what the controller really holds. If the
+  controller refuses, its own reason is shown, for example <em>Write access denied</em> when
+  the schedule is locked by its programming.</p>
+  <p>Holidays work the same way: <strong>Add an exception</strong>, pick one day or a date
+  range, add its times and a priority, then <strong>Send exceptions to the
+  device</strong>.</p>
+
+  <h2>Step 5 &mdash; Calendars</h2>
+  <p>A <strong>Calendar</strong> object is a list of dates (single days, ranges, or rules like
+  &ldquo;last Monday in May&rdquo;) that schedules use for holidays. Its screen shows each
+  entry and whether today is in it.</p>
+  <div class="shotrow big"><figure><img src="../img/bro-calendar.png" alt="Calendar screen with its date list and the Add a date buttons marked" width="480" height="1069" loading="lazy"><figcaption>A holiday calendar</figcaption></figure></div>
+  <ol class="shotkey">
+    <li><strong>1:</strong> the dates. Repeating rules are shown in words and kept as they
+    are when you add or remove other dates.</li>
+    <li><strong>2:</strong> add a date or a range (write mode on), then send the list to the
+    controller.</li>
+  </ol>
+
+  <h2>Things to know</h2>
+  <ul>
+    <li>These tools are in <strong>Browser Mode</strong> only. Easy BACnet Mode stays the
+    simple scan, read and export flow.</li>
+    <li>A schedule that is <strong>Out Of Service</strong> doesn't write anything; the app
+    says so on its screen.</li>
+    <li>Trend Log Multiple objects (one log for several points) aren't shown yet.</li>
+    <li>The head-end may overwrite a controller's schedule from its own copy. If your change
+    keeps reverting, change it at the head-end too, or ask whoever runs it.</li>
+  </ul>
+""",
+    related=[
+        ("guides/bacnet-object-types-explained", "What do the BACnet object types mean?"),
+        ("guides/bacnet-priority-and-stuck-overrides", "BACnet priority and stuck overrides"),
+        ("guides/bacnet-value-does-not-change-when-written", "Why doesn't my BACnet value change when I write to it?"),
+        ("guides/is-it-safe-to-write-to-bacnet", "Is it safe to write to a BACnet point?"),
+        ("guides/how-to-use-easy-bacnet", "How do I scan for my BACnet points list?"),
+    ],
+))
+
+GUIDES.append(dict(
     slug="guides/test-bacnet-device-without-bms",
     title="Test a BACnet IP device without a BMS | Easy BACnet",
-    updated="2026-11-19",
+    updated="2026-12-02",
     question="How do I test a BACnet IP device without a BMS?",
     description="You don't need the BMS to prove a BACnet IP device works. How to discover it, read its points and check that it responds to commands, with a phone.",
     answer_html="""<p>You do not need the head-end to prove a BACnet IP controller is up and
@@ -3268,9 +3426,10 @@ GUIDES.append(dict(
     <li><strong>Cannot</strong>: discover a whole other subnet without a
     BBMD (one known device can be
     added by IP), or connect straight to an MS/TP
-    trunk; MS/TP controllers need a BACnet router. And it does not check schedules, trends,
+    trunk; MS/TP controllers need a BACnet router. And it does not judge schedules, trends,
     alarms or the full sequence of operation. It proves the controller and its I/O work, not
-    that the programming is right.</li>
+    that the programming is right (you can still <a href="bacnet-trend-logs-and-schedules.html">read the schedules and trend
+    logs</a> in Browser Mode and check them yourself).</li>
   </ul>
 """,
     related=[
