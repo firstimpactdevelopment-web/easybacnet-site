@@ -1022,9 +1022,9 @@ GUIDES.append(dict(
   <ul>
     <li>Some phones drop Wi-Fi while the adapter is in. That's normal, and Easy BACnet uses
     the wired connection first anyway.</li>
-    <li>Easy BACnet speaks BACnet IP only. The adapter doesn't connect to an MS/TP (RS-485)
-    trunk. See <a href="does-easy-bacnet-support-mstp-rs485.html">does Easy BACnet support
-    MS/TP?</a></li>
+    <li>An Ethernet adapter gets you onto BACnet IP. It doesn't connect to an MS/TP (RS-485)
+    trunk; for that the app uses a USB RS-485 adapter instead. See
+    <a href="usb-rs485-adapter-for-bacnet-mstp.html">USB RS-485 adapter for BACnet MS/TP</a>.</li>
     <li>Your phone has one USB-C port, so it can't charge while the adapter is in, unless you use
     a hub with power pass-through.</li>
   </ul>""" % dict(url=ADAPTER_URL, name=ADAPTER_NAME),
@@ -1032,6 +1032,124 @@ GUIDES.append(dict(
         ("guides/subnets", "Why am I on the wrong network even though I'm plugged into the switch?"),
         ("guides/why-cant-i-find-my-bacnet-devices", "Why can't I find my BACnet IP devices?"),
         ("guides/how-to-use-easy-bacnet", "How do I scan for my BACnet points list?"),
+    ],
+))
+
+GUIDES.append(dict(
+    slug="guides/usb-rs485-adapter-for-bacnet-mstp",
+    title="USB RS-485 adapter for BACnet MS/TP | Easy BACnet",
+    published="2026-12-03",
+    updated="2026-12-03",
+    question="Which USB RS-485 adapter works for BACnet MS/TP with Easy BACnet?",
+    description="Wire your phone straight to a BACnet MS/TP trunk with a USB RS-485 adapter: which chips the app supports, how to connect, and setting baud rate and MAC.",
+    answer_html="""<p><a href="../index.html">Easy BACnet</a> can join a BACnet MS/TP trunk
+    directly through a USB RS-485 adapter plugged into the phone. The app has drivers for
+    adapters built on <strong>FTDI</strong>, <strong>Silicon Labs CP210x</strong>,
+    <strong>WCH CH340/CH341</strong> and <strong>Prolific PL2303</strong> chips, plus standard
+    USB serial (CDC-ACM) adapters; FTDI should work best. <strong>We have not tested any
+    adapter on a real MS/TP trunk yet</strong>, so treat this as new and tell us how yours
+    does. Plugging in only gets you on the wire: the phone still needs the trunk's baud rate
+    and a free MS/TP address.</p>""",
+    body_html="""
+  <h2>Tested adapters</h2>
+  <table>
+    <tr><th>Adapter</th><th>Chip</th><th>Phone</th><th>Result</th></tr>
+    <tr><td colspan="4">None yet. The app's MS/TP code has been checked against other BACnet
+    stacks on a simulated wire, not on real hardware.</td></tr>
+  </table>
+  <p>We add adapters to this table as we test them. If you try one, email
+  <a href="mailto:webmaster@easybacnet.com">webmaster@easybacnet.com</a> with the adapter,
+  the phone and what happened.</p>
+
+  <h2>Which adapter to get</h2>
+  <ul>
+    <li><strong>FTDI first.</strong> MS/TP passes a token between controllers on tight
+    timing. The app sets an FTDI adapter's latency timer to 1&nbsp;ms, which is why FTDI-based
+    adapters should keep up best. The product listing usually names the chip.</li>
+    <li><strong>CP210x, CH340/CH341 and PL2303</strong> adapters are supported too. Many cheap
+    no-name adapters use one of these.</li>
+    <li><strong>USB-A adapters</strong> need a USB-C OTG adapter between them and the phone.
+    The phone powers the adapter, so no extra supply is needed.</li>
+    <li><strong>Check before site day.</strong> Plug it in with Easy BACnet open. A card that
+    says <em>An RS-485 adapter is plugged in</em> means the app found it. Menu &rarr;
+    <strong>RS-485 adapter (MS/TP)&hellip;</strong> shows <em>No USB RS-485 adapter found</em>
+    if it didn't.</li>
+  </ul>
+
+  <h2>Wiring it to the trunk</h2>
+  <ul>
+    <li>Land on the trunk at a controller's MS/TP terminals or a spare drop, without
+    opening the daisy chain. Opening it cuts off every controller past that point.</li>
+    <li><strong>A/+ to A/+, B/&minus; to B/&minus;</strong>, and the reference/ground
+    terminal if the adapter has one. Manufacturers label A and B the other way round often
+    enough that swapping them is the first thing to try when nothing is heard.</li>
+    <li>Some adapters have a 120&nbsp;&Omega; terminating resistor built in or on a
+    jumper. A trunk is terminated at its two ends only, so leave the adapter's terminator off
+    unless you are at an end that has none. See the
+    <a href="bacnet-mstp-troubleshooting.html">MS/TP troubleshooting checklist</a>.</li>
+  </ul>
+
+  <h2>Connecting in the app</h2>
+  <ol>
+    <li>Menu &rarr; <strong>RS-485 adapter (MS/TP)&hellip;</strong>, in Easy BACnet Mode or
+    Browser Mode.</li>
+    <li>Leave <strong>Baud rate</strong> on <em>Auto-detect</em> and the phone's
+    <strong>MS/TP address</strong> on <em>Auto</em> unless you know the values. Auto listens to
+    the wire first to find its speed and an address nobody is using.</li>
+    <li>Tap <strong>Connect</strong> and allow the phone to use the USB device when it
+    asks. The app shows <em>On the RS-485 wire at &hellip; baud as MAC &hellip;</em>, and the
+    RS-485 card lists the adapter, baud rate, the phone's MAC and the masters it hears.</li>
+    <li>Scan as usual. MS/TP devices show <em>RS-485 MAC</em> and their address, and every
+    screen (points, writes, remotes, control panels) works the same as over IP.</li>
+    <li>Slave-only devices never answer a scan. In Easy BACnet Mode, menu &rarr; <strong>Add
+    device by MS/TP address&hellip;</strong> takes one address, a range like 1-30 or a list.
+    Each address that doesn't answer takes a second or two.</li>
+    <li>Tap <strong>Disconnect</strong>, or unplug the adapter, and the app goes back to BACnet
+    IP.</li>
+  </ol>
+
+  <h2>Wired in is not the same as on the trunk</h2>
+  <p>Like a link light on a switch, a wired adapter only means you are connected. Every
+  device on an MS/TP trunk shares one baud rate, and each one needs its own address. The
+  phone has to fit in:</p>
+  <ul>
+    <li><strong>Baud rate.</strong> 38,400 and 76,800 are common; 9,600, 19,200 and 115,200
+    turn up too. At the wrong speed the phone hears only garbage and the scan finds nothing.
+    Auto-detect normally finds it; if you set it by hand, use the value from the drawings or a
+    controller's settings.</li>
+    <li><strong>MS/TP address (MAC).</strong> The phone needs a number no other device on the
+    trunk uses. Two devices on one address knock each other off, and the app warns if it hears
+    another device using its address. The address also has to be no higher than the other
+    controllers' Max_Master (often 127), or nobody passes the phone the token: the app then
+    says so, and a lower address fixes it.</li>
+    <li><strong>One trunk at a time.</strong> You see the trunk you are wired to, not the
+    other trunks on the router's other ports. Check the RS-485 card: <em>Masters heard</em>
+    lists the controllers on this wire. <em>None yet</em> means you are not on the trunk:
+    check the wiring, A and B, and the baud rate.</li>
+  </ul>
+  <div class="callout">
+  <p>Joining a trunk adds a node to a live control network. Do it only on a site you are
+  authorised to work on, and tell the controls contractor before you connect to a trunk
+  their front end relies on.</p>
+  </div>
+
+  <h2>What to expect</h2>
+  <ul>
+    <li>MS/TP is slow next to IP. A scan can take up to about 20 seconds, and reading every
+    point on a big trunk takes a while.</li>
+    <li>Your phone has one USB-C port, so it can't charge while the adapter is in, unless you
+    use a hub with power pass-through.</li>
+    <li>If the trunk has a BACnet router onto IP, plugging into the controls switch with a
+    <a href="usb-ethernet-adapter-for-bacnet.html">USB-C Ethernet adapter</a> is often the
+    easier way in. See <a href="does-easy-bacnet-support-mstp-rs485.html">does Easy BACnet
+    support MS/TP?</a></li>
+  </ul>
+""",
+    related=[
+        ("guides/does-easy-bacnet-support-mstp-rs485", "Does Easy BACnet support MS/TP or RS-485?"),
+        ("guides/bacnet-mstp-troubleshooting", "BACnet MS/TP troubleshooting checklist"),
+        ("guides/bacnet-mstp-vs-bacnet-ip", "BACnet MS/TP vs BACnet/IP"),
+        ("guides/usb-ethernet-adapter-for-bacnet", "Which USB-C Ethernet adapter works with Easy BACnet?"),
     ],
 ))
 
@@ -1371,8 +1489,8 @@ GUIDES.append(dict(
     <li><strong>Get permission.</strong> BACnet IP itself has no login, so reading
     points needs no password, but you still need the owner's or IT's OK to plug into
     their network.</li>
-    <li><strong>Easy BACnet speaks BACnet IP only.</strong> MS/TP (RS-485) devices show
-    up when a BACnet router puts them on IP &mdash; see
+    <li><strong>MS/TP (RS-485) devices</strong> show up when a BACnet router puts them on
+    IP, or you can wire the phone to the trunk with a USB RS-485 adapter &mdash; see
     <a href="does-easy-bacnet-support-mstp-rs485.html">does Easy BACnet support
     MS/TP?</a></li>
   </ul>
@@ -2040,9 +2158,10 @@ GUIDES.append(dict(
     one is behind an IP router. Add it by IP, plug into its switch, or use the site's
     BBMD.</li>
     <li><strong>It may be an MS/TP device whose router isn't passing it through.</strong>
-    MS/TP devices only appear via a BACnet router. If a whole trunk is missing, that
-    is a controls question (router config, a trunk wiring fault, or a bad device
-    dragging the trunk down). See
+    From the IP side, MS/TP devices only appear via a BACnet router. If a whole trunk is
+    missing, that is a controls question (router config, a trunk wiring fault, or a bad
+    device dragging the trunk down). You can also check the trunk itself with a
+    <a href="usb-rs485-adapter-for-bacnet-mstp.html">USB RS-485 adapter</a> on the phone. See
     <a href="does-easy-bacnet-support-mstp-rs485.html">does Easy BACnet support MS/TP?</a></li>
     <li><strong>Two devices may share an ID.</strong> Easy BACnet lists both and flags
     them <em>duplicate ID</em>, but the head-end and other tools often show only one
@@ -2344,7 +2463,7 @@ GUIDES.append(dict(
     <tr><td>Address</td><td>IP address and UDP port (default 47808)</td><td>One-byte MAC on the trunk: 0&ndash;127 for masters</td></tr>
     <tr><td>Device ID</td><td colspan="2">Same on both: a Device Instance unique across the whole internetwork</td></tr>
     <tr><td>Typical devices</td><td>Supervisory controllers, plant controllers, gateways</td><td>VAV boxes, fan coils, unit controllers, VFDs</td></tr>
-    <tr><td>Reached from a laptop or phone</td><td>Directly, on the same subnet</td><td>Through a BACnet router onto BACnet IP</td></tr>
+    <tr><td>Reached from a laptop or phone</td><td>Directly, on the same subnet</td><td>Through a BACnet router onto BACnet IP, or directly with a USB RS-485 adapter</td></tr>
   </table>
 
   <h2>Different wires, same BACnet</h2>
@@ -2370,14 +2489,18 @@ GUIDES.append(dict(
   <a href="bacnet-network-numbers-and-routers.html"><strong>network number</strong></a>. A
   <strong>BACnet router</strong> (often built into the JACE or supervisory controller) joins
   the trunk to BACnet/IP. From the IP side each MS/TP device still has its own Device
-  Instance and answers scans through the router. That is how Easy BACnet, which speaks BACnet
-  IP only, lists and reads MS/TP controllers: through a router on the subnet your phone is
-  on. It cannot connect to an RS-485 trunk directly.</p>
+  Instance and answers scans through the router. That is one way Easy BACnet lists and reads
+  MS/TP controllers: over BACnet IP, through a router on the subnet your phone is on. The
+  other is to wire the phone to the trunk itself with a
+  <a href="usb-rs485-adapter-for-bacnet-mstp.html">USB RS-485 adapter</a>; the phone then joins the token ring as
+  one more MS/TP master.</p>
 
   <h2>Which am I looking at?</h2>
   <p>In Easy BACnet's device list, MS/TP devices behind a router show the
   <strong>router's IP address</strong>, so a dozen devices sharing one IP are almost
   certainly on a trunk behind that router. A device with its own IP address is BACnet/IP.
+  Devices found through a USB RS-485 adapter show <em>RS-485 MAC</em> and their address
+  on the trunk.
   If the scan warns that two controllers share one MS/TP address behind a router, that trunk
   has a duplicate MAC to fix.</p>
 """,
@@ -2474,7 +2597,7 @@ GUIDES.append(dict(
     <tr><td>MS/TP devices on an RS-485 trunk behind a BACnet router</td><td>Yes, through the router. See <a href="bacnet-mstp-vs-bacnet-ip.html">MS/TP vs BACnet/IP</a></td></tr>
     <tr><td>Devices on another subnet, through the site's BBMD</td><td>Yes &mdash; enter the BBMD address and the app registers as a foreign device</td></tr>
     <tr><td>Devices on another subnet, with no BBMD</td><td>Only one at a time, by IP &mdash; a scan doesn't cross a router</td></tr>
-    <tr><td>An RS-485 trunk wired straight to the phone</td><td>No &mdash; the app speaks BACnet IP only</td></tr>
+    <tr><td>An MS/TP trunk wired straight to the phone</td><td>Yes, with a USB RS-485 adapter (no adapters tested yet). See <a href="usb-rs485-adapter-for-bacnet-mstp.html">USB RS-485 adapter for BACnet MS/TP</a></td></tr>
   </table>
   <p>Menu &rarr; Add device by IP&hellip; and
   menu &rarr; <strong>BBMD for remote networks&hellip;</strong> cover the other-subnet cases.</p>
@@ -3222,7 +3345,8 @@ GUIDES.append(dict(
     body_html="""
   <h2>Before you start</h2>
   <ul>
-    <li>The phone must reach the controller over BACnet IP. If the scan finds nothing, see
+    <li>The phone must reach the controller, over BACnet IP or on an MS/TP trunk (through a
+    router or a <a href="usb-rs485-adapter-for-bacnet-mstp.html">USB RS-485 adapter</a>). If the scan finds nothing, see
     <a href="why-cant-i-find-my-bacnet-devices.html">why can't I find my BACnet devices?</a>
     Being plugged in is not the same as being on the right network:
     <a href="subnets.html">what is a subnet?</a></li>
@@ -3425,8 +3549,8 @@ GUIDES.append(dict(
     <a href="export-bacnet-points-to-csv.html">spreadsheet</a> for the record.</li>
     <li><strong>Cannot</strong>: discover a whole other subnet without a
     BBMD (one known device can be
-    added by IP), or connect straight to an MS/TP
-    trunk; MS/TP controllers need a BACnet router. And it does not judge schedules, trends,
+    added by IP). MS/TP controllers need a BACnet router, or a
+    <a href="usb-rs485-adapter-for-bacnet-mstp.html">USB RS-485 adapter</a> wired to the trunk. And it does not judge schedules, trends,
     alarms or the full sequence of operation. It proves the controller and its I/O work, not
     that the programming is right (you can still <a href="bacnet-trend-logs-and-schedules.html">read the schedules and trend
     logs</a> in Browser Mode and check them yourself).</li>
@@ -3444,59 +3568,69 @@ GUIDES.append(dict(
 GUIDES.append(dict(
     slug="guides/does-easy-bacnet-support-mstp-rs485",
     title="Does Easy BACnet support MS/TP or RS-485? | Easy BACnet",
+    updated="2026-12-03",
     question="Does Easy BACnet support MS/TP or RS-485?",
-    description="No. Easy BACnet is a BACnet IP tool and does not connect to an MS/TP (RS-485) trunk directly, but it reads MS/TP devices routed onto IP by a BACnet router.",
-    answer_html="""<p><strong>Not directly.</strong> Easy BACnet speaks <strong>BACnet
-    IP</strong>, over Wi-Fi or a USB-C Ethernet adapter. A phone has no RS-485 port, so the
-    app can't land on an <a href="bacnet-mstp-vs-bacnet-ip.html">MS/TP</a> trunk by itself.
-    What it <em>can</em> do is read and command MS/TP controllers that sit behind a BACnet
-    router: the router puts them on the IP side, and the app talks to them through it.</p>""",
+    description="Yes, two ways: through a BACnet router onto BACnet IP, or directly on the trunk with a USB RS-485 adapter plugged into the phone. What each needs.",
+    answer_html="""<p><strong>Yes, two ways.</strong> Easy BACnet reads and commands
+    <a href="bacnet-mstp-vs-bacnet-ip.html">MS/TP</a> controllers that sit behind a
+    <strong>BACnet router</strong>: the router puts them on the IP side, and the app talks to
+    them over BACnet IP. It can also join an MS/TP trunk <strong>directly</strong> through a
+    <a href="usb-rs485-adapter-for-bacnet-mstp.html">USB RS-485 adapter</a> plugged into the
+    phone. Direct RS-485 is new and we have not tested any adapters on a real trunk yet.</p>""",
     body_html="""
-  <h2>What works and what doesn't</h2>
+  <h2>What works</h2>
   <ul>
-    <li><strong>Wiring into an MS/TP trunk: no.</strong> The app does not talk RS-485, and
-    a phone has no hardware for it.</li>
     <li><strong>MS/TP behind a BACnet router: yes.</strong> If a router (standalone, or a
     supervisory controller with routing turned on) connects the trunk to BACnet IP, those
     controllers answer a scan through the router. You can browse their points, read, write
     and release just like an IP device. <strong>Browser Mode</strong> shows each routed
     device's network number and MAC address so you can tell which trunk it lives on.</li>
+    <li><strong>Wired straight to the trunk: yes, with a USB RS-485 adapter.</strong> Menu
+    &rarr; <strong>RS-485 adapter (MS/TP)&hellip;</strong> joins the wire as an MS/TP master and
+    scans it like a network. Devices show <em>RS-485 MAC</em> and their address. Slave-only
+    devices never answer a scan; add them with <strong>Add device by MS/TP
+    address&hellip;</strong>. Unplug the adapter and the app goes back to BACnet IP. See
+    <a href="usb-rs485-adapter-for-bacnet-mstp.html">USB RS-485 adapter for BACnet MS/TP</a>.</li>
   </ul>
 {{fig:network}}
 
+  <h2>Which one to use</h2>
+  <p>If the site has a router onto IP, that is usually the easier way in: one cable to the
+  controls switch reaches every routed trunk, and you don't add a node to a live trunk. A USB
+  RS-485 adapter is for when there is no router, the router isn't passing a trunk through,
+  or you want to see the trunk itself.</p>
   <div class="callout">
-  <p>If the only way to your controllers is a bare RS-485 trunk with no router onto IP, no
-  phone app will reach them. Something has to route that trunk onto the IP network first.</p>
+  <p>Being wired to the trunk is not the same as being on it. The phone has to use the
+  trunk's <strong>baud rate</strong> and an <strong>MS/TP address</strong> (MAC) nobody else
+  uses, no higher than the other controllers' Max_Master. Get either wrong and the scan finds
+  nothing, or worse, you knock a controller off the trunk.</p>
   </div>
 
-  <h2>Why a phone can't touch MS/TP</h2>
+  <h2>How MS/TP differs from BACnet IP</h2>
   <p><a href="bacnet-mstp-vs-bacnet-ip.html">MS/TP</a> is BACnet on a twisted pair
   (plus a reference/shield) running RS-485, usually at 38,400 or 76,800 baud, with a token
   passed from MAC address to MAC address. BACnet IP is the same protocol carried in UDP on
-  port 47808 over Ethernet. Getting on the wire directly takes a USB-to-RS-485 adapter and
-  MS/TP software on a laptop. A phone only has the IP side, so that is where the app stays.</p>
+  port 47808 over Ethernet. Through a router the app stays on the IP side; with an RS-485
+  adapter it takes its turn in the token ring like any other master.</p>
 
-  <h2>Reaching MS/TP controllers in practice</h2>
+  <h2>Reaching MS/TP controllers through a router</h2>
   <ul>
     <li><strong>Find the router.</strong> On most jobs the MS/TP trunks land on a supervisory
     controller (a JACE, an NAE/SNE, a Desigo PXC, an AS-P and so on) or on a standalone
     BACnet router in the same panel. Plug into the controls switch in that panel and scan.</li>
     <li><strong>Polled is not the same as routed.</strong> A supervisory controller can poll
     its MS/TP trunk for the head-end without routing it onto IP. In that case the field
-    controllers show up in the BAS front end but not in a scan. Whether routing is enabled is
-    a <a href="who-to-call-it-hvac-or-controls.html">question for the controls contractor</a>,
-    not IT.</li>
+    controllers show up in the BAS front end but not in an IP scan. Whether routing is enabled
+    is a <a href="who-to-call-it-hvac-or-controls.html">question for the controls contractor</a>,
+    not IT. A USB RS-485 adapter on the trunk sees those controllers either way.</li>
     <li><strong>Missing a whole trunk?</strong> If the IP controllers show up but the VAVs on
     one trunk don't, suspect the router or that trunk (wiring, termination, a dead
     controller pulling the bus down) before the app. See the
     <a href="bacnet-mstp-troubleshooting.html">MS/TP troubleshooting checklist</a>.</li>
   </ul>
-
-  <h2>Will the app ever do MS/TP directly?</h2>
-  <p>Not on a phone. For work on the trunk itself, use a laptop with an RS-485 adapter and
-  MS/TP software. Easy BACnet stays a BACnet IP tool.</p>
 """,
     related=[
+        ("guides/usb-rs485-adapter-for-bacnet-mstp", "Which USB RS-485 adapter works for BACnet MS/TP?"),
         ("guides/bacnet-mstp-vs-bacnet-ip", "BACnet MS/TP vs BACnet/IP"),
         ("guides/why-cant-i-find-my-bacnet-devices", "Why can't I find my BACnet IP devices?"),
         ("guides/who-to-call-it-hvac-or-controls", "Who do I call &mdash; IT, HVAC, or controls/BMS?"),
@@ -3583,7 +3717,9 @@ GUIDES.append(dict(
     <li><strong>&ldquo;I can't find any devices.&rdquo;</strong> Usually a network or
     which-port-am-I-in problem first. If you're definitely on the controls VLAN and the
     missing controllers are MS/TP, it becomes a controls question: are those trunks
-    <a href="does-easy-bacnet-support-mstp-rs485.html">routed onto IP</a>?</li>
+    <a href="does-easy-bacnet-support-mstp-rs485.html">routed onto IP</a>? A
+    <a href="usb-rs485-adapter-for-bacnet-mstp.html">USB RS-485 adapter</a> on the trunk shows whether the controllers
+    themselves are talking.</li>
     <li><strong>&ldquo;The value looks wrong.&rdquo;</strong> Check the
     status flags. A FAULT on a sensor is
     usually wiring or a failed sensor (controls, sometimes mechanical). A sane value that
@@ -3595,8 +3731,8 @@ GUIDES.append(dict(
   <h2>Where Easy BACnet fits</h2>
   <p>The app shows what's on the BACnet IP network, what each point reads, and which
   priority is commanding it. That's enough to call the right people with evidence. It won't
-  fix a VLAN, a motor or a sequence, and it is
-  <a href="does-easy-bacnet-support-mstp-rs485.html">BACnet IP only</a>.</p>
+  fix a VLAN, a motor or a sequence. It reaches MS/TP controllers through a router or
+  <a href="does-easy-bacnet-support-mstp-rs485.html">directly with a USB RS-485 adapter</a>.</p>
 """,
     related=[
         ("guides/subnets", "Why am I on the wrong network even though I'm plugged into the switch?"),
@@ -3661,8 +3797,9 @@ GUIDES.append(dict(
     controllers and many newer field controllers use it. This is what a phone or laptop
     reaches, usually by plugging into a controls switch or joining the BAS VLAN.</li>
     <li><strong><a href="bacnet-mstp-vs-bacnet-ip.html">BACnet MS/TP</a></strong> runs on an
-    RS-485 twisted pair and is common for VAVs, fan coils and unit controllers. A phone can't
-    reach MS/TP directly, but devices behind a BACnet router are reachable over IP.</li>
+    RS-485 twisted pair and is common for VAVs, fan coils and unit controllers. Devices behind
+    a BACnet router are reachable over IP; a phone can also join the trunk directly with a
+    <a href="usb-rs485-adapter-for-bacnet-mstp.html">USB RS-485 adapter</a>.</li>
   </ul>
 
   <div class="callout">
@@ -3740,14 +3877,14 @@ GUIDES.append(dict(
   <table>
     <tr><th>Term</th><th>What it means</th></tr>
     <tr><td><strong>BACnet IP</strong></td><td>BACnet in UDP over Ethernet, normally on <a href="what-port-does-bacnet-use.html">port 47808</a> (0xBAC0). What a phone can reach.</td></tr>
-    <tr><td><strong><a href="bacnet-mstp-vs-bacnet-ip.html">MS/TP</a></strong></td><td>BACnet over an RS-485 twisted pair, common for VAVs and unit controllers. Devices are addressed by a MAC (0&ndash;127 for masters). A phone can't reach it directly.</td></tr>
+    <tr><td><strong><a href="bacnet-mstp-vs-bacnet-ip.html">MS/TP</a></strong></td><td>BACnet over an RS-485 twisted pair, common for VAVs and unit controllers. Devices are addressed by a MAC (0&ndash;127 for masters). A phone reaches it through a BACnet router, or directly with a <a href="usb-rs485-adapter-for-bacnet-mstp.html">USB RS-485 adapter</a>.</td></tr>
     <tr><td><strong>BACnet router</strong></td><td>Connects BACnet networks, typically MS/TP trunks to BACnet IP, so routed devices can be reached from IP.</td></tr>
     <tr><td><strong><a href="bacnet-network-numbers-and-routers.html">Network number</a></strong></td><td>The BACnet number of a network segment (e.g. each MS/TP trunk). Routed devices are addressed by network number plus MAC. Must be unique on the site.</td></tr>
     <tr><td><strong>Max_Master</strong></td><td>An MS/TP setting: the highest MAC a device will pass the token to. Set too low, higher-addressed controllers never talk. See <a href="bacnet-mstp-troubleshooting.html">MS/TP troubleshooting</a>.</td></tr>
     <tr><td><strong>BBMD</strong></td><td>BACnet/IP Broadcast Management Device. Forwards BACnet broadcasts such as Who-Is between IP subnets, and accepts foreign-device registrations.</td></tr>
     <tr><td><strong>Foreign device</strong></td><td>A tool on another subnet that registers with a BBMD so it can send and receive broadcasts through it.</td></tr>
     <tr><td><strong><a href="subnets.html">Subnet</a></strong></td><td>The IP range your phone is on. A broadcast scan only reaches devices on the same subnet unless a BBMD is used.</td></tr>
-    <tr><td><strong><a href="what-is-bacnet-sc.html">BACnet/SC</a></strong></td><td>Secure Connect, a newer TLS-based BACnet transport that runs through hubs with per-device certificates. Easy BACnet doesn't speak it; it's BACnet IP only.</td></tr>
+    <tr><td><strong><a href="what-is-bacnet-sc.html">BACnet/SC</a></strong></td><td>Secure Connect, a newer TLS-based BACnet transport that runs through hubs with per-device certificates. Easy BACnet doesn't speak it; it uses BACnet IP and MS/TP.</td></tr>
   </table>
 
   <h2>Documents and data exchange</h2>
@@ -4133,9 +4270,11 @@ GUIDES.append(dict(
     <li><strong>A scan from the IP side</strong> through the router shows which MACs are
     answering. <a href="../index.html">Easy BACnet</a>'s Browser Mode lists each routed
     device with its network number and MAC, which makes the missing-above-MAC-40 pattern easy
-    to spot. It can't connect to the trunk directly; see
-    <a href="does-easy-bacnet-support-mstp-rs485.html">does Easy BACnet support
-    MS/TP?</a></li>
+    to spot.</li>
+    <li><strong>A scan from the trunk itself.</strong> With a
+    <a href="usb-rs485-adapter-for-bacnet-mstp.html">USB RS-485 adapter</a> on the phone, Easy BACnet joins the trunk
+    as a master and its RS-485 card lists the masters it hears. A trunk that answers here but
+    not through the router points at the router, not the wiring.</li>
     <li><strong>The router's diagnostics.</strong> Most routers and supervisory controllers
     keep per-port counters: token losses, CRC and framing errors. Climbing CRC errors point to
     wiring, noise or a baud mismatch.</li>
@@ -4197,7 +4336,8 @@ GUIDES.append(dict(
   to come from the router's IP address, with the trunk's network number and the device's MAC
   in the BACnet header.</p>
   <p>Not every supervisory controller routes. Many poll their trunks for their own use and
-  only republish selected points; those field controllers never appear in a scan. See
+  only republish selected points; those field controllers never appear in an IP scan
+  (a <a href="usb-rs485-adapter-for-bacnet-mstp.html">USB RS-485 adapter</a> on the trunk still sees them). See
   <a href="does-easy-bacnet-support-mstp-rs485.html">does Easy BACnet support MS/TP?</a></p>
 
   <h2>When numbers clash</h2>
@@ -4375,8 +4515,8 @@ GUIDES.append(dict(
     backbone between supervisory controllers and BACnet IP or MS/TP underneath, are common,
     and the IP and MS/TP parts below the router stay as open as before.</li>
   </ul>
-  <p><a href="../index.html">Easy BACnet</a> is BACnet IP only and doesn't connect to
-  BACnet/SC networks.</p>
+  <p><a href="../index.html">Easy BACnet</a> speaks BACnet IP and MS/TP and doesn't connect
+  to BACnet/SC networks.</p>
 
   <h2>Protecting BACnet IP today</h2>
   <ul>
@@ -4512,6 +4652,7 @@ GUIDE_GROUPS = [
         "read-bacnet-values-from-phone",
         "how-to-find-your-bacnet-points-list",
         "find-bacnet-points-list-for-your-equipment",
+        "bacnet-trend-logs-and-schedules",
         "vendor-asking-for-bacnet-information",
         "test-bacnet-device-without-bms",
     ]),
@@ -4523,6 +4664,7 @@ GUIDE_GROUPS = [
         "bacnet-device-shows-offline",
         "duplicate-bacnet-device-id",
         "does-easy-bacnet-support-mstp-rs485",
+        "usb-rs485-adapter-for-bacnet-mstp",
         "bacnet-mstp-troubleshooting",
         "who-to-call-it-hvac-or-controls",
     ]),
@@ -5193,9 +5335,9 @@ footer a{color:var(--mut); text-decoration:underline}
         with no documentation, or for the next integrator.
         <a href="guides/export-bacnet-points-to-csv.html">Exporting</a></p></div>
     </div>
-    <p class="note">BACnet IP only. The app does not connect to an MS/TP (RS-485) trunk
-    directly; it reaches MS/TP devices through a BACnet router.
-    <a href="guides/does-easy-bacnet-support-mstp-rs485.html">More on MS/TP</a></p>
+    <p class="note">BACnet IP, plus MS/TP: through a BACnet router, or directly with a
+    USB RS-485 adapter plugged into the phone.
+    <a href="guides/usb-rs485-adapter-for-bacnet-mstp.html">More on MS/TP</a></p>
   </div>
 </section>
 
