@@ -56,7 +56,11 @@ def box(x, y, w, h, fill=BOX, stroke=LINE, r=10, dash=None, sw=1.5):
         x, y, w, h, r, fill, stroke, sw, d)
 
 
+_LABELS = {}   # English label -> translation, set by figure() while drawing
+
+
 def text(x, y, s, size=15, fill=FG, anchor="start", weight=500, mono=False, italic=False):
+    s = _LABELS.get(s) or s
     cls = ' class="mono"' if mono else ""
     st = ' font-style="italic"' if italic else ""
     return '<text x="%s" y="%s" font-size="%s" fill="%s" text-anchor="%s" font-weight="%s"%s%s>%s</text>' % (
@@ -529,7 +533,16 @@ DIAGRAMS = {
 }
 
 
-def figure(name):
+def figure(name, tr=None):
+    """tr: a translation dict (site_i18n.diagram_text) with "labels" and "captions"."""
+    global _LABELS
     fn, cap = DIAGRAMS[name]
+    if tr:
+        _LABELS = tr.get("labels") or {}
+        cap = tr.get("captions", {}).get(name) or cap
+    try:
+        svg = fn()
+    finally:
+        _LABELS = {}
     return '<figure class="diagram"><div class="dg-scroll">%s</div><figcaption>%s</figcaption></figure>' % (
-        fn(), escape(cap))
+        svg, escape(cap))

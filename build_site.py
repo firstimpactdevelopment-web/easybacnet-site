@@ -31,6 +31,7 @@ import calculators
 import reftools
 import printable_guides
 import share_view
+import site_i18n
 
 BASE_URL = "https://easybacnet.com"
 
@@ -260,10 +261,13 @@ SCREENSHOTS = {
 }
 
 
-def screenshot_block(slug, prefix):
+def screenshot_block(slug, prefix, lang="en"):
     imgs = SCREENSHOTS.get(slug)
     if not imgs:
         return ""
+    dt = site_i18n.diagram_text(lang)
+    if dt:
+        imgs = [(f, dt["screenshot_captions"].get(cap) or cap) for f, cap in imgs]
     figs = "".join(
         '<figure><img src="%simg/%s" alt="%s" width="480" height="1068" loading="lazy"><figcaption>%s</figcaption></figure>'
         % (prefix, f, cap, cap) for f, cap in imgs
@@ -272,20 +276,31 @@ def screenshot_block(slug, prefix):
 
 
 def page(slug, title, question, answer_html, body_html, related, description,
-         published=None, updated=None):
-    """One guide page: semantic HTML plus FAQPage JSON-LD."""
-    answer_html = answer_html.replace("{{ADAPTER}}", ADAPTER_HTML)
-    body_html = body_html.replace("{{ADAPTER}}", ADAPTER_HTML)
+         published=None, updated=None, lang="en"):
+    """One guide page: semantic HTML plus FAQPage JSON-LD.
+    lang="de"/"es" renders the translated copy served at /<lang>/<slug>."""
+    adapter = site_i18n.ui(lang, "adapter") % {"url": ADAPTER_URL, "name": ADAPTER_NAME}
+    answer_html = answer_html.replace("{{ADAPTER}}", adapter)
+    body_html = body_html.replace("{{ADAPTER}}", adapter)
     prefix = "../" if slug.startswith("guides/") else ""
+    uslug = site_i18n.path(lang, slug)          # where this copy is served
+    T = lambda k: site_i18n.ui(lang, k)
     rel = ""
     if related:
-        items = "\n".join(
-            '      <li><a href="%s%s.html">%s</a></li>' % (prefix, r[0], r[1])
-            for r in related
-        )
+        rows = []
+        for r in related:
+            label = r[1]
+            if lang != "en":
+                tr = (site_i18n.text(lang, "guides", r[0].split("/")[-1])
+                      if r[0].startswith("guides/") else None)
+                if tr:
+                    label = tr["question"]
+                elif not site_i18n.has(lang, r[0] + ".html"):
+                    label = r[1] + T("english")
+            rows.append('      <li><a href="%s%s.html">%s</a></li>' % (prefix, r[0], label))
         rel = (
-            '\n  <nav class="more">\n    <h2>Related</h2>\n    <ul>\n%s\n    </ul>\n  </nav>'
-            % items
+            '\n  <nav class="more">\n    <h2>%s</h2>\n    <ul>\n%s\n    </ul>\n  </nav>'
+            % (T("related"), "\n".join(rows))
         )
 
     jsonld = """{
@@ -306,7 +321,8 @@ def page(slug, title, question, answer_html, body_html, related, description,
       "headline": %(q)s,
       "datePublished": "%(pub)s",
       "dateModified": "%(mod)s",
-      "mainEntityOfPage": "%(base)s/%(slug)s",
+      "inLanguage": "%(lang)s",
+      "mainEntityOfPage": "%(base)s/%(uslug)s",
       "image": "%(base)s/img/og-image.png",
       "author": { "@id": "%(base)s/#org" },
       "publisher": {
@@ -320,8 +336,8 @@ def page(slug, title, question, answer_html, body_html, related, description,
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "%(base)s/index.html" },
-        { "@type": "ListItem", "position": 2, "name": %(q)s, "item": "%(base)s/%(slug)s.html" }
+        { "@type": "ListItem", "position": 1, "name": "%(home)s", "item": "%(base)s/%(home_path)s" },
+        { "@type": "ListItem", "position": 2, "name": %(q)s, "item": "%(base)s/%(uslug)s.html" }
       ]
     }
   ]
@@ -332,10 +348,14 @@ def page(slug, title, question, answer_html, body_html, related, description,
         "mod": updated or published or UPDATED,
         "base": BASE_URL,
         "slug": slug,
+        "uslug": uslug,
+        "lang": lang,
+        "home": T("home"),
+        "home_path": site_i18n.path(lang, "index.html"),
     }
 
-    return """<!doctype html>
-<html lang="en">
+    html = """<!doctype html>
+<html lang="%(lang)s">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -343,17 +363,18 @@ def page(slug, title, question, answer_html, body_html, related, description,
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>%(title)s</title>
 <meta name="description" content="%(description)s">
-<link rel="canonical" href="%(base)s/%(slug)s.html">
-<meta name="robots" content="index, follow">
+<link rel="canonical" href="%(base)s/%(uslug)s.html">
+%(hreflang)s<meta name="robots" content="index, follow">
 <meta name="theme-color" content="#14171a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Manrope:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Easy BACnet">
+<meta property="og:locale" content="%(og_locale)s">
 <meta property="og:title" content="%(title)s">
 <meta property="og:description" content="%(description)s">
-<meta property="og:url" content="%(base)s/%(slug)s.html">
+<meta property="og:url" content="%(base)s/%(uslug)s.html">
 <meta property="og:image" content="%(base)s/img/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="%(title)s">
@@ -368,62 +389,71 @@ def page(slug, title, question, answer_html, body_html, related, description,
 
 <header class="site">
   <a href="%(prefix)sindex.html" style="display:inline-flex;align-items:center;gap:.5rem;text-decoration:none"><img src="icon.svg" alt="" width="28" height="28" style="border-radius:7px"><b class="brand">Easy BACnet</b></a>
-  <span class="muted">&middot; BACnet IP Controls made Easy</span>
-  <a class="navl" href="%(prefix)sbacnet-points-lists/index.html" style="margin-left:1rem;font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:#ff9a1f">Points lists</a>
-  <a class="navl" href="%(prefix)sview.html" style="margin-left:1rem;font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase">Enter a code</a>
-  <a class="getapp" href="%(play_nav)s" rel="noopener">Get the app</a>
+  <span class="muted">&middot; %(t_tagline)s</span>
+  <a class="navl" href="%(prefix)sbacnet-points-lists/index.html" style="margin-left:1rem;font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:#ff9a1f">%(t_nav_points)s</a>
+  <a class="navl" href="%(prefix)sview.html" style="margin-left:1rem;font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase">%(t_nav_code)s</a>
+  %(switcher)s<a class="getapp" href="%(play_nav)s" rel="noopener">%(t_get_app)s</a>
 </header>
 
 <article>
   <h1>%(question)s</h1>
-  <p class="updated">Updated %(updated_h)s</p>
+  <p class="updated">%(updated_line)s</p>
 
   <div class="answer">
-    <strong>Short answer</strong>
+    <strong>%(t_short_answer)s</strong>
     %(answer)s
   </div>
 %(shots)s
 %(body)s
   <div class="appcta">
-    <p><strong>Check it on your own network.</strong> Easy BACnet is a free BACnet IP
-    scanner and explorer for Android. Find devices, read and write points, build remotes
-    and control panels, or let the phone stand in as a device to see what the BMS sends.</p>
-    <a class="btn" href="%(play_cta)s" rel="noopener">Get it on Google Play</a>
+    %(t_cta)s
+    <a class="btn" href="%(play_cta)s" rel="noopener">%(t_cta_btn)s</a>
   </div>
 </article>%(rel)s
 
 <footer>
-  <p>Published alongside <a href="%(prefix)sindex.html">Easy BACnet</a>, a
-  <a href="%(play_footer)s" rel="noopener">free Android app</a> for BACnet IP: a scanner and
-  explorer, custom remotes, multi-device control panels, a device emulator and Excel export.</p>
-  <p><a href="%(prefix)sindex.html#guides">All guides</a> &middot;
-  <a href="%(prefix)sguides/bacnet-glossary.html">BACnet glossary</a> &middot;
-  <a href="%(prefix)sbacnet-points-lists/index.html">BACnet points lists by manufacturer</a> &middot;
-  <a href="%(prefix)sabout.html">About</a> &middot;
-  <a href="%(prefix)sterms.html">Terms of use</a> &middot;
-  <a href="%(prefix)sprivacy.html">Privacy policy</a></p>
+  <p>%(t_footer_lead)s</p>
+  <p><a href="%(prefix)sindex.html#guides">%(t_all_guides)s</a> &middot;
+  <a href="%(prefix)sguides/bacnet-glossary.html">%(t_glossary)s</a> &middot;
+  <a href="%(prefix)sbacnet-points-lists/index.html">%(t_lists_by_maker)s</a> &middot;
+  <a href="%(prefix)sabout.html">%(t_about)s</a> &middot;
+  <a href="%(prefix)sterms.html">%(t_terms)s</a> &middot;
+  <a href="%(prefix)sprivacy.html">%(t_privacy)s</a></p>
 </footer>
 
 </body>
 </html>
-""" % {
+"""
+    fields = {
         "title": title,
         "description": description,
         "base": BASE_URL,
         "slug": slug,
-        "css": CSS,
+        "css": CSS + site_i18n.SWITCH_CSS,
         "jsonld": jsonld,
+        "lang": lang,
+        "uslug": uslug,
+        "og_locale": site_i18n.OG_LOCALE[lang],
+        "hreflang": site_i18n.head_links(slug + ".html"),
+        "switcher": site_i18n.switcher(slug + ".html", lang),
+        "updated_line": T("updated") % site_i18n.human_date(lang, updated or published or UPDATED),
+        "t_footer_lead": T("footer_lead") % {"home": prefix + "index.html",
+                                             "play": play_url("footer" + ("" if lang == "en" else "_" + lang), slug.split("/")[-1])},
         "question": question,
         "answer": answer_html,
-        "shots": screenshot_block(slug, prefix),
-        "body": re.sub(r"\{\{fig:(\w+)\}\}", lambda m: diagrams.figure(m.group(1)), body_html) + (printable_guides.box(slug) if slug != printable_guides.HUB else ""),
+        "shots": screenshot_block(slug, prefix, lang),
+        "body": re.sub(r"\{\{fig:(\w+)\}\}", lambda m: diagrams.figure(m.group(1), site_i18n.diagram_text(lang)), body_html) + (printable_guides.box(slug) if slug != printable_guides.HUB and lang == "en" else ""),
         "rel": rel,
         "prefix": prefix,
         "updated_h": human_date(updated or published or UPDATED),
-        "play_nav": play_url("nav", slug.split("/")[-1]),
-        "play_cta": play_url("guide_cta", slug.split("/")[-1]),
-        "play_footer": play_url("footer", slug.split("/")[-1]),
+        "play_nav": play_url("nav" + ("" if lang == "en" else "_" + lang), slug.split("/")[-1]),
+        "play_cta": play_url("guide_cta" + ("" if lang == "en" else "_" + lang), slug.split("/")[-1]),
     }
+    for k in ("tagline", "nav_points", "nav_code", "get_app", "short_answer", "cta", "cta_btn",
+              "all_guides", "glossary", "lists_by_maker", "about", "terms", "privacy"):
+        fields["t_" + k] = T(k)
+    html = html % fields
+    return site_i18n.localize(html, lang, slug + ".html")
 
 
 def strip_tags(html):
@@ -478,10 +508,12 @@ def write(relpath, content):
     # analytics, consent banner or ads.
     if "<head>" in content and "googletagmanager" not in content and "<!--no-analytics-->" not in content:
         marker = '<meta charset="utf-8">'
+        m = re.search(r'<html lang="(\w+)"', content)
+        snippet = site_i18n.consent_banner(ANALYTICS, m.group(1) if m else "en")
         if marker in content:
-            content = content.replace(marker, marker + ANALYTICS, 1)
+            content = content.replace(marker, marker + snippet, 1)
         else:
-            content = content.replace("<head>", "<head>" + ANALYTICS, 1)
+            content = content.replace("<head>", "<head>" + snippet, 1)
     content = _clean_internal_urls(content)
     full = os.path.join(HERE, relpath)
     os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -3806,7 +3838,7 @@ GUIDES.append(dict(
   <p><strong>Where Easy BACnet fits.</strong> It's a BACnet IP browser. Get the phone onto the
   controls network, scan, and it lists the devices, their points, live values, and which
   priority is commanding each point. With write mode on it can also command and release
-  points. It doesn't connect to an MS/TP trunk directly.</p>
+  points. With a USB RS-485 adapter it can also scan an MS/TP trunk directly.</p>
   </div>
 
   <h2>What it's used for</h2>
@@ -5085,185 +5117,18 @@ def _vendor_tool():
 TOOLS.append(_vendor_tool())
 
 
-INDEX = """<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<title>Easy BACnet: Free BACnet Points Lists and BACnet IP Scanner</title>
-<meta name="description" content="Free BACnet IP scanner and explorer for Android: find devices, read and write points, build remotes and control panels, and emulate a BACnet device.">
-<link rel="canonical" href="{{BASE}}/index.html">
-<meta name="robots" content="index, follow">
-<meta name="google-site-verification" content="5mp_Qm6jQXeHC7IbyiRUwPt3te2kFjKv67pCaqqLAhQ">
-<meta name="google-site-verification" content="rbS8niGRuwenITXwh4zN0Ak8BX8jyhI73wGn0c0yW-k">
-<meta name="theme-color" content="#14171a">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Easy BACnet">
-<meta property="og:title" content="Easy BACnet: Free BACnet Points Lists and BACnet IP Scanner">
-<meta property="og:description" content="Free Android app to scan for BACnet IP devices, read and command points, build custom remotes, emulate a device to see what the BMS writes, and export to Excel.">
-<meta property="og:url" content="{{BASE}}/index.html">
-<meta property="og:image" content="{{BASE}}/img/og-image.png">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Easy BACnet: Free BACnet Points Lists and BACnet IP Scanner">
-<meta name="twitter:description" content="Free Android app to scan for BACnet IP devices, read and command points, build custom remotes, emulate a device to see what the BMS writes, and export to Excel.">
-<meta name="twitter:image" content="{{BASE}}/img/og-image.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Manrope:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
-<style>
-:root{
-  --bg:#14171a; --panel:#1d2227; --panel2:#191e22; --line:#2f363d;
-  --fg:#f3f5f6; --mut:#9aa4ad; --accent:#ff9a1f; --ink:#0d0f11;
-}
-*{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{overflow-wrap:break-word;
-  margin:0; background:var(--bg); color:var(--fg);
-  font-family:"Manrope",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
-  font-size:17px; line-height:1.65; -webkit-font-smoothing:antialiased;
-}
-.wrap{max-width:1080px; margin:0 auto; padding:0 16px}
-a{color:var(--accent); text-decoration:none}
-a:hover{text-decoration:underline}
-.eyebrow{
-  font-family:"IBM Plex Mono",ui-monospace,monospace; font-weight:600;
-  font-size:.74rem; letter-spacing:.22em; text-transform:uppercase;
-  color:var(--accent); margin:0 0 1rem;
-}
-h1,h2,h3{font-family:"Archivo",sans-serif; letter-spacing:-.01em; line-height:1.05}
-h1{font-weight:900; text-transform:uppercase; font-size:clamp(2.1rem,6vw,4rem); margin:0 0 1.25rem}
-h1 span{color:var(--accent)}
-h2{font-weight:800; text-transform:uppercase; font-size:clamp(1.4rem,3.2vw,2rem); margin:0 0 1.25rem}
-h3{font-weight:800; font-size:1.05rem; margin:0 0 .4rem}
-p{margin:0 0 1rem}
-strong{color:#fff}
-
-/* top bar */
-.top{border-bottom:1px solid var(--line); background:rgba(20,23,26,.85); backdrop-filter:blur(8px); position:sticky; top:0; z-index:10}
-.top .wrap{display:flex; align-items:center; gap:.65rem; height:60px}
-.brand{display:inline-flex; align-items:center; gap:.6rem; color:var(--fg)!important}
-.brand img{width:30px; height:30px; border-radius:8px; display:block}
-.brand b{font-family:"Archivo",sans-serif; font-weight:900; text-transform:uppercase; letter-spacing:.02em; font-size:1.05rem}
-.top .tag{margin-left:auto; color:var(--mut); font-family:"IBM Plex Mono",monospace; font-size:.72rem; letter-spacing:.14em; text-transform:uppercase}
-.top .getapp{margin-left:.9rem; padding:.35rem .75rem; border-radius:8px; background:var(--accent); color:#0d0f11; font-weight:700; font-family:"IBM Plex Mono",monospace; font-size:.72rem; letter-spacing:.1em; text-transform:uppercase; text-decoration:none; white-space:nowrap}
-.hero .cta{display:flex; align-items:center; gap:1rem; flex-wrap:wrap; margin-top:1.5rem}
-.hero .cta .btn{background:var(--accent); color:#0d0f11; font-weight:800; padding:.8rem 1.3rem; border-radius:12px; text-decoration:none; font-size:1.05rem}
-.hero .cta .btn.alt{background:transparent; color:var(--fg); border:1px solid var(--line)}
-.hero .cta .btn.alt:hover{border-color:var(--accent)}
-.heroCode{margin-top:1.3rem; max-width:26rem}
-.heroCode label{display:block; color:var(--mut); font-size:.9rem; margin-bottom:.4rem}
-.heroCode div{display:flex; gap:.5rem}
-.heroCode input{flex:1; min-width:0; padding:.55rem .7rem; font-family:"IBM Plex Mono",monospace; font-size:1.05rem; letter-spacing:.14em; text-transform:uppercase; color:var(--fg); background:#101418; border:1px solid var(--line); border-radius:10px}
-.heroCode button{padding:.55rem 1rem; font-weight:800; color:#0d0f11; background:var(--accent); border:none; border-radius:10px; cursor:pointer}
-.hero .cta span{color:var(--mut); font-family:"IBM Plex Mono",monospace; font-size:.75rem; letter-spacing:.12em; text-transform:uppercase}
-
-/* hero */
-.hero{padding:clamp(2.5rem,6vw,5rem) 0 clamp(2rem,4vw,3.5rem)}
-.hero .wrap{display:grid; grid-template-columns:1.15fr .85fr; gap:clamp(2rem,5vw,4rem); align-items:center}
-.hero .lede{font-size:1.12rem; color:#e7ebee; max-width:44ch}
-.hero .sub{color:var(--mut); font-size:1rem}
-.hero .sub b{color:var(--accent)}
-.phone{
-  border:2px solid var(--accent); border-radius:34px; padding:10px;
-  background:var(--ink); box-shadow:0 30px 70px rgba(0,0,0,.5); max-width:290px; margin:0 auto;
-}
-.phone img{width:100%; height:auto; display:block; border-radius:24px}
-
-/* feature grid */
-.features{padding:clamp(2rem,4vw,3.5rem) 0; border-top:1px solid var(--line)}
-.grid{display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line)}
-.cell{background:var(--panel); padding:1.6rem 1.4rem; border-top:3px solid var(--accent)}
-.cell .n{font-family:"IBM Plex Mono",monospace; font-weight:600; color:var(--accent); font-size:.78rem; letter-spacing:.12em; margin-bottom:.8rem}
-.cell p{color:var(--mut); font-size:.95rem; margin:0}
-.features .note{color:var(--mut); font-size:.9rem; margin:1.5rem 0 0}
-
-/* screenshot strip */
-.shots{padding:clamp(2rem,4vw,3.5rem) 0; border-top:1px solid var(--line)}
-.shotrow{display:grid; grid-template-columns:repeat(4,1fr); gap:1.25rem}
-.shotrow figure{margin:0}
-.shotrow img{width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:18px; background:var(--ink)}
-.shotrow figcaption{color:var(--mut); font-size:.85rem; margin-top:.6rem; text-align:center}
-
-/* link + notes sections */
-.band{padding:clamp(2rem,4vw,3.5rem) 0; border-top:1px solid var(--line)}
-.linklist{list-style:none; margin:0; padding:0}
-.linklist li{border-bottom:1px solid var(--line); padding:.9rem 0}
-.linklist li:last-child{border-bottom:none}
-.linklist a{font-family:"Archivo",sans-serif; font-weight:600; font-size:1.05rem}
-.linklist .muted{display:block; color:var(--mut); font-size:.9rem; margin-top:.15rem}
-.band h3.grp{font-family:"IBM Plex Mono",ui-monospace,monospace; font-weight:600; font-size:.78rem;
-  letter-spacing:.14em; text-transform:uppercase; color:var(--accent); margin:1.75rem 0 .25rem}
-.band h3.grp:first-of-type{margin-top:0}
-.notes{list-style:none; margin:0; padding:0; display:grid; gap:1rem}
-.notes li{background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:10px; padding:1.1rem 1.2rem; color:var(--mut); font-size:.98rem}
-.notes strong{color:#fff}
-
-footer{border-top:1px solid var(--line); padding:2rem 0 3rem; color:var(--mut); font-size:.9rem}
-footer a{color:var(--mut); text-decoration:underline}
-
-@media (max-width:760px){
-  body{font-size:16px}
-  .hero .wrap{grid-template-columns:1fr}
-  .phone{max-width:230px}
-  .grid{grid-template-columns:1fr}
-  .shotrow{grid-template-columns:repeat(2,1fr)}
-  .top .tag{display:none}
-}
-@media (max-width:520px){
-  .top .navl{display:none}
-  .top .getapp{margin-left:auto}
-}
-.brand b{white-space:nowrap}
-</style>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Organization",
-      "@id": "{{BASE}}/#org",
-      "name": "Easy BACnet",
-      "url": "{{BASE}}/",
-      "logo": "{{BASE}}/logo-512.png",
-      "email": "webmaster@easybacnet.com",
-      "sameAs": [
-        "https://play.google.com/store/apps/details?id=com.easybacnet.app",
-        "https://easymodbus.com/"
-      ]
-    },
-    {
-      "@type": "WebSite",
-      "@id": "{{BASE}}/#site",
-      "name": "Easy BACnet",
-      "url": "{{BASE}}/",
-      "publisher": { "@id": "{{BASE}}/#org" }
-    },
-    {
-      "@type": "SoftwareApplication",
-      "name": "Easy BACnet",
-      "applicationCategory": "UtilitiesApplication",
-      "operatingSystem": "Android 8.0 or later",
-      "installUrl": "https://play.google.com/store/apps/details?id=com.easybacnet.app",
-      "downloadUrl": "https://play.google.com/store/apps/details?id=com.easybacnet.app",
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-      "publisher": { "@id": "{{BASE}}/#org" },
-      "description": "BACnet IP scanner and explorer for Android. Discovers BACnet IP devices, browses and reads their points, writes and releases values by priority, exports a points list to Excel (.xlsx), builds custom remotes for one device and control panels for up to 32 devices, and can act as a BACnet IP device itself (Device Emulator) to log the writes a supervisor sends."
-    }
-  ]
-}
-</script>
-</head>
-<body>
-
+HOME = dict(
+    title='Easy BACnet: Free BACnet Points Lists and BACnet IP Scanner',
+    description='Free BACnet IP scanner and explorer for Android: find devices, read and write points, build remotes and control panels, and emulate a BACnet device.',
+    og_description='Free Android app to scan for BACnet IP devices, read and command points, build custom remotes, emulate a device to see what the BMS writes, and export to Excel.',
+    body_html="""
 <div class="top">
   <div class="wrap">
     <a class="brand" href="index.html"><img src="icon.svg" alt=""><b>Easy BACnet</b></a>
     <span class="tag">BACnet IP Controls made Easy</span>
     <a class="navl" href="bacnet-points-lists/index.html" style="margin-left:1.2rem;font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase">Points lists</a>
     <a class="navl" href="view.html" style="margin-left:1.2rem;font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase">Enter a code</a>
-    <a class="getapp" href="{{PLAY_NAV}}" rel="noopener">Get the app</a>
+    {{SWITCHER}}<a class="getapp" href="{{PLAY_NAV}}" rel="noopener">Get the app</a>
   </div>
 </div>
 
@@ -5429,7 +5294,181 @@ footer a{color:var(--mut); text-decoration:underline}
   </div>
 </footer>
 
-</body>
+""",
+)
+
+INDEX = """<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESC}}">
+<link rel="canonical" href="{{BASE}}/index.html">
+<meta name="robots" content="index, follow">
+<meta name="google-site-verification" content="5mp_Qm6jQXeHC7IbyiRUwPt3te2kFjKv67pCaqqLAhQ">
+<meta name="google-site-verification" content="rbS8niGRuwenITXwh4zN0Ak8BX8jyhI73wGn0c0yW-k">
+<meta name="theme-color" content="#14171a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Easy BACnet">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:description" content="{{OGDESC}}">
+<meta property="og:url" content="{{BASE}}/index.html">
+<meta property="og:image" content="{{BASE}}/img/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{TITLE}}">
+<meta name="twitter:description" content="{{OGDESC}}">
+<meta name="twitter:image" content="{{BASE}}/img/og-image.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Manrope:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#14171a; --panel:#1d2227; --panel2:#191e22; --line:#2f363d;
+  --fg:#f3f5f6; --mut:#9aa4ad; --accent:#ff9a1f; --ink:#0d0f11;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{overflow-wrap:break-word;
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:"Manrope",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  font-size:17px; line-height:1.65; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1080px; margin:0 auto; padding:0 16px}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+.eyebrow{
+  font-family:"IBM Plex Mono",ui-monospace,monospace; font-weight:600;
+  font-size:.74rem; letter-spacing:.22em; text-transform:uppercase;
+  color:var(--accent); margin:0 0 1rem;
+}
+h1,h2,h3{font-family:"Archivo",sans-serif; letter-spacing:-.01em; line-height:1.05}
+h1{font-weight:900; text-transform:uppercase; font-size:clamp(2.1rem,6vw,4rem); margin:0 0 1.25rem}
+h1 span{color:var(--accent)}
+h2{font-weight:800; text-transform:uppercase; font-size:clamp(1.4rem,3.2vw,2rem); margin:0 0 1.25rem}
+h3{font-weight:800; font-size:1.05rem; margin:0 0 .4rem}
+p{margin:0 0 1rem}
+strong{color:#fff}
+
+/* top bar */
+.top{border-bottom:1px solid var(--line); background:rgba(20,23,26,.85); backdrop-filter:blur(8px); position:sticky; top:0; z-index:10}
+.top .wrap{display:flex; align-items:center; gap:.65rem; height:60px}
+.brand{display:inline-flex; align-items:center; gap:.6rem; color:var(--fg)!important}
+.brand img{width:30px; height:30px; border-radius:8px; display:block}
+.brand b{font-family:"Archivo",sans-serif; font-weight:900; text-transform:uppercase; letter-spacing:.02em; font-size:1.05rem}
+.top .tag{margin-left:auto; color:var(--mut); font-family:"IBM Plex Mono",monospace; font-size:.72rem; letter-spacing:.14em; text-transform:uppercase}
+.top .getapp{margin-left:.9rem; padding:.35rem .75rem; border-radius:8px; background:var(--accent); color:#0d0f11; font-weight:700; font-family:"IBM Plex Mono",monospace; font-size:.72rem; letter-spacing:.1em; text-transform:uppercase; text-decoration:none; white-space:nowrap}
+.hero .cta{display:flex; align-items:center; gap:1rem; flex-wrap:wrap; margin-top:1.5rem}
+.hero .cta .btn{background:var(--accent); color:#0d0f11; font-weight:800; padding:.8rem 1.3rem; border-radius:12px; text-decoration:none; font-size:1.05rem}
+.hero .cta .btn.alt{background:transparent; color:var(--fg); border:1px solid var(--line)}
+.hero .cta .btn.alt:hover{border-color:var(--accent)}
+.heroCode{margin-top:1.3rem; max-width:26rem}
+.heroCode label{display:block; color:var(--mut); font-size:.9rem; margin-bottom:.4rem}
+.heroCode div{display:flex; gap:.5rem}
+.heroCode input{flex:1; min-width:0; padding:.55rem .7rem; font-family:"IBM Plex Mono",monospace; font-size:1.05rem; letter-spacing:.14em; text-transform:uppercase; color:var(--fg); background:#101418; border:1px solid var(--line); border-radius:10px}
+.heroCode button{padding:.55rem 1rem; font-weight:800; color:#0d0f11; background:var(--accent); border:none; border-radius:10px; cursor:pointer}
+.hero .cta span{color:var(--mut); font-family:"IBM Plex Mono",monospace; font-size:.75rem; letter-spacing:.12em; text-transform:uppercase}
+
+/* hero */
+.hero{padding:clamp(2.5rem,6vw,5rem) 0 clamp(2rem,4vw,3.5rem)}
+.hero .wrap{display:grid; grid-template-columns:1.15fr .85fr; gap:clamp(2rem,5vw,4rem); align-items:center}
+.hero .lede{font-size:1.12rem; color:#e7ebee; max-width:44ch}
+.hero .sub{color:var(--mut); font-size:1rem}
+.hero .sub b{color:var(--accent)}
+.phone{
+  border:2px solid var(--accent); border-radius:34px; padding:10px;
+  background:var(--ink); box-shadow:0 30px 70px rgba(0,0,0,.5); max-width:290px; margin:0 auto;
+}
+.phone img{width:100%; height:auto; display:block; border-radius:24px}
+
+/* feature grid */
+.features{padding:clamp(2rem,4vw,3.5rem) 0; border-top:1px solid var(--line)}
+.grid{display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line)}
+.cell{background:var(--panel); padding:1.6rem 1.4rem; border-top:3px solid var(--accent)}
+.cell .n{font-family:"IBM Plex Mono",monospace; font-weight:600; color:var(--accent); font-size:.78rem; letter-spacing:.12em; margin-bottom:.8rem}
+.cell p{color:var(--mut); font-size:.95rem; margin:0}
+.features .note{color:var(--mut); font-size:.9rem; margin:1.5rem 0 0}
+
+/* screenshot strip */
+.shots{padding:clamp(2rem,4vw,3.5rem) 0; border-top:1px solid var(--line)}
+.shotrow{display:grid; grid-template-columns:repeat(4,1fr); gap:1.25rem}
+.shotrow figure{margin:0}
+.shotrow img{width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:18px; background:var(--ink)}
+.shotrow figcaption{color:var(--mut); font-size:.85rem; margin-top:.6rem; text-align:center}
+
+/* link + notes sections */
+.band{padding:clamp(2rem,4vw,3.5rem) 0; border-top:1px solid var(--line)}
+.linklist{list-style:none; margin:0; padding:0}
+.linklist li{border-bottom:1px solid var(--line); padding:.9rem 0}
+.linklist li:last-child{border-bottom:none}
+.linklist a{font-family:"Archivo",sans-serif; font-weight:600; font-size:1.05rem}
+.linklist .muted{display:block; color:var(--mut); font-size:.9rem; margin-top:.15rem}
+.band h3.grp{font-family:"IBM Plex Mono",ui-monospace,monospace; font-weight:600; font-size:.78rem;
+  letter-spacing:.14em; text-transform:uppercase; color:var(--accent); margin:1.75rem 0 .25rem}
+.band h3.grp:first-of-type{margin-top:0}
+.notes{list-style:none; margin:0; padding:0; display:grid; gap:1rem}
+.notes li{background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:10px; padding:1.1rem 1.2rem; color:var(--mut); font-size:.98rem}
+.notes strong{color:#fff}
+
+footer{border-top:1px solid var(--line); padding:2rem 0 3rem; color:var(--mut); font-size:.9rem}
+footer a{color:var(--mut); text-decoration:underline}
+
+@media (max-width:760px){
+  body{font-size:16px}
+  .hero .wrap{grid-template-columns:1fr}
+  .phone{max-width:230px}
+  .grid{grid-template-columns:1fr}
+  .shotrow{grid-template-columns:repeat(2,1fr)}
+  .top .tag{display:none}
+}
+@media (max-width:520px){
+  .top .navl{display:none}
+  .top .getapp{margin-left:auto}
+}
+.brand b{white-space:nowrap}
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "{{BASE}}/#org",
+      "name": "Easy BACnet",
+      "url": "{{BASE}}/",
+      "logo": "{{BASE}}/logo-512.png",
+      "email": "webmaster@easybacnet.com",
+      "sameAs": [
+        "https://play.google.com/store/apps/details?id=com.easybacnet.app",
+        "https://easymodbus.com/"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "{{BASE}}/#site",
+      "name": "Easy BACnet",
+      "url": "{{BASE}}/",
+      "publisher": { "@id": "{{BASE}}/#org" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "Easy BACnet",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Android 8.0 or later",
+      "installUrl": "https://play.google.com/store/apps/details?id=com.easybacnet.app",
+      "downloadUrl": "https://play.google.com/store/apps/details?id=com.easybacnet.app",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "publisher": { "@id": "{{BASE}}/#org" },
+      "description": "BACnet IP scanner and explorer for Android. Discovers BACnet IP devices, browses and reads their points, writes and releases values by priority, exports a points list to Excel (.xlsx), builds custom remotes for one device and control panels for up to 32 devices, and can act as a BACnet IP device itself (Device Emulator) to log the writes a supervisor sends."
+    }
+  ]
+}
+</script>
+</head>
+<body>
+{{BODY}}</body>
 </html>
 """
 
@@ -5468,21 +5507,23 @@ GUIDES_EDITED_20261104 = ['bacnet-device-shows-offline', 'bacnet-glossary', 'bac
 ABOUT_UPDATED = "2026-11-22"
 
 
-def about_page(n_models, n_calcs):
-    """/about: who runs the site, where the data comes from, how it is paid for.
-    Built with the guide template, then given AboutPage JSON-LD instead of FAQPage."""
-    answer = """<p>Easy BACnet is an independent site for people who work on building controls.
+ABOUT = dict(
+    title="About Easy BACnet | Easy BACnet",
+    question="About Easy BACnet",
+    description=("Who runs easybacnet.com, where its BACnet points lists come from, how the site "
+                 "is paid for, and how to send a correction."),
+    answer_html="""<p>Easy BACnet is an independent site for people who work on building controls.
     It has a free BACnet points list library, browser tools for BACnet numbers and
     instances, plain-English guides, and the Easy BACnet app for Android. It is not
-    run by a manufacturer, a BMS vendor or a standards body.</p>"""
-    body = """
+    run by a manufacturer, a BMS vendor or a standards body.</p>""",
+    body_html="""
   <h2>What is on the site</h2>
   <ul>
     <li><a href="bacnet-points-lists/index.html">BACnet points list library</a>:
-    %(nm)s equipment models, each with its object types, instance numbers, names,
+    {{N_MODELS}} equipment models, each with its object types, instance numbers, names,
     units and access, plus CSV, EDE and JSON downloads.</li>
     <li><a href="bacnet-instance-calculators/index.html">Instance calculators</a> for
-    %(nc)d brands and gateways, where the instance number is worked out from a unit
+    {{N_CALCS}} brands and gateways, where the instance number is worked out from a unit
     address.</li>
     <li>Reference tools: the <a href="bacnet-reference/index.html">BACnet number
     lookup</a>, the <a href="bacnet-object-id-decoder.html">Object Identifier
@@ -5529,16 +5570,22 @@ def about_page(n_models, n_calcs):
   to the page and, if you can, the manufacturer document that shows the right
   value. Corrections are made in the library and the page's updated date
   changes.</p>
-""" % {"nm": "{:,}".format(n_models), "nc": n_calcs}
-    html = page("about", "About Easy BACnet | Easy BACnet", "About Easy BACnet", answer, body,
+""")
+
+
+def about_page(n_models, n_calcs, lang="en"):
+    """/about: who runs the site, where the data comes from, how it is paid for.
+    Built with the guide template, then given AboutPage JSON-LD instead of FAQPage."""
+    a = site_i18n.text(lang, "pages", "about") or ABOUT
+    fill = lambda h: h.replace("{{N_MODELS}}", site_i18n.num(lang, n_models)).replace("{{N_CALCS}}", str(n_calcs))
+    html = page("about", a["title"], a["question"], fill(a["answer_html"]), fill(a["body_html"]),
                 [("guides/bacnet-glossary", "BACnet glossary"),
                  ("guides/what-is-bacnet", "What is BACnet?"),
                  ("guides/how-to-use-easy-bacnet", "How to use Easy BACnet")],
-                "Who runs easybacnet.com, where its BACnet points lists come from, how the site "
-                "is paid for, and how to send a correction.",
-                published=ABOUT_UPDATED, updated=ABOUT_UPDATED)
+                a["description"],
+                published=ABOUT_UPDATED, updated=ABOUT_UPDATED, lang=lang)
     ld = ('{"@context":"https://schema.org","@graph":['
-          '{"@type":"AboutPage","name":"About Easy BACnet","url":"' + BASE_URL + '/about.html",'
+          '{"@type":"AboutPage","name":' + jstr(a["question"]) + ',"url":"' + site_i18n.url(lang, "about.html") + '","inLanguage":"' + lang + '",'
           '"dateModified":"' + ABOUT_UPDATED + '","about":{"@id":"' + BASE_URL + '/#org"},'
           '"isPartOf":{"@id":"' + BASE_URL + '/#site"}},'
           '{"@type":"Organization","@id":"' + BASE_URL + '/#org","name":"Easy BACnet",'
@@ -5546,11 +5593,12 @@ def about_page(n_models, n_calcs):
           '"email":"webmaster@easybacnet.com",'
           '"sameAs":["https://play.google.com/store/apps/details?id=com.easybacnet.app","https://easymodbus.com/"]},'
           '{"@type":"BreadcrumbList","itemListElement":['
-          '{"@type":"ListItem","position":1,"name":"Home","item":"' + BASE_URL + '/index.html"},'
-          '{"@type":"ListItem","position":2,"name":"About","item":"' + BASE_URL + '/about.html"}]}]}')
+          '{"@type":"ListItem","position":1,"name":"' + site_i18n.ui(lang, "home") + '","item":"' + site_i18n.url(lang, "index.html") + '"},'
+          '{"@type":"ListItem","position":2,"name":' + jstr(a["question"]) + ',"item":"' + site_i18n.url(lang, "about.html") + '"}]}]}')
     html = re.sub(r'(<script type="application/ld\+json">\n).*?(\n</script>)',
                   lambda m: m.group(1) + ld + m.group(2), html, count=1, flags=re.S)
-    html = html.replace("<strong>Short answer</strong>", "<strong>In short</strong>", 1)
+    html = html.replace("<strong>%s</strong>" % site_i18n.ui(lang, "short_answer"),
+                        "<strong>%s</strong>" % site_i18n.ui(lang, "in_short"), 1)
     html = html.replace('<meta property="og:type" content="article">',
                         '<meta property="og:type" content="website">', 1)
     return html
@@ -5566,6 +5614,25 @@ def check_lengths():
             print("WARNING: %s title is %d chars (keep <= 60)" % (slug, tl))
         if not 110 <= dl <= 160:
             print("WARNING: %s description is %d chars (aim for 120-155)" % (slug, dl))
+
+
+def home_tools_html():
+    """English "Free tools" list on the homepage ({{N_CALCS}} = calculator count)."""
+    tool_links = "\n".join(
+        '  <li><a href="%s.html">%s</a><br><span class="muted">%s</span></li>'
+        % (t["slug"], t["question"], t["description"].split(".")[0] + ".")
+        for t in TOOLS
+    )
+    tool_links = ('  <li><a href="%s">BACnet number lookup</a><br><span class="muted">Type any BACnet number and see what it means: engineering units, property IDs, object types, error codes, reliability.</span></li>\n'
+                  '  <li><a href="%s">Compare a scan with a points list</a><br><span class="muted">Drop in an Easy BACnet export or EDE file and see what matches the manufacturer list, what is missing and what is extra.</span></li>\n' % (reftools.hub_path(), reftools.COMPARE)) + tool_links
+    tool_links = ('  <li><a href="view.html">View a shared scan</a><br><span class="muted">Got an 8-character code from someone? Type it in to see their scan results. '
+                  '<a href="guides/share-bacnet-scan-results-with-a-code.html">How sharing works</a>.</span></li>\n') + tool_links
+    tool_links = ('  <li><a href="%s.html">Printable PDF guides</a><br><span class="muted">Short illustrated guides: export a points list, build remotes and control panels, use the device emulator.</span></li>\n' % printable_guides.HUB) + tool_links
+    tool_links = ('  <li><a href="%s">BACnet instance calculators (%s brands and gateways)</a><br>'
+                  '<span class="muted">Enter a unit address, get every object instance: Fujitsu, Mitsubishi '
+                  'Electric, Daikin, Samsung, Toshiba, Gree, Intesis and more.</span></li>\n'
+                  % (calculators.hub_path(), "{{N_CALCS}}")) + tool_links
+    return tool_links
 
 
 def main(ping=False):
@@ -5585,6 +5652,19 @@ def main(ping=False):
                 g.get("published"), g.get("updated"),
             ),
         )
+    # German / Spanish copies of every guide that has a translation file.
+    i18n_urls = []
+    for lang in site_i18n.LANGS:
+        for g in GUIDES:
+            tr = site_i18n.text(lang, "guides", g["slug"].split("/")[-1])
+            if not tr:
+                continue
+            rel = site_i18n.path(lang, g["slug"] + ".html")
+            write(rel, page(
+                g["slug"], tr["title"], tr["question"], tr["answer_html"],
+                tr["body_html"], g["related"], tr["description"],
+                g.get("published"), g.get("updated"), lang=lang))
+            i18n_urls.append((rel, guide_lastmod(g)))
 
     for t in TOOLS:
         write(
@@ -5607,53 +5687,77 @@ def main(ping=False):
     write("about.html", about_page(
         n_models=points_library.MODEL_COUNT,
         n_calcs=len(calculators.CALCS)))
+    for lang in site_i18n.LANGS:
+        if site_i18n.has(lang, "about.html"):
+            write(site_i18n.path(lang, "about.html"), about_page(
+                n_models=points_library.MODEL_COUNT,
+                n_calcs=len(calculators.CALCS), lang=lang))
+            i18n_urls.append((site_i18n.path(lang, "about.html"), ABOUT_UPDATED))
 
     # The homepage lists guides by topic, not in the order they were written.
     by_slug = {g["slug"]: g for g in GUIDES}
-    placed = set()
-    groups = []
-    for heading, slugs in GUIDE_GROUPS:
-        items = []
-        for s in slugs:
-            g = by_slug.get("guides/" + s)
-            if g is None:
-                print("WARNING: GUIDE_GROUPS names unknown guide", s)
-                continue
-            placed.add(g["slug"])
-            items.append(g)
-        groups.append((heading, items))
-    leftover = [g for g in GUIDES if g["slug"] not in placed]
-    if leftover:
-        groups.append(("More", leftover))
-    links = "\n".join(
-        '    <h3 class="grp">%s</h3>\n    <ul class="linklist">\n%s\n    </ul>' % (
-            heading,
-            "\n".join(
-                '  <li><a href="%s.html">%s</a><br><span class="muted">%s</span></li>'
-                % (g["slug"], g["question"], g["description"].split(".")[0] + ".")
-                for g in items),
-        )
-        for heading, items in groups
-    )
-    tool_links = "\n".join(
-        '  <li><a href="%s.html">%s</a><br><span class="muted">%s</span></li>'
-        % (t["slug"], t["question"], t["description"].split(".")[0] + ".")
-        for t in TOOLS
-    )
-    tool_links = ('  <li><a href="%s">BACnet number lookup</a><br><span class="muted">Type any BACnet number and see what it means: engineering units, property IDs, object types, error codes, reliability.</span></li>\n'
-                  '  <li><a href="%s">Compare a scan with a points list</a><br><span class="muted">Drop in an Easy BACnet export or EDE file and see what matches the manufacturer list, what is missing and what is extra.</span></li>\n' % (reftools.hub_path(), reftools.COMPARE)) + tool_links
-    tool_links = ('  <li><a href="view.html">View a shared scan</a><br><span class="muted">Got an 8-character code from someone? Type it in to see their scan results. '
-                  '<a href="guides/share-bacnet-scan-results-with-a-code.html">How sharing works</a>.</span></li>\n') + tool_links
-    tool_links = ('  <li><a href="%s.html">Printable PDF guides</a><br><span class="muted">Short illustrated guides: export a points list, build remotes and control panels, use the device emulator.</span></li>\n' % printable_guides.HUB) + tool_links
-    tool_links = ('  <li><a href="%s">BACnet instance calculators (%d brands and gateways)</a><br>'
-                  '<span class="muted">Enter a unit address, get every object instance: Fujitsu, Mitsubishi '
-                  'Electric, Daikin, Samsung, Toshiba, Gree, Intesis and more.</span></li>\n'
-                  % (calculators.hub_path(), len(calculators.CALCS))) + tool_links
-    write("index.html", INDEX.replace("{{BASE}}", BASE_URL)
-          .replace("{{TOOLS}}", tool_links).replace("{{GUIDES}}", links)
-          .replace("{{PLAY_NAV}}", play_url("nav", "home"))
-          .replace("{{PLAY_HERO}}", play_url("hero", "home"))
-          .replace("{{PLAY_FOOTER}}", play_url("footer", "home")))
+
+    def home_page(lang):
+        dt = site_i18n.diagram_text(lang)
+        placed = set()
+        groups = []
+        for heading, slugs in GUIDE_GROUPS:
+            items = []
+            for s in slugs:
+                g = by_slug.get("guides/" + s)
+                if g is None:
+                    print("WARNING: GUIDE_GROUPS names unknown guide", s)
+                    continue
+                placed.add(g["slug"])
+                items.append(g)
+            groups.append(((dt["guide_groups"].get(heading) or heading) if dt else heading, items))
+        leftover = [g for g in GUIDES if g["slug"] not in placed]
+        if leftover:
+            groups.append(("More", leftover))
+
+        def item(g):
+            tr = site_i18n.text(lang, "guides", g["slug"].split("/")[-1]) if lang != "en" else g
+            if tr is None:
+                return None
+            return ('  <li><a href="%s.html">%s</a><br><span class="muted">%s</span></li>'
+                    % (g["slug"], tr["question"], tr["description"].split(".")[0] + "."))
+        blocks = []
+        for heading, items in groups:
+            rows = [x for x in map(item, items) if x]
+            if rows:
+                blocks.append('    <h3 class="grp">%s</h3>\n    <ul class="linklist">\n%s\n    </ul>'
+                              % (heading, "\n".join(rows)))
+        links = "\n".join(blocks)
+        h = site_i18n.text(lang, "pages", "index") or HOME
+        tools = h.get("tools_html") or home_tools_html()
+        sfx = "" if lang == "en" else "_" + lang
+        out = (INDEX.replace("{{BODY}}", h["body_html"])
+               .replace("{{TOOLS}}", tools).replace("{{GUIDES}}", links)
+               .replace("{{N_CALCS}}", str(len(calculators.CALCS)))
+               .replace("{{SWITCHER}}", site_i18n.switcher("index.html", lang))
+               .replace("{{TITLE}}", h["title"]).replace("{{DESC}}", h["description"])
+               .replace("{{OGDESC}}", h["og_description"]).replace("{{LANG}}", lang)
+               .replace('<link rel="canonical" href="{{BASE}}/index.html">',
+                        '<link rel="canonical" href="%s">\n%s<meta property="og:locale" content="%s">'
+                        % (site_i18n.url(lang, "index.html"), site_i18n.head_links("index.html"),
+                           site_i18n.OG_LOCALE[lang]))
+               .replace('<meta property="og:url" content="{{BASE}}/index.html">',
+                        '<meta property="og:url" content="%s">' % site_i18n.url(lang, "index.html"))
+               .replace("</style>", site_i18n.SWITCH_CSS + "</style>", 1)
+               .replace("{{BASE}}", BASE_URL)
+               .replace("{{PLAY_NAV}}", play_url("nav" + sfx, "home"))
+               .replace("{{PLAY_HERO}}", play_url("hero" + sfx, "home"))
+               .replace("{{PLAY_FOOTER}}", play_url("footer" + sfx, "home")))
+        if lang != "en":
+            # Search Console verification tags belong on the English homepage only.
+            out = re.sub(r'<meta name="google-site-verification"[^>]*>\n', "", out)
+        return site_i18n.localize(out, lang, "index.html")
+
+    write("index.html", home_page("en"))
+    for lang in site_i18n.LANGS:
+        if site_i18n.has(lang, "index.html"):
+            write(site_i18n.path(lang, "index.html"), home_page(lang))
+            i18n_urls.append((site_i18n.path(lang, "index.html"), None))
 
     # sitemap + robots so crawlers and agents can enumerate the whole set
     # <loc> values are normalised to extensionless clean URLs in write().
@@ -5673,7 +5777,9 @@ def main(ping=False):
     # sitemap.xml is an index over two child sitemaps so Search Console reports
     # indexing separately for the guides/tools and for the points library.
     lib_set = set(lib_paths)
-    parts = [("sitemap-main.xml", [u for u in urls if u not in lib_set]),
+    for u, lm in i18n_urls:
+        lastmod[u] = lm or lastmod["index.html"]
+    parts = [("sitemap-main.xml", [u for u in urls if u not in lib_set] + [u for u, _ in i18n_urls]),
              ("sitemap-library.xml", [u for u in urls if u in lib_set])]
     for name, part in parts:
         ps = ['<?xml version="1.0" encoding="UTF-8"?>',
