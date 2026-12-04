@@ -151,13 +151,27 @@ def localize(html, lang, rel):
         target = posixpath.normpath(posixpath.join(base, u)) if u else rel
         if target.endswith("/"):
             target += "index.html"
+        target = localized_image(lang, target)
         new = "/" + (path(lang, target) if target in avail else target)
         return '%s="%s%s"' % (attr, new, frag)
 
     html = re.sub(r'\b(href|src|action)="([^"]*)"', fix, html)
+    # social preview image (absolute URL in og:image / twitter:image / JSON-LD)
+    og = localized_image(lang, "img/og-image.png")
+    if og != "img/og-image.png":
+        html = html.replace(BASE_URL + "/img/og-image.png", BASE_URL + "/" + og)
     # inline JS on the homepage code form: location.href='view.html'
     html = html.replace("location.href='view.html'", "location.href='/view.html'")
     return html
+
+
+def localized_image(lang, target):
+    """img/scan.png -> img/de/scan.png when a German copy exists."""
+    if lang != "en" and target.startswith("img/") and target.count("/") == 1:
+        alt = "img/%s/%s" % (lang, target[4:])
+        if os.path.isfile(os.path.join(HERE, alt)):
+            return alt
+    return target
 
 
 # --- dates and numbers --------------------------------------------------------
