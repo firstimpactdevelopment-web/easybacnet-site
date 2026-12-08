@@ -1552,9 +1552,9 @@ Object names, instances and units are reproduced as published; descriptions are 
         "dateModified": m.get("_modified") or UPDATED,
         "isBasedOn": {"@type": "CreativeWork", "name": s.get("title") or "", "url": s["url"],
                       "author": {"@type": "Organization", "name": m["manufacturer"]}},
-        "about": {"@type": "Product", "name": full_name(m),
-                  "brand": {"@type": "Brand", "name": m["manufacturer"]},
-                  "category": m.get("equipment_type") or ""},
+        # The equipment the list describes. Not "Product": nothing is sold on these pages.
+        "about": {"@type": "Thing", "name": full_name(m),
+                  "description": "%s %s" % (m["manufacturer"], m.get("equipment_type") or "equipment")},
         "variableMeasured": ["Object type", "Object instance", "Object name", "Engineering units",
                              "Access (read / write / command)", "State text"],
         "distribution": [
@@ -1850,6 +1850,14 @@ def json_text(m):
 # Entry point
 # ---------------------------------------------------------------------------
 
+# Model pages built with noindex. build_site.py lists them in a TEMPORARY
+# sitemap-noindex.xml so Google recrawls them and drops them from the index sooner
+# (2026-12-08: GSC had processed only 20 of the 1,188 noindexed on 2026-11-24).
+# Remove that sitemap once Search Console shows them under "Excluded by 'noindex' tag".
+NOINDEX_PATHS = []
+NOINDEX_SINCE = "2026-11-24"
+
+
 def build(write):
     """Generate every library page and download via build_site.write().
     Returns (sitemap_paths, llms_lines)."""
@@ -1875,6 +1883,7 @@ def build(write):
     for m in models:
         m["_index"] = indexable(m, traffic)
     LASTMOD.clear()
+    NOINDEX_PATHS.clear()
     groups = by_manufacturer(models)
     seen = {}
     for m in models:
@@ -1901,6 +1910,8 @@ def build(write):
                 write(device_remotes.path_of(m), device_remotes.text_of(m["_remote"]))
             if m["_index"]:
                 paths.append(model_path(m))
+            else:
+                NOINDEX_PATHS.append(model_path(m))
     for bslug, (bname, gws) in brands.items():
         if bslug not in groups:
             write(mfr_path(bslug), brand_page(bslug, bname, gws, groups, brands))

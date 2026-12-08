@@ -1425,7 +1425,7 @@ reads every object on them &mdash; a quick way to confirm one unit before you ma
            "applicationCategory": "UtilitiesApplication", "operatingSystem": "Any (web browser)",
            "isAccessibleForFree": True, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
            "description": c["desc"], "publisher": {"@id": PL.ORG["@id"]},
-           "about": {"@type": "Product", "name": full_title(c), "brand": {"@type": "Brand", "name": c["brand"]}},
+           "about": {"@type": "Thing", "name": full_title(c)},
            "datePublished": PUBLISHED, "dateModified": PUBLISHED}
     faq_ld = {"@type": "FAQPage", "mainEntity": [
         {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}

@@ -5794,6 +5794,18 @@ def main(ping=False):
     for name, part in parts:
         sm.append("  <sitemap><loc>%s/%s</loc><lastmod>%s</lastmod></sitemap>"
                   % (BASE_URL, name, max(lastmod.get(u, UPDATED) for u in part)))
+    # TEMPORARY (2026-12-08): noindexed points-list pages, so Google recrawls them and
+    # sees the noindex. Drop this block once GSC shows them as "Excluded by 'noindex' tag".
+    if points_library.NOINDEX_PATHS:
+        ps = ['<?xml version="1.0" encoding="UTF-8"?>',
+              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+        for u in points_library.NOINDEX_PATHS:
+            ps.append("  <url><loc>%s/%s</loc><lastmod>%s</lastmod></url>"
+                      % (BASE_URL, u, max(lastmod.get(u, UPDATED), points_library.NOINDEX_SINCE)))
+        ps.append("</urlset>")
+        write("sitemap-noindex.xml", "\n".join(ps) + "\n")
+        sm.append("  <sitemap><loc>%s/sitemap-noindex.xml</loc><lastmod>%s</lastmod></sitemap>"
+                  % (BASE_URL, points_library.NOINDEX_SINCE))
     sm.append("</sitemapindex>")
     write("sitemap.xml", "\n".join(sm) + "\n")
 
