@@ -5772,7 +5772,8 @@ def main(ping=False):
     lastmod = {g["slug"] + ".html": guide_lastmod(g) for g in GUIDES}
     lastmod.update(points_library.LASTMOD)
     lastmod.update({t["slug"] + ".html": t["updated"] for t in TOOLS if t.get("updated")})
-    lastmod["index.html"] = max(lastmod.values())
+    hidden = set(points_library.NOINDEX_PATHS)
+    lastmod["index.html"] = max(v for u, v in lastmod.items() if u not in hidden)
     lastmod["about.html"] = ABOUT_UPDATED
     # sitemap.xml is an index over two child sitemaps so Search Console reports
     # indexing separately for the guides/tools and for the points library.
@@ -5805,7 +5806,7 @@ def main(ping=False):
         ps.append("</urlset>")
         write("sitemap-noindex.xml", "\n".join(ps) + "\n")
         sm.append("  <sitemap><loc>%s/sitemap-noindex.xml</loc><lastmod>%s</lastmod></sitemap>"
-                  % (BASE_URL, points_library.NOINDEX_SINCE))
+                  % (BASE_URL, points_library.HUB_NOINDEX_SINCE))
     sm.append("</sitemapindex>")
     write("sitemap.xml", "\n".join(sm) + "\n")
 

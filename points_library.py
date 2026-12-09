@@ -1594,7 +1594,7 @@ def card(m):
 # Manufacturer page
 # ---------------------------------------------------------------------------
 
-def mfr_page(mslug, models, all_groups, gws=()):
+def mfr_page(mslug, models, all_groups, gws=(), index=True):
     name = models[0]["manufacturer"]
     relpath = mfr_path(mslug)
     url = clean(relpath)
@@ -1634,7 +1634,8 @@ documentation and links back to the original PDF.</p></div>
                "dateModified": newest(models), "isPartOf": {"@id": BASE_URL + "/#site"},
                "about": {"@type": "Brand", "name": name}, "mainEntity": item_list,
                "publisher": {"@id": ORG["@id"]}}
-    return shell(relpath, title, desc, h1, body, graph(ORG, page_ld, breadcrumb_ld(crumbs, url)), crumbs)
+    return shell(relpath, title, desc, h1, body, graph(ORG, page_ld, breadcrumb_ld(crumbs, url)), crumbs,
+                 robots=HUB_ROBOTS[index])
 
 
 def mfr_rows(groups, gw_only):
@@ -1681,7 +1682,7 @@ def gateway_section(brand, gws):
             % (esc(brand), esc(brand), esc(brand), "".join(card(m) for m in gws)))
 
 
-def brand_page(bslug, brand, gws, groups, brands):
+def brand_page(bslug, brand, gws, groups, brands, index=True):
     relpath = mfr_path(bslug)
     url = clean(relpath)
     crumbs = [("Home", "/index.html"), ("BACnet points lists", "/" + hub_path()), (brand, None)]
@@ -1714,7 +1715,8 @@ rule &mdash; see the integration notes on each list.</p></div>
                "dateModified": newest(gws), "isPartOf": {"@id": BASE_URL + "/#site"},
                "about": {"@type": "Brand", "name": brand}, "mainEntity": item_list,
                "publisher": {"@id": ORG["@id"]}}
-    return shell(relpath, title, desc, h1, body, graph(ORG, page_ld, breadcrumb_ld(crumbs, url)), crumbs)
+    return shell(relpath, title, desc, h1, body, graph(ORG, page_ld, breadcrumb_ld(crumbs, url)), crumbs,
+                 robots=HUB_ROBOTS[index])
 
 
 # ---------------------------------------------------------------------------
@@ -1857,6 +1859,18 @@ def json_text(m):
 NOINDEX_PATHS = []
 NOINDEX_SINCE = "2026-11-24"
 
+# Manufacturer and brand hub pages are noindex when they link to fewer than
+# HUB_MIN_INDEXED indexable lists (2026-12-09: after the Nov 24 cleanup, 138 hubs linked
+# only to noindexed lists). They stay live for visitors and go in sitemap-noindex.xml too.
+HUB_MIN_INDEXED = 2
+HUB_NOINDEX_SINCE = "2026-12-09"
+HUB_ROBOTS = {True: "index, follow, max-snippet:-1, max-image-preview:large", False: "noindex, follow"}
+
+
+def hub_indexable(lists):
+    return len({id(m) for m in lists if m["_index"]}) >= HUB_MIN_INDEXED
+
+
 
 def build(write):
     """Generate every library page and download via build_site.write().
@@ -1896,10 +1910,18 @@ def build(write):
     LASTMOD[hub_path()] = newest(models)
     brands = brand_map(models)
     write(hub_path(), hub_page(groups, brands))
+    hubs_noindex = 0
     for mslug, ms in groups.items():
-        write(mfr_path(mslug), mfr_page(mslug, ms, groups, brands.get(mslug, ("", []))[1]))
-        paths.append(mfr_path(mslug))
-        LASTMOD[mfr_path(mslug)] = newest(ms)
+        gws = brands.get(mslug, ("", []))[1]
+        hub_index = hub_indexable(list(ms) + [g for g in gws if g["manufacturer_slug"] != mslug])
+        write(mfr_path(mslug), mfr_page(mslug, ms, groups, gws, index=hub_index))
+        if hub_index:
+            paths.append(mfr_path(mslug))
+            LASTMOD[mfr_path(mslug)] = newest(ms)
+        else:
+            NOINDEX_PATHS.append(mfr_path(mslug))
+            LASTMOD[mfr_path(mslug)] = max(newest(ms), HUB_NOINDEX_SINCE)
+            hubs_noindex += 1
         for m in ms:
             LASTMOD[model_path(m)] = m["_modified"]
             write(model_path(m), model_page(m, ms))
@@ -1914,9 +1936,15 @@ def build(write):
                 NOINDEX_PATHS.append(model_path(m))
     for bslug, (bname, gws) in brands.items():
         if bslug not in groups:
-            write(mfr_path(bslug), brand_page(bslug, bname, gws, groups, brands))
-            paths.append(mfr_path(bslug))
-            LASTMOD[mfr_path(bslug)] = newest(gws)
+            hub_index = hub_indexable(gws)
+            write(mfr_path(bslug), brand_page(bslug, bname, gws, groups, brands, index=hub_index))
+            if hub_index:
+                paths.append(mfr_path(bslug))
+                LASTMOD[mfr_path(bslug)] = newest(gws)
+            else:
+                NOINDEX_PATHS.append(mfr_path(bslug))
+                LASTMOD[mfr_path(bslug)] = max(newest(gws), HUB_NOINDEX_SINCE)
+                hubs_noindex += 1
     cats = group_by_category(models)
     for c, ms in cats:
         write(cat_path(c[0]), cat_page(c, ms, cats))
@@ -1949,5 +1977,7 @@ def build(write):
     print("points library: %d lists indexable, %d noindex; %d with a field quick reference" % (
         sum(m["_index"] for m in models), sum(not m["_index"] for m in models),
         sum(1 for m in models if guide_of(m))))
+    print("points library: %d manufacturer/brand hubs noindex (fewer than %d indexable lists)" % (
+        hubs_noindex, HUB_MIN_INDEXED))
     print("device remotes: %d templates (high-confidence lists only)" % remotes)
     return paths, llms
