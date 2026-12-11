@@ -227,7 +227,7 @@ UI = {
         "adapter": ('We test with the <a href="%(url)s" rel="nofollow noopener" target="_blank">%(name)s</a>. '
                     'A link light only means you are plugged in: check that the phone&rsquo;s IP address is in '
                     'the same range as the controllers (<a href="subnets.html">why the switch can give you the wrong network</a>).'),
-        "consent": "We use Google Analytics to see which guides help. Ads from Google AdSense keep the guides free.",
+        "consent": "We use Google Analytics and Google AdSense. Please consider allowing tracking to let Google know we helped you. Thank you!",
         "decline": "Decline",
         "accept": "Accept",
         "english": "",
@@ -259,7 +259,7 @@ UI = {
         "adapter": ('Wir testen mit dem <a href="%(url)s" rel="nofollow noopener" target="_blank">%(name)s</a>. '
                     'Eine Link-LED heißt nur, dass das Kabel steckt: Prüf, ob die IP-Adresse des Handys im selben '
                     'Bereich liegt wie die der Regler (<a href="subnets.html">warum dir der Switch das falsche Netz geben kann</a>).'),
-        "consent": "Wir nutzen Google Analytics, um zu sehen, welche Anleitungen helfen. Werbung von Google AdSense hält die Anleitungen kostenlos.",
+        "consent": "Wir nutzen Google Analytics und Google AdSense. Bitte erlauben Sie das Tracking, damit Google erfährt, dass wir Ihnen geholfen haben. Danke!",
         "decline": "Ablehnen",
         "accept": "Akzeptieren",
         "english": " (Englisch)",
@@ -291,7 +291,7 @@ UI = {
         "adapter": ('Probamos con el <a href="%(url)s" rel="nofollow noopener" target="_blank">%(name)s</a>. '
                     'La luz de enlace solo significa que el cable está conectado: comprueba que la dirección IP del teléfono '
                     'esté en el mismo rango que los controladores (<a href="subnets.html">por qué el switch puede darte la red equivocada</a>).'),
-        "consent": "Usamos Google Analytics para ver qué guías ayudan. Los anuncios de Google AdSense mantienen las guías gratuitas.",
+        "consent": "Usamos Google Analytics y Google AdSense. Considere permitir el seguimiento para que Google sepa que le ayudamos. ¡Gracias!",
         "decline": "Rechazar",
         "accept": "Aceptar",
         "english": " (en inglés)",
