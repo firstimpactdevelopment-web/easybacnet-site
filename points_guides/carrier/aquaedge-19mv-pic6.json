@@ -1,0 +1,216 @@
+{
+  "jobs": [
+    {
+      "job": "Start, stop and control mode",
+      "how": "Select Network control at the PIC6 screen, then write both start/stop and occupied. The read copies show what the chiller received.",
+      "points": [
+        {
+          "ref": "BV 66",
+          "use": "Write: network start/stop"
+        },
+        {
+          "ref": "BV 68",
+          "use": "Write: network occupied"
+        },
+        {
+          "ref": "BV 67",
+          "use": "Write: emergency stop"
+        },
+        {
+          "ref": "BV 2",
+          "use": "Read: start/stop command received"
+        },
+        {
+          "ref": "BV 3",
+          "use": "Read: occupied command received"
+        },
+        {
+          "ref": "MV 1",
+          "use": "Read: control mode, Network = 1"
+        },
+        {
+          "ref": "BV 1",
+          "use": "Read: deter start/stop result"
+        },
+        {
+          "ref": "AV 7",
+          "use": "Read: chiller status code"
+        }
+      ]
+    },
+    {
+      "job": "Setpoints and demand limit",
+      "how": "Write through the _wr objects and read back the values in use.",
+      "points": [
+        {
+          "ref": "AV 142",
+          "use": "Write: cooling LCW setpoint"
+        },
+        {
+          "ref": "AV 141",
+          "use": "Write: cooling ECW setpoint"
+        },
+        {
+          "ref": "AV 147",
+          "use": "Write: control point"
+        },
+        {
+          "ref": "AV 1",
+          "use": "Read: control point in use"
+        },
+        {
+          "ref": "AV 3",
+          "use": "Read: actual setpoint"
+        },
+        {
+          "ref": "AV 148",
+          "use": "Write: demand limit"
+        },
+        {
+          "ref": "AV 146",
+          "use": "Write: base demand limit"
+        },
+        {
+          "ref": "AV 6",
+          "use": "Read: demand limit in use"
+        }
+      ]
+    },
+    {
+      "job": "Water side and pumps",
+      "how": "Trend to see flow proving, recycle and the start sequence.",
+      "points": [
+        {
+          "ref": "AV 8",
+          "use": "Read: entering chilled water"
+        },
+        {
+          "ref": "AV 9",
+          "use": "Read: leaving chilled water"
+        },
+        {
+          "ref": "AV 10",
+          "use": "Read: entering condenser water"
+        },
+        {
+          "ref": "AV 11",
+          "use": "Read: leaving condenser water"
+        },
+        {
+          "ref": "BV 51",
+          "use": "Read: chilled water pump"
+        },
+        {
+          "ref": "BV 49",
+          "use": "Read: condenser water pump"
+        },
+        {
+          "ref": "BV 12",
+          "use": "Read: remote contact"
+        },
+        {
+          "ref": "BV 13",
+          "use": "Read: emergency stop contact"
+        }
+      ]
+    },
+    {
+      "job": "Load and refrigerant",
+      "how": "Use these to follow loading and limit behavior.",
+      "points": [
+        {
+          "ref": "AV 4",
+          "use": "Read: percent current"
+        },
+        {
+          "ref": "AV 5",
+          "use": "Read: motor percent kW"
+        },
+        {
+          "ref": "AV 67",
+          "use": "Read: percent line current"
+        },
+        {
+          "ref": "AV 74",
+          "use": "Read: percent VFD load current"
+        },
+        {
+          "ref": "AV 36",
+          "use": "Read: evaporator pressure"
+        },
+        {
+          "ref": "AV 37",
+          "use": "Read: condenser pressure"
+        }
+      ]
+    },
+    {
+      "job": "Alarms",
+      "how": "Current alarm objects hold the ALM/ALT code numbers.",
+      "points": [
+        {
+          "ref": "AV 85",
+          "use": "Read: current alarm 1"
+        },
+        {
+          "ref": "AV 86",
+          "use": "Read: current alarm 2"
+        },
+        {
+          "ref": "AV 87",
+          "use": "Read: current alarm 3"
+        },
+        {
+          "ref": "AV 88",
+          "use": "Read: current alarm 4"
+        },
+        {
+          "ref": "AV 89",
+          "use": "Read: current alarm 5"
+        },
+        {
+          "ref": "BV 24",
+          "use": "Read: alarm relay"
+        },
+        {
+          "ref": "BV 25",
+          "use": "Read: alert relay"
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    "In the BMS Protocol menu pick BACnet MS/TP on J8 or enable BACnet/IP, and set the identifier; BV 63 and AV 140 read back the result.",
+    "Set Network control mode and confirm MV 1 reads Network.",
+    "Write BV 66 and BV 68 true and watch AV 7 go through prestart and startup.",
+    "Write AV 147 and confirm AV 1 follows.",
+    "Write AV 148 and confirm AV 6 follows.",
+    "Write BV 67 and confirm the chiller stops; clear it.",
+    "Read AV 85 to AV 89, BV 24 and BV 25 and match codes to the alarm list."
+  ],
+  "startup": [
+    "Pre-start check: the PIC6 runs its pre-start tests and also checks the magnetic bearing controller (MBC) and UPS health. A failed test delays or aborts the start.",
+    "After a good pre-start check the PIC6 tells the MBC to clear its alarms. The start aborts if the MBC is not communicating, still has alarms, or is not in Standby (mode 1) with the water pumps on.",
+    "Five seconds later the control watches the flow devices and waits up to the Water Flow Verify Time (default 5 minutes) for flow.",
+    "With flow proven, water temperature is compared to the control point plus half the controlled fluid deadband. At or below that, the condenser pump stops and the chiller goes to Recycle.",
+    "The guide vane and expansion valve positions are checked.",
+    "The PIC6 commands the MBC to levitate the shaft and confirms it is levitated. It retries for 10 seconds, then alarms if levitation fails.",
+    "With the shaft levitated the compressor gets a speed command and capacity control takes over.",
+    "On stop the PIC6 waits for compressor speed under 5 rpm, de-levitates the shaft and confirms it, then stops the water pumps."
+  ],
+  "field_notes": [
+    "In Network mode the chiller only starts when both the network start/stop point and the network occupied point are true. Writing one alone does nothing. Stop with the emergency stop point or at the screen.",
+    "The compressor will not run at any speed until the shaft is levitated; when a start aborts, check the MBC first.",
+    "The magnetic bearings are backed by a UPS. UPS and repeated power failure codes (ALM-480 to 483) can block a restart.",
+    "A network stop needs the start/stop point set to stop while occupied is true; an unoccupied schedule also stops the chiller."
+  ],
+  "alarm_set": "aquaedge-19mv-pic6-alarm-codes",
+  "sources": [
+    {
+      "title": "AquaEdge 19MV Two-Stage High-Efficiency Semi-Hermetic Centrifugal Liquid Chillers with Greenspeed Intelligence, PIC6 Controls - Controls Operation and Troubleshooting",
+      "doc_number": "19MV-CLT-3T",
+      "url": "https://www.shareddocs.com/hvac/docs/1005/Public/09/19MV-CLT-3T.pdf",
+      "pages": "35-36 (control modes, start-up, shutdown), 52-63 (alarms)"
+    }
+  ]
+}

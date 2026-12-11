@@ -1,0 +1,180 @@
+{
+  "jobs": [
+    {
+      "job": "On/off, mode and occupancy",
+      "how": "The controller does nothing while Off; occupancy can switch it on/off, start/stop it, or set it back to economy set points.",
+      "points": [
+        {
+          "ref": "BV 0",
+          "use": "Write 1 = On"
+        },
+        {
+          "ref": "AV 4",
+          "use": "Write mode: 0 fan only, 1 cool, 2 heat, 3 auto (default)"
+        },
+        {
+          "ref": "BV 16",
+          "use": "Write 1 = unoccupied by network"
+        },
+        {
+          "ref": "AV 14",
+          "use": "Write occupancy function: 0 not used, 1 on/off, 2 start/stop, 3 economy"
+        },
+        {
+          "ref": "BV 47",
+          "use": "Write 1 = ignore DI2 occupancy sensor (BMS-only occupancy)"
+        },
+        {
+          "ref": "AV 13",
+          "use": "Read: occupancy in effect"
+        },
+        {
+          "ref": "AV 5",
+          "use": "Read: mode in effect (4 = off)"
+        }
+      ]
+    },
+    {
+      "job": "Set points",
+      "how": "Single set point by default; BV 7 selects separate cooling and heating set points.",
+      "points": [
+        {
+          "ref": "AV 0",
+          "use": "Write: cooling set point (73 °F default)"
+        },
+        {
+          "ref": "AV 1",
+          "use": "Write: heating set point"
+        },
+        {
+          "ref": "BV 7",
+          "use": "Write 1 = two set points"
+        },
+        {
+          "ref": "AV 11",
+          "use": "Write: economy cooling set point (86 °F default)"
+        },
+        {
+          "ref": "AV 12",
+          "use": "Write: economy heating set point (50 °F default)"
+        },
+        {
+          "ref": "AV 2",
+          "use": "Read: set point in effect"
+        }
+      ]
+    },
+    {
+      "job": "Fan",
+      "how": "Fan runs continuously while On unless auto fan is enabled.",
+      "points": [
+        {
+          "ref": "AV 6",
+          "use": "Write: 0 auto, 1 low, 2 medium, 3 high"
+        },
+        {
+          "ref": "AV 7",
+          "use": "Read: fan speed in effect (4 = off)"
+        },
+        {
+          "ref": "BV 1",
+          "use": "Write: auto fan (cycle with demand) in cool"
+        },
+        {
+          "ref": "BV 38",
+          "use": "Write: auto fan in heat"
+        },
+        {
+          "ref": "AO 2",
+          "use": "Read: ECM fan signal %"
+        }
+      ]
+    },
+    {
+      "job": "Temperatures and valves to trend",
+      "how": "T1 is the return air sensor unless a touchscreen thermostat is fitted; T2 is the 2-pipe changeover sensor.",
+      "points": [
+        {
+          "ref": "AV 3",
+          "use": "Read: control temperature in use"
+        },
+        {
+          "ref": "AI 0",
+          "use": "Read: T1 return air sensor"
+        },
+        {
+          "ref": "AV 17",
+          "use": "Read: T2 changeover temperature"
+        },
+        {
+          "ref": "AO 0",
+          "use": "Read: cooling (or 2-pipe) valve signal"
+        },
+        {
+          "ref": "AO 1",
+          "use": "Read: heating valve signal"
+        },
+        {
+          "ref": "BO 3",
+          "use": "Read: cooling valve relay DO1"
+        },
+        {
+          "ref": "BO 12",
+          "use": "Read: condensate pump relay"
+        }
+      ]
+    },
+    {
+      "job": "Alarms and local lockout",
+      "how": "DI1 is the unit alarm relay; the lock BVs stop changes at the touchscreen.",
+      "points": [
+        {
+          "ref": "BI 0",
+          "use": "Read 1 = alarm input open, all outputs off"
+        },
+        {
+          "ref": "BV 11",
+          "use": "Write: freeze protection enable"
+        },
+        {
+          "ref": "AV 23",
+          "use": "Write: freeze protection cut-in (46 °F default)"
+        },
+        {
+          "ref": "BV 6",
+          "use": "Write 1 = lock set point at the touchscreen"
+        },
+        {
+          "ref": "BV 4",
+          "use": "Write 1 = lock mode at the touchscreen"
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    "Confirm SW3.8 is on (BACnet) and that SW3/SW2 match the model digits (fan type, 2- or 4-pipe, valve type) before power-up.",
+    "Read AV 133 (DIP switch state) and BI 0 (should be 0 = normal) from the BMS.",
+    "Compare AV 3 with a thermometer at the return grille; adjust AV 8 calibration only if needed.",
+    "Write BV 0 = 1, AV 4 = 1 and a low AV 0, and confirm AO 0 / BO 3 and BO 12 (condensate pump) come on.",
+    "On 2-pipe units check AV 17 (T2) so cooling is allowed below 68 °F water and heating above 86 °F.",
+    "If the BMS owns occupancy, set BV 47 = 1 only while DI2 is open, then test BV 16."
+  ],
+  "field_notes": [
+    "Occupancy goes unoccupied when DI2 is closed for the delay (20 min default, AV 15) or BV 16 = 1; it goes back to occupied only when DI2 is open and BV 16 = 0.",
+    "Setting DisableOccupancySensor (BV 47) to 1 while DI2 is closed can leave the controller stuck unoccupied.",
+    "2-pipe units: cooling valve and condensate pump stay off in Cool mode if T2 is above 68 °F; heating stays off in Heat mode if T2 is below 86 °F.",
+    "Proportional valve outputs only change once every 60 s to avoid hunting.",
+    "Freeze protection runs the fan and heat when return air falls below 46 °F, until it climbs above 50 °F, whatever the on/off state or mode. The display shows FP and a bell.",
+    "A touchscreen thermostat, when fitted, replaces the T1 return sensor for control.",
+    "Advanced technician setting P18 (commissioning mode) simulates RAT 68 °F and T2 77 °F and shortens all time delays by 60x for testing.",
+    "T1/T2 are 50 k NTC sensors (about 59.6 k at 70 °F); the manual's resistance table helps check them with a meter."
+  ],
+  "sources": [
+    {
+      "title": "Microprocessor Controls Manual for Chilled Water Cassettes, Models 42WKN - Controls Operation and Troubleshooting",
+      "doc_number": "42WKN-1T",
+      "url": "https://brandportal.carrier.com/asset/113fdae2-3fa6-4fd8-8f2f-52d362b2df24/42WKN-1T.pdf",
+      "pages": "3-8, 16-19"
+    }
+  ]
+}

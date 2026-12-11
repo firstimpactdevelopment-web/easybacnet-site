@@ -1,0 +1,94 @@
+{
+  "jobs": [
+    {"job": "Occupancy", "how": "Set Occupancy Schedules to Disable, then write BAS On/Off. Optimal Start turns itself off whenever BAS On/Off is set to Occupied or Unoccupied.",
+     "points": [
+      {"ref": "MV 1001", "use": "Write 2 = Occupied, 3 = Unoccupied, 1 = Inactive"},
+      {"ref": "BV 2008", "use": "Read: 1 = Occupied"},
+      {"ref": "BI 1001", "use": "Read: occupancy sensor contact"},
+      {"ref": "AV 1017", "use": "Write: standby offset, °F (0 = contact forces unoccupied)"},
+      {"ref": "AV 2016", "use": "Read: override time remaining, min"},
+      {"ref": "MV 2009", "use": "Write: optimal start type"}
+     ]},
+    {"job": "Setpoints", "how": "Write the zone setpoints directly and read back the effective values. Demand limiting widens them by 1, 2 or 4 °F by default.",
+     "points": [
+      {"ref": "AV 3001", "use": "Write: occupied cooling setpoint (75 °F)"},
+      {"ref": "AV 3002", "use": "Write: occupied heating setpoint (70 °F)"},
+      {"ref": "AV 3003", "use": "Write: unoccupied cooling setpoint (90 °F)"},
+      {"ref": "AV 3004", "use": "Write: unoccupied heating setpoint (60 °F)"},
+      {"ref": "AV 3005", "use": "Read: effective cooling setpoint"},
+      {"ref": "AV 3006", "use": "Read: effective heating setpoint"},
+      {"ref": "AV 3011", "use": "Write: occupied RH control setpoint"},
+      {"ref": "AV 9006", "use": "Read: cooling demand level"},
+      {"ref": "AV 9036", "use": "Read: heating demand level"}
+     ]},
+    {"job": "Airflow and damper", "how": "Measured airflow and damper position show what the box is doing. The airflow setpoints themselves are set during balancing and are not in the BACnet list.",
+     "points": [
+      {"ref": "AI 1", "use": "Read: measured airflow, cfm"},
+      {"ref": "AV 1013", "use": "Read: damper position, %"},
+      {"ref": "MV 2006", "use": "Read: terminal mode"},
+      {"ref": "MV 2007", "use": "Read: terminal type"},
+      {"ref": "BV 1003", "use": "Read: terminal fan on (fan boxes)"},
+      {"ref": "MV 2005", "use": "Read: air source mode via linkage"}
+     ]},
+    {"job": "Reheat", "how": "Ducted reheat is limited by the Maximum Heating SAT (95 °F default). OAT above the heating lockout disables heat.",
+     "points": [
+      {"ref": "BV 1012", "use": "Write 0 = disable heat"},
+      {"ref": "AV 2030", "use": "Read: heating capacity, %"},
+      {"ref": "AV 2031", "use": "Read: baseboard heating capacity, %"},
+      {"ref": "BV 1029", "use": "Write: VAV Reheat on/off"},
+      {"ref": "AV 1008", "use": "Read: discharge (supply) air temperature"},
+      {"ref": "AV 9003", "use": "Write: heating lockout OAT"},
+      {"ref": "AV 9024", "use": "Write: fan off delay after heat, s"}
+     ]},
+    {"job": "Temperatures and network sensors", "how": "If space temperature comes from the BAS, write system_spt every 1 to 5 minutes or on a 0.1 °F change.",
+     "points": [
+      {"ref": "AV 2007", "use": "Read: space temperature in control"},
+      {"ref": "MV 2003", "use": "Read: space temp source"},
+      {"ref": "AV 1902", "use": "Write: network space temperature"},
+      {"ref": "AV 1901", "use": "Write: network OAT"},
+      {"ref": "AV 1011", "use": "Read: space RH"},
+      {"ref": "AV 1009", "use": "Read: space CO2, ppm"}
+     ]},
+    {"job": "Alarms", "how": "See the Zone II alarm page. The alarms are also sent as BACnet notifications through Notification Class 1.",
+     "points": [
+      {"ref": "BV 7001", "use": "Read: space temp sensor failed"},
+      {"ref": "BV 7011", "use": "Read: high space temperature"},
+      {"ref": "BV 7012", "use": "Read: low space temperature"},
+      {"ref": "BV 7004", "use": "Read: supply air temperature"},
+      {"ref": "BV 7030", "use": "Read: airside linkage lost"},
+      {"ref": "BV 7017", "use": "Read: filter, 1 = Dirty"},
+      {"ref": "BV 7517", "use": "Write 1 = On: reset filter alarm"}
+     ]}
+  ],
+  "checklist": [
+    "Confirm the rotary address is not 00 and is unique. In a linked system, slaves must be addressed in sequence with the VAV Master highest.",
+    "Disable Occupancy Schedules, write MV 1001 = 2 / 3 and confirm BV 2008 follows.",
+    "If the BAS sends space temperature, write AV 1902 and confirm AV 2007 follows and MV 2003 reads Network.",
+    "After balancing, confirm AI 1 reads near zero with the air source off and follows design airflow in Cool Max.",
+    "In a linked system, confirm BV 2601 = Active and BV 7030 = Normal.",
+    "Confirm BV 7001, BV 7004, BV 7011 and BV 7012 read Normal, and add the BAS to the Notification Class 1 recipient list if it needs BACnet alarm events."
+  ],
+  "startup": [
+    "Set the properties under Unit Configuration, Setpoints and Service Configuration (terminal type, heat type, airflow limits). Set up any extra ZS sensors in the ZS Sensor Binder.",
+    "System checkout: power and comms connections, terminal and duct installation, reheat wiring or piping, and sensor readings. All zone dampers should be open before the air source fan starts.",
+    "In Flow Control > Test and Balance, enter the damper's rated airflow at 1 in. W.C. (Manufacturer's specified air flow).",
+    "Calibrate damper travel: Close Damper, then Dampers Full Open. Then, with the air source off, run Zero Flow and check the zero reading is near 0 cfm (sensor below 0.03). Return to Automatic Control.",
+    "Fan boxes: lock the fan on to check it runs, then release it. Modulating hot water: lock the valve at 100 % and confirm SAT rises, then release.",
+    "In a linked system, confirm Airside Linkage Status is Active.",
+    "Balance: start with the zone closest to the air source. Set Cool Max Airflow and enter the measured cfm, then Occupied Min, then Aux Heat Min if reheat is ducted. Return each zone to Automatic Control before moving on.",
+    "If the i-Vu application is used, run the Test and Balance report before any download, or the calibration values are lost."
+  ],
+  "field_notes": [
+    "Shutdown (BV 9001) is printed in the points list with a default of Active (1). Check it reads Inactive before blaming the sequence when a box will not control.",
+    "Series fan boxes close the damper fully and wait 15 s before starting the fan, so the fan does not spin backwards. Give each series box its own Power Fail Restart Delay so dampers don't all close at once.",
+    "Without linkage, or if linkage fails, the box decides the air source mode from its own SAT sensor. Install the SAT downstream of any reheat.",
+    "Releasing the actuator or unplugging its ribbon cable while powered throws off the damper calibration. Repeat the calibration or power-cycle the controller.",
+    "During DCV or dehumidification override, the heating setpoint is raised to halfway between heating and cooling to avoid overcooling. Without reheat, set DCV Max Vent Airflow or Max RH Override Airflow to 0.",
+    "Carrier recommends that the heating minimum airflows across all zones add up to at least the air source's minimum heating airflow.",
+    "The built-in actuator is 45 in-lb with 154 s for 90°. The 0-10 V output can drive a larger actuator."
+  ],
+  "alarm_set": "carrier-zone-ii-alarm-codes",
+  "sources": [
+    {"title": "VAV Zone II Controllers Installation and Start-up Guide", "doc_number": "11-808-602-01", "url": "https://www.shareddocs.com/hvac/docs/1000/Public/0E/11-808-602-01.pdf", "pages": "42-57, 64-65, 98-99"}
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "jobs": [
+    {"job": "Start, stop and occupancy", "how": "BAS On/Off has 3 states. State 1 (default) leaves occupancy to the other sources. In CV mode, Occupancy Schedules must be disabled for the BAS to take over.",
+     "points": [
+      {"ref": "MV 1001", "use": "Write 2 = Occupied, 3 = Unoccupied, 1 = Inactive"},
+      {"ref": "BV 2008", "use": "Read: 1 = Occupied"},
+      {"ref": "BV 9001", "use": "Write 1 = Active for orderly shutdown"},
+      {"ref": "MV 2002", "use": "Read: system mode"},
+      {"ref": "AV 9007", "use": "Write: power fail restart delay, s"},
+      {"ref": "BV 99001", "use": "Write: unit type, CV or VAV"},
+      {"ref": "BV 2031", "use": "Write: occupied heating enable (VAV)"}
+     ]},
+    {"job": "Setpoints", "how": "CV units control to the space setpoints. VAV units control cooling to the supply air setpoint and fan speed to duct static.",
+     "points": [
+      {"ref": "AV 3001", "use": "Write: occupied cooling setpoint"},
+      {"ref": "AV 3002", "use": "Write: occupied heating setpoint"},
+      {"ref": "AV 3003", "use": "Write: unoccupied cooling setpoint"},
+      {"ref": "AV 3004", "use": "Write: unoccupied heating setpoint"},
+      {"ref": "AV 3029", "use": "Write: supply air setpoint (VAV, 55 °F)"},
+      {"ref": "AV 2033", "use": "Read: effective SAT setpoint after reset"},
+      {"ref": "BV 9004", "use": "Write 1 = enable supply air temp reset"},
+      {"ref": "AV 3030", "use": "Write: static pressure setpoint (VAV)"},
+      {"ref": "AV 3031", "use": "Read: static setpoint in use"}
+     ]},
+    {"job": "Temperatures to trend", "how": "Trend the control temperature and its source, SAT and the condenser water.",
+     "points": [
+      {"ref": "AV 2035", "use": "Read: controlling temperature"},
+      {"ref": "MV 2013", "use": "Read: control temp source"},
+      {"ref": "AV 2007", "use": "Read: space temperature"},
+      {"ref": "AV 1008", "use": "Read: supply air temperature"},
+      {"ref": "AV 1010", "use": "Read: return air temperature"},
+      {"ref": "AV 1017", "use": "Read: leaving condenser water temp"},
+      {"ref": "AV 2028", "use": "Read: duct static pressure (VAV)"}
+     ]},
+    {"job": "Compressors, fan and water", "how": "2 or 4 compressor stages. Water flow and condenser valve end-switch inputs, when enabled, must be proven before compressors run.",
+     "points": [
+      {"ref": "AV 5001", "use": "Read: compressor capacity, %"},
+      {"ref": "BV 7152", "use": "Read: compressor 1 status"},
+      {"ref": "BV 7153", "use": "Read: compressor 2 status"},
+      {"ref": "BV 1011", "use": "Write 0 = disable cooling"},
+      {"ref": "BV 1012", "use": "Write 0 = disable heating"},
+      {"ref": "BV 7090", "use": "Read: condenser water valve status"},
+      {"ref": "BV 7089", "use": "Read: condenser water flow switch"},
+      {"ref": "AV 2027", "use": "Read: supply fan VFD output, %"},
+      {"ref": "MV 2004", "use": "Read: supply fan speed (CV)"}
+     ]},
+    {"job": "Alarms and resets", "how": "See the SCU Open alarm page. Low static shutdown, compressor runtime and filter alarms need a written reset.",
+     "points": [
+      {"ref": "BV 7007", "use": "Read: fire/smoke shutdown"},
+      {"ref": "BV 7008", "use": "Read: supply fan failure"},
+      {"ref": "BV 7060", "use": "Read: high static shutdown"},
+      {"ref": "BV 7062", "use": "Read: low static shutdown"},
+      {"ref": "BV 1908", "use": "Write: reset low static shutdown"},
+      {"ref": "BV 7025", "use": "Read: condenser valve failure"},
+      {"ref": "BV 7022", "use": "Read: UPM 1 alarm"},
+      {"ref": "BV 7023", "use": "Read: UPM 2 alarm"},
+      {"ref": "BV 7019", "use": "Read: filter alarm"},
+      {"ref": "BV 7518", "use": "Write: reset filter runtime alarm"}
+     ]}
+  ],
+  "checklist": [
+    "Set the UC Open XP rotary address (the factory 00 must be changed), the MS/TP baud on DIP 1-2, and DIP 3-4 Off/Off for MS/TP. Power-cycle so the address is read.",
+    "Confirm BV 99001 matches the job (CV or VAV) before testing the sequence.",
+    "Write MV 1001 = 2 / 3 and confirm BV 2008 follows.",
+    "VAV: confirm AV 2028 tracks AV 3031 and AV 2027 moves. Check BV 7062 / BV 7060 stay Normal.",
+    "With a cooling call, confirm the CW valve proves (BV 7090) and flow proves (BV 7089) if enabled, then AV 5001 stages up.",
+    "Read every alarm BV as Normal. Clear any test-induced low static trip with BV 1908."
+  ],
+  "startup": [
+    "Wire power and communications, set the rotary address and the DIP switches for protocol and baud. The controller reads its address at power-up.",
+    "On the Equipment Touch, run the Startup Wizard. Set Unit Type (CV or VAV), CV fan speeds or VFD min/max, status inputs (SF status, CW valve status, CW DP switch), reversing valve, aux heat, hot gas reheat, water economizer, vent damper, humidity sensor and compression stages (2 or 4).",
+    "If the unit uses Source Water Linkage, set the collector network number, address type and address in the wizard's linkage screen.",
+    "Enable Service Test to take manual control. It resets itself after 1 hour. Run Fan Test (each speed for 1 minute), then the Compressor, HGRH, Aux Heat and Economizer tests, and the damper preload/open tests.",
+    "Return to automatic. On power-up the fan waits the power fail delay (5-600 s, 60 s default), then the Fan On Delay.",
+    "Compressors start only with flow and CW valve status proven (if enabled), fan status true (if enabled) and the time guards expired. Each further stage waits 5 minutes. Staging down waits 45 s.",
+    "VAV only: Morning Warm-Up runs on the first unoccupied-to-occupied change if heat is needed. It stops when the control temperature passes the effective heating setpoint."
+  ],
+  "field_notes": [
+    "The fan stops at once on control temp failure, fire/smoke, SAT sensor failure, supply fan overload, static sensor failure or high static, whatever the occupancy.",
+    "If the CW valve end switch is enabled and does not match the command within 30 s, the compressors are disabled. A flow switch must be made for 3 s before compressors are allowed.",
+    "VAV cooling stays on until the control temperature is 4 °F (adjustable) below the cooling setpoint. The SAT setpoint can be reset upward from the 55 °F default.",
+    "Static pressure reset only works with Airside Linkage to Carrier i-Vu terminals. It lowers the calculated static setpoint based on the terminal damper positions sent through linkage.",
+    "The water side economizer only cools when loop water is at least 5 °F below space temperature. If it can't carry the load for 5 minutes, the compressors start.",
+    "Aux hot water heat replaces reverse cycle heating if all compressors fail, and also supplements it when the space is below setpoint.",
+    "The CV fan speed rises one step for each 2 °F away from setpoint (adjustable)."
+  ],
+  "alarm_set": "50bv-scu-open-alarm-codes",
+  "sources": [
+    {"title": "50BVT, 50BVV, 50BVQ 024-034, 50VQP 210-360 (Cooling Only), and 50BVW with SCU Open Controller - Controls, Start-Up, Operation and Troubleshooting", "doc_number": "50BV-SCU-3T", "url": "https://brandportal.carrier.com/asset/da433b3f-04c2-4303-b317-269c7e85b240/50BV-SCU-3T.pdf", "pages": "13, 19-22, 24, 26-30, 37-39"}
+  ]
+}

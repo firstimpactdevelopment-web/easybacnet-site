@@ -1,0 +1,93 @@
+{
+  "jobs": [
+    {"job": "Start, stop and occupancy", "how": "Disable Occupancy Schedules, then write BAS On/Off. Shutdown stops the unit from the network.",
+     "points": [
+      {"ref": "MV 1001", "use": "Write 2 = Occupied, 3 = Unoccupied, 1 = Inactive"},
+      {"ref": "BV 2008", "use": "Read: 1 = Occupied"},
+      {"ref": "BV 9001", "use": "Write 1 = Active to shut down"},
+      {"ref": "MV 2002", "use": "Read: system mode"},
+      {"ref": "AV 9007", "use": "Write: power fail restart delay, s"},
+      {"ref": "BV 1016", "use": "Write 0 = stop unoccupied fan cycling"}
+     ]},
+    {"job": "Setpoints", "how": "Write the occupied and unoccupied setpoints and read back the effective ones.",
+     "points": [
+      {"ref": "AV 3001", "use": "Write: occupied cooling setpoint"},
+      {"ref": "AV 3002", "use": "Write: occupied heating setpoint"},
+      {"ref": "AV 3003", "use": "Write: unoccupied cooling setpoint"},
+      {"ref": "AV 3004", "use": "Write: unoccupied heating setpoint"},
+      {"ref": "AV 3005", "use": "Read: effective cooling setpoint"},
+      {"ref": "AV 3006", "use": "Read: effective heating setpoint"},
+      {"ref": "BV 1013", "use": "Write 0 = disable sensor setpoint adjust"}
+     ]},
+    {"job": "Temperatures to trend", "how": "Coils and the mixed air damper are controlled to a calculated SAT, so trend SAT with the space and outdoor temperatures.",
+     "points": [
+      {"ref": "AV 2007", "use": "Read: space temperature in control"},
+      {"ref": "MV 2003", "use": "Read: space temp source"},
+      {"ref": "AV 1008", "use": "Read: supply air temperature"},
+      {"ref": "AV 1010", "use": "Read: return air temperature"},
+      {"ref": "AV 1003", "use": "Read: outdoor air temperature"},
+      {"ref": "AV 1009", "use": "Read: space CO2, ppm"}
+     ]},
+    {"job": "Mixed air damper and economizer", "how": "With a modulating damper, the damper is the first stage of cooling when the OAT is below both the lockout and the space or return temperature. DCV raises the minimum position.",
+     "points": [
+      {"ref": "AV 2022", "use": "Read: damper output, %"},
+      {"ref": "AV 4005", "use": "Write: vent/DCV minimum position, %"},
+      {"ref": "AV 4004", "use": "Write: damper lockout temperature (63 °F)"},
+      {"ref": "AV 4006", "use": "Write: fixed damper SAT override, 0 = off"},
+      {"ref": "AV 9029", "use": "Write: economizer purge minimum position"}
+     ]},
+    {"job": "Heating, cooling and fan", "how": "Heat/Cool Enable and the OAT lockouts decide what can run. On 2-pipe units the changeover mode decides whether the coil heats or cools.",
+     "points": [
+      {"ref": "AV 2025", "use": "Read: cooling output, %"},
+      {"ref": "AV 2026", "use": "Read: heating output, %"},
+      {"ref": "MV 2004", "use": "Read: fan speed"},
+      {"ref": "BV 1011", "use": "Write 0 = disable cooling"},
+      {"ref": "BV 1012", "use": "Write 0 = disable heating"},
+      {"ref": "BV 1014", "use": "Read: changeover mode, cool/heat"},
+      {"ref": "AV 1905", "use": "Write: system water temp for changeover"},
+      {"ref": "AV 9002", "use": "Write: cooling lockout OAT"},
+      {"ref": "AV 9003", "use": "Write: heating lockout OAT"}
+     ]},
+    {"job": "Alarms", "how": "The guide has no alarm section for this controller. These are the alarm BVs in its points list.",
+     "points": [
+      {"ref": "BV 7007", "use": "Read: fire/smoke shutdown"},
+      {"ref": "BV 7037", "use": "Read: freezestat"},
+      {"ref": "BV 7008", "use": "Read: supply fan failure"},
+      {"ref": "BV 7001", "use": "Read: space temp sensor"},
+      {"ref": "BV 7004", "use": "Read: supply air temperature"},
+      {"ref": "BV 7034", "use": "Read: changeover sensor"},
+      {"ref": "BV 7017", "use": "Read: filter, Clean/Dirty"},
+      {"ref": "BV 7517", "use": "Write 1 = On to reset the filter timer"}
+     ]}
+  ],
+  "checklist": [
+    "Disable Occupancy Schedules, write MV 1001 = 2 / 3 and confirm BV 2008 follows.",
+    "Write a test system_spt (AV 1902) and confirm AV 2007 follows and MV 2003 shows Network.",
+    "On 2-pipe units, write AV 1905 above and below the changeover limits and confirm BV 1014 switches.",
+    "With a cooling call and OAT below AV 4004, confirm the damper (AV 2022) opens before mechanical cooling (AV 2025).",
+    "Call for heat and confirm AV 2026 rises, and that AV 1008 stays under the maximum heating SAT.",
+    "Confirm every alarm BV reads Normal before handover."
+  ],
+  "startup": [
+    "After power returns, or on the change to occupied, the fan waits a configurable delay (5-600 s, 60 s default in the guide).",
+    "Fan Mode is Auto by default. Continuous runs the fan whenever occupied. DCV needs Continuous or Always On.",
+    "On 2-pipe units the changeover mode is set from the analog network input, then the BACnet AV (system_water_temp), then the local sensor or switch.",
+    "On a cooling call with suitable OAT, the modulating mixed air damper cools first. Mechanical cooling is only allowed once the damper output has been above 95 % for 1 minute (with OAT above the damper setpoint plus 3 °F), or when OAT is not suitable, or when the damper is not modulating.",
+    "Heating and cooling drive their valve, face-and-bypass damper or stages to a calculated SAT setpoint, within the SAT limits.",
+    "The fan starts after the Fan On Delay (skipped for electric heat or DX) and speeds up as the space error grows.",
+    "DX: at least 2 minutes on, 5 minutes off. Electric heat: 2 minutes minimum off (30 s for stage 1).",
+    "When the call ends, the fan runs on for the Fan Off Delay."
+  ],
+  "field_notes": [
+    "Cooling and heating are blocked while the supply fan is in alarm or the fire/smoke input is active. Space temperature sensor failure, condensate overflow and Test mode stop the fan at once.",
+    "Unoccupied Fan Cycling is enabled by default. The fan runs 1 minute every hour while unoccupied, at low speed.",
+    "The Damper Setpoint Override Value (AV 4006) replaces the PI loop with a fixed SAT target when it is non-zero. It must be above 45 °F.",
+    "The 2-position damper output is 10 Vdc when occupied or in override, and 0 Vdc when unoccupied or the fan is off. The maximum OA is set with a mechanical stop on the actuator.",
+    "In cold weather, the DCV maximum vent position is reset down toward the minimum position as OAT falls, reaching the minimum at 10 °F OAT.",
+    "Fan speed bands on the setpoint graph must each be wider than 0.5 °F, the fixed hysteresis.",
+    "Electric heat stages plus fan speeds can total 4 at most."
+  ],
+  "sources": [
+    {"title": "Unit Ventilator Integration Guide", "doc_number": "11-808-513-01", "url": "https://www.shareddocs.com/hvac/docs/1000/Public/0D/11-808-513-01.pdf", "pages": "17-24"}
+  ]
+}

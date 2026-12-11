@@ -1,0 +1,88 @@
+{
+  "slug": "truvu-wshp-alarm-codes",
+  "title": "Carrier TruVu WSHP (TV-WSHP) alarms",
+  "controller": "TruVu WSHP (TV-WSHP)",
+  "applies_to": ["tv-wshp-truvu-water-source-heat-pump"],
+  "summary": "The TV-WSHP is the TruVu-generation controller on Carrier 50 Series water source heat pumps. It runs over BACnet/IP and talks to the unit protection module (UPM) board over Modbus. Its alarms are named conditions, not numbered codes, and each has a BACnet binary value in the 7000 range. The UPM's own fault states are exposed separately as multistate values.",
+  "reading": [
+    "In the i-Vu application or Field Assistant, go to Properties > Control Program > Alarms. Over BACnet, read the alarm BVs below. Each one is 0 = Normal, 1 = Alarm.",
+    "Shutdown Reason (MV 1004) shows why the unit is stopped: 2 = control temp sensor failure, 3 = SAT sensor failure, 4 = condensate overflow, 5 = UPM hard lockout, 6 = emergency shutdown.",
+    "For UPM-level detail, read Current Fault Stage 1/2 (MV 6100, MV 6200) and Hard Lockout Stage 1/2 (MV 6101, MV 6201). Their states include HPC, LPC, Freeze 1/2, condensate, brownout and refrigerant sensor faults.",
+    "Writing Shutdown (BV 9001) to Active stops the unit in an orderly way and resets the alarms. A condition that is still present comes straight back. Reset Filter Alarm (BV 7517) restarts the filter timer.",
+    "The guide sends you to the WSHP equipment installation manual for the UPM sequence and lockout handling."
+  ],
+  "bacnet_points": [
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "MV 1004", "use": "Read: why the unit is shut down"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7007", "use": "Read: emergency (fire/smoke) shutdown alarm"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7041", "use": "Read: UPM hard lockout"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "MV 6100", "use": "Read: UPM current fault, stage 1"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "MV 6101", "use": "Read: UPM hard lockout reason, stage 1"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "MV 6200", "use": "Read: UPM current fault, stage 2"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "MV 6201", "use": "Read: UPM hard lockout reason, stage 2"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7013", "use": "Read: compressor 1 status alarm"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7014", "use": "Read: compressor 2 status alarm"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7026", "use": "Read: low water flow alarm"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7088", "use": "Read: cooling source water temperature alarm"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7027", "use": "Read: heating source water temperature alarm"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7028", "use": "Read: secondary condensate overflow alarm"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7040", "use": "Read: primary condensate overflow (UPM)"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7067", "use": "Read: control temperature sensor failure"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7069", "use": "Read: supply temp sensor failure"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7008", "use": "Read: supply fan failure"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7017", "use": "Read: dirty filter (run hours)"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 7517", "use": "Write 1 = On: reset the filter alarm"},
+    {"model": "tv-wshp-truvu-water-source-heat-pump", "ref": "BV 9001", "use": "Write 1 = Active, then 0: orderly stop that resets alarms"}
+  ],
+  "groups": [
+    {"name": "Unit shutdowns",
+     "codes": [
+      {"code": "Emergency Shutdown", "name": "Fire / smoke / emergency input", "action": "After 3 s the fan, compressor, aux heat and damper shut down at once.", "reset": "Automatic when the input returns to normal", "causes": "The emergency shutdown input is in its alarm state. It is factory-set normally closed but can be changed. Read BV 7007."},
+      {"code": "Unit Hard Lockout", "name": "UPM board hard lockout", "action": "Unit is shut down (Shutdown Reason 5).", "reset": "Per the UPM, see the unit installation manual", "causes": "The UPM board has locked out the unit. Read MV 6101 / MV 6201 for the cause (for example HPC, LPC or freeze fault). Read BV 7041."},
+      {"code": "Primary Condensate Overflow (UPM)", "name": "Primary condensate switch tripped", "action": "", "reset": "", "causes": "The UPM board reports that its primary condensate overflow switch sensed water. Read BV 7040."},
+      {"code": "Secondary Condensate Overflow", "name": "Secondary condensate switch tripped", "action": "Compressor and fan outputs are disabled. The fan stops right away.", "reset": "Automatic when the switch returns to normal", "causes": "The secondary condensate switch input was in alarm for longer than the overflow delay (10 s default, 5-600 s). Read BV 7028."},
+      {"code": "Input Configuration", "name": "Duplicate input function", "action": "Unit will not run.", "reset": "Automatic once the duplication is fixed", "causes": "Inputs 7 and 8 are set to the same function. Read BV 7025."},
+      {"code": "Output Configuration", "name": "Duplicate output function", "action": "Unit will not run.", "reset": "Automatic once the duplication is fixed", "causes": "Two or more outputs are set to the same function. Read BV 7070."}
+     ]},
+    {"name": "Compressors and water",
+     "codes": [
+      {"code": "Compressor 1 Status", "name": "Compressor 1 not proven", "action": "Alarm. If configured, aux heat can take over heating.", "reset": "Automatic when status matches the command", "causes": "Compressor 1 is commanded on but status (dry contact, current above 2 A by default, or UPM) is not proven after a 6-minute delay. A safety has probably tripped. Read BV 7013."},
+      {"code": "Compressor 2 Status", "name": "Compressor 2 not proven", "action": "Alarm. If configured, aux heat can take over heating.", "reset": "Automatic when status matches the command", "causes": "Same check as compressor 1. On 2-compressor units, status is proven only through the UPM board. Read BV 7014."},
+      {"code": "Low Water Flow", "name": "Condenser water flow not proven", "action": "Compressors and the water economizer are not allowed to run.", "reset": "Automatic when flow is proven", "causes": "A compressor or the water economizer was called, but the flow switch or water meter did not prove flow within 2 minutes (adjustable). Read BV 7026."},
+      {"code": "Cooling Source Water Temperature", "name": "Source water outside cooling limits", "action": "Compressor shuts down.", "reset": "Automatic", "causes": "In cooling, the source water went past the Min/Max Source Temp Cooling values for more than 15 s. If a modulating source valve is fitted, it opens to 20 % to keep water moving. Read BV 7088."},
+      {"code": "Heating Source Water Temperature", "name": "Source water outside heating limits", "action": "Compressor shuts down.", "reset": "Automatic", "causes": "In heating, the source water went past the Min/Max Source Temp Heating values for more than 15 s. Read BV 7027."},
+      {"code": "Source Water Delta T", "name": "Source water delta T outside limits", "action": "Alarm only.", "reset": "Automatic", "causes": "The entering-minus-leaving source water difference was outside its cooling or heating limits (defaults 5-30 °F cooling, 3-20 °F heating) for more than 5 minutes. This points to a flow or heat transfer problem. Read BV 7033."},
+      {"code": "Src Water Valve Alarm", "name": "Source valve position mismatch", "action": "Alarm only.", "reset": "Automatic", "causes": "Act Net actuators only. Valve feedback differs from the command by more than the alarm differential (5 % default). Read BV 7032."},
+      {"code": "Water Economizer Alarm", "name": "Economizer valve position mismatch", "action": "Alarm only.", "reset": "Automatic", "causes": "Act Net actuators only. Economizer valve feedback differs from the command by more than 5 % (default). Read BV 7036."},
+      {"code": "Source Water Linkage", "name": "Lost linkage to loop controller", "action": "Alarm only.", "reset": "Automatic when linkage returns", "causes": "Source Water Linkage had been set up and working, then failed. Read BV 7031."}
+     ]},
+    {"name": "Air side",
+     "codes": [
+      {"code": "Supply Fan Failure", "name": "Fan not proven", "action": "Compressors and aux heat are disabled and the OA damper closes.", "reset": "Automatic when status is proven", "causes": "A fan speed output is on but status (dry contact, or current above 0.5 A by default) is not proven within the delay. Only for units with status or current feedback. Read BV 7008."},
+      {"code": "Supply Air Temperature Alarm", "name": "SAT outside limits", "action": "Alarm only.", "reset": "Automatic, with 3 °F hysteresis", "causes": "SAT was below the low limit (45 °F default) or above the high limit (120 °F default) for more than 5 minutes while running. Read BV 7004."},
+      {"code": "Supply Temp Sensor Failure", "name": "SAT sensor open or shorted", "action": "Unit shuts down and the fan stops (Shutdown Reason 3).", "reset": "Automatic when the reading is valid", "causes": "Invalid SAT reading. Check the sensor and wiring. Read BV 7069."},
+      {"code": "Return Air Temperature Alarm", "name": "RAT outside limits", "action": "Alarm only.", "reset": "Automatic, with 3 °F hysteresis", "causes": "RAT was outside its low/high limits for more than 5 minutes while running. Read BV 7035."},
+      {"code": "Return Temp Sensor Failure", "name": "RAT sensor open or shorted", "action": "Alarm only. The unit shuts down if RAT is the control temperature.", "reset": "Automatic when the reading is valid", "causes": "Invalid return air reading. Read BV 7071."},
+      {"code": "Airside Delta T", "name": "Air delta T outside limits", "action": "Alarm only.", "reset": "Automatic", "causes": "The supply-minus-return difference was outside its cooling limits (5-30 °F default) or heating limits (3-20 °F default) for more than 5 minutes. Read BV 7034."},
+      {"code": "OA Damper Alarm", "name": "OA damper position mismatch", "action": "Alarm only.", "reset": "Automatic", "causes": "Act Net actuators only. Damper feedback differs from the command by more than 5 % (default). Read BV 7030."},
+      {"code": "Filter", "name": "Dirty filter (run hours)", "action": "Alarm only.", "reset": "Manual: Reset Filter Alarm (BV 7517)", "causes": "Fan run hours went past the Filter Service Alarm Timer. A timer of 0 turns the alarm off. Read BV 7017."}
+     ]},
+    {"name": "Space and sensors",
+     "codes": [
+      {"code": "Space Temperature", "name": "Space too hot or too cold", "action": "Alarm only.", "reset": "Automatic. Unoccupied limits use 1 °F hysteresis.", "causes": "Occupied: past the effective setpoints plus the Occupied Alarm Hysteresis (5 °F default). Unoccupied: past the fixed limits (45 °F low / 95 °F high default), with a 5-minute delay. After an occupancy change the delay is calculated. Read BV 7011 (high) and BV 7012 (low)."},
+      {"code": "CTRL Temp Sensor", "name": "Control temperature invalid", "action": "Unit shuts down and the fan stops (Shutdown Reason 2).", "reset": "Automatic when a valid reading returns", "causes": "The temperature used for control (space or RAT, see MV 2013) is not valid. Read BV 7067."},
+      {"code": "Space Temp Sensor", "name": "Space temperature reading invalid", "action": "Alarm only.", "reset": "Automatic when a valid reading returns", "causes": "Invalid reading from the network, T55 or ZS space sensor. No separate BV for this in the points list. Check MV 2003 (Space Temp Source)."},
+      {"code": "ZS Temp Sensor", "name": "ZS sensor stopped communicating", "action": "Alarm only.", "reset": "Automatic when communication resumes", "causes": "A ZS sensor that had been communicating has gone silent. Check Rnet wiring and power. Read BV 7051."},
+      {"code": "ZS Sensor Configuration", "name": "Configured ZS sensor missing", "action": "Alarm only.", "reset": "Automatic once the sensor talks or the binder is corrected", "causes": "A ZS sensor set up in the Sensor Binder is not communicating. Read BV 7055."},
+      {"code": "Indoor Air Quality", "name": "High CO2 while occupied", "action": "Alarm only.", "reset": "Automatic, with 100 ppm hysteresis", "causes": "CO2 went above the Occupied High CO2 Alarm Limit (1100 ppm default) with DCV enabled. Setting the limit to 0 turns it off. Read BV 7005."},
+      {"code": "CO2 Sensor Failure", "name": "CO2 reading invalid", "action": "The guide says the unit shuts down until a valid reading returns.", "reset": "Automatic when a valid reading returns", "causes": "Invalid network or ZS CO2 value used for DCV. Read BV 7024."},
+      {"code": "Space Relative Humidity", "name": "High space humidity", "action": "Alarm only.", "reset": "Automatic", "causes": "RH went above the occupied or unoccupied high RH limit (100 % default). Unoccupied uses a 5-minute delay. Read BV 7018."},
+      {"code": "Outdoor Air Temp Sensor", "name": "Valid OAT lost", "action": "Alarm only. OAT lockouts lose their input.", "reset": "Automatic when a valid reading returns", "causes": "A valid OAT (network or waterside linkage) was available before and is not any more. Read BV 7029."}
+     ]}
+  ],
+  "notes": [
+    "Table 11 prints the High RAT Alarm Limit default as 45 °F with a 15-90 °F range, the same as the low limit. This looks like a print error, so check it on the controller.",
+    "The Source Water Delta T and Airside Delta T alarms appear in the sequence of operation and alarm configuration but not in the Table 10 alarm list. Their BVs (7033, 7034) are in the points list.",
+    "Primary condensate, hard lockout and all '(UPM)' points come from the UPM board over Modbus. The UPM Modbus Integration settings are in Table 14 of the guide."
+  ],
+  "source": {"title": "Water-Source Heat Pumps with TruVu Controller - Controls, Start-Up, Operation, and Troubleshooting", "doc_number": "TVWSHP-02T", "url": "https://brandportal.carrier.com/asset/a0bcfa77-38d3-428c-8e03-d6dd6a30d295/TVWSHP-02T.pdf", "pages": "16-18, 35-39"}
+}

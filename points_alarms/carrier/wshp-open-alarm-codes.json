@@ -1,0 +1,74 @@
+{
+  "slug": "wshp-open-alarm-codes",
+  "title": "Carrier WSHP Open v3 alarms",
+  "controller": "WSHP Open v3",
+  "applies_to": ["wshp-open-v3"],
+  "summary": "The WSHP Open v3 is Carrier's multi-protocol controller for water source heat pumps. It has no numbered fault codes. Each alarm is a named condition with its own delay and reset, and most of them show up as a binary value (0 = Normal, 1 = Alarm) in the 7000 range of the BACnet list.",
+  "reading": [
+    "On an Equipment Touch, Field Assistant or the i-Vu application, active alarms are listed by name. Over BACnet, read the alarm BVs below. Each one is 0 = Normal, 1 = Alarm.",
+    "Writing Shutdown (BV 9001) to Active stops the unit in an orderly way and resets the alarms. Any condition that is still present comes straight back. The Source Water Linkage, Airside Linkage and network OAT alarms can be cleared this way once the cause is fixed.",
+    "The filter alarm has its own reset. Write Reset Filter Alarm (BV 7517) to On to restart the fan-hour count.",
+    "The points list also has Space Temp Sensor (BV 7001) and ZS Sensor Configuration (BV 7055). The guide's alarm section does not describe these two."
+  ],
+  "bacnet_points": [
+    {"model": "wshp-open-v3", "ref": "BV 7007", "use": "Read: fire/smoke shutdown alarm"},
+    {"model": "wshp-open-v3", "ref": "BV 7028", "use": "Read: condensate overflow alarm"},
+    {"model": "wshp-open-v3", "ref": "BV 7013", "use": "Read: compressor status alarm"},
+    {"model": "wshp-open-v3", "ref": "BV 7027", "use": "Read: source water temperature alarm"},
+    {"model": "wshp-open-v3", "ref": "BV 7004", "use": "Read: supply air temperature alarm"},
+    {"model": "wshp-open-v3", "ref": "BV 7011", "use": "Read: high space temperature alarm"},
+    {"model": "wshp-open-v3", "ref": "BV 7012", "use": "Read: low space temperature alarm"},
+    {"model": "wshp-open-v3", "ref": "BV 7008", "use": "Read: supply fan failure alarm"},
+    {"model": "wshp-open-v3", "ref": "BV 7017", "use": "Read: dirty filter (fan run hours) alarm"},
+    {"model": "wshp-open-v3", "ref": "BV 7517", "use": "Write 1 = On: reset the filter alarm timer"},
+    {"model": "wshp-open-v3", "ref": "BV 7005", "use": "Read: high CO2 alarm"},
+    {"model": "wshp-open-v3", "ref": "BV 7018", "use": "Read: high space RH alarm"},
+    {"model": "wshp-open-v3", "ref": "BV 7032", "use": "Read: SPT sensor communication alarm"},
+    {"model": "wshp-open-v3", "ref": "BV 7051", "use": "Read: ZS sensor communication alarm"},
+    {"model": "wshp-open-v3", "ref": "BV 7029", "use": "Read: network OAT not updating"},
+    {"model": "wshp-open-v3", "ref": "BV 7031", "use": "Read: source water linkage failed"},
+    {"model": "wshp-open-v3", "ref": "BV 7030", "use": "Read: airside linkage failed"},
+    {"model": "wshp-open-v3", "ref": "BV 9001", "use": "Write 1 = Active, then 0: orderly stop that resets alarms"}
+  ],
+  "groups": [
+    {"name": "Safety shutdowns",
+     "codes": [
+      {"code": "Fire/Smoke Detector", "name": "Fire or smoke detector contact open", "action": "After 3 seconds the fan, compressor, aux heat and damper all shut down at once.", "reset": "Automatic when the contact closes again", "causes": "The NC detector contact on J1-9 opened, or 24 Vac is missing on that input. Read BV 7007. The input is fixed as normally closed."},
+      {"code": "Condensate Overflow", "name": "High condensate level", "action": "Compressor and fan outputs are disabled. The fan stops right away, whatever the occupancy or demand.", "reset": "Automatic when the switch returns to normal", "causes": "The condensate level switch has been in its alarm state longer than the overflow delay (10 s default). The input can be set to alarm on open or on closed. Read BV 7028."}
+     ]},
+    {"name": "Compressor and source water",
+     "codes": [
+      {"code": "Compressor Status", "name": "Compressor not running when commanded", "action": "Alarm only. If aux heat is configured, it takes over from reverse cycle heating.", "reset": "Automatic when the status input matches the command", "causes": "The compressor output is on but the status input shows off after a 6-minute delay. A refrigerant safety or other protective device has probably tripped. Read BV 7013."},
+      {"code": "Source Water Temperature", "name": "Source water outside limits", "action": "Compressor shuts down.", "reset": "Automatic", "causes": "Leaving source water was above or below the heating or cooling limits for more than 15 s. The controller also checks the limits before it starts the compressor. Low water flow through the coil is the usual cause. Read BV 7027."}
+     ]},
+    {"name": "Air temperatures",
+     "codes": [
+      {"code": "Space Temperature", "name": "Space too hot or too cold", "action": "Alarm only.", "reset": "Automatic", "causes": "Occupied: the space went past the occupied setpoints plus the alarm hysteresis. Unoccupied: it went past the fixed high/low limits, with a 5-minute delay. After an occupancy change or a setpoint change there is an extra delay (minutes per °F of error, plus 15 minutes). Read BV 7011 (high) and BV 7012 (low)."},
+      {"code": "Supply Air Temperature", "name": "Supply air outside limits", "action": "Alarm only.", "reset": "Automatic", "causes": "SAT stayed above the high limit or below the low limit for more than 5 minutes while the compressor or aux heat was running. Read BV 7004."}
+     ]},
+    {"name": "Fan and filter",
+     "codes": [
+      {"code": "Fan Status", "name": "Fan not proven", "action": "Compressors and aux heat are disabled and the optional OA damper closes.", "reset": "Automatic when fan status is proven", "causes": "Only when the input is configured as fan status. A fan speed output was on but the status input stayed off after the delay. Read BV 7008."},
+      {"code": "Filter", "name": "Dirty filter (run hours)", "action": "Alarm only.", "reset": "Manual: Reset Filter Alarm (BV 7517) restarts the timer", "causes": "Fan run hours went past the Filter Alarm Timer. A timer of 0 turns the alarm off. Read BV 7017."}
+     ]},
+    {"name": "Indoor air",
+     "codes": [
+      {"code": "Indoor Air Quality", "name": "High CO2 while occupied", "action": "Alarm only.", "reset": "Automatic", "causes": "CO2 went above the occupied high limit. After an occupancy change there is an extra delay (minutes per ppm of error, plus 15 minutes). Setting the limit to 0 turns the alarm off. Read BV 7005."},
+      {"code": "Relative Humidity", "name": "High space humidity", "action": "Alarm only.", "reset": "Automatic", "causes": "Space RH went above the occupied or unoccupied high RH limit. Unoccupied uses a 5-minute delay, and an occupancy change adds a calculated delay. Read BV 7018."}
+     ]},
+    {"name": "Sensors and network",
+     "codes": [
+      {"code": "SPT Sensor", "name": "SPT sensor not communicating", "action": "The fan stops right away.", "reset": "Automatic when communication returns", "causes": "Only if an SPT sensor was active. It has not communicated for 5 minutes or more. Check the Rnet wiring and the sensor. Read BV 7032."},
+      {"code": "ZS Sensor", "name": "ZS sensor not communicating", "action": "The fan stops right away.", "reset": "Automatic when communication returns", "causes": "Only if a ZS sensor was active. It has not communicated for 5 minutes or more. Check the Rnet wiring and the sensor address. Read BV 7051."},
+      {"code": "OAT Sensor", "name": "Network OAT not updated", "action": "Alarm only. OAT lockouts can no longer use the value.", "reset": "Pulse Shutdown (BV 9001) Active, or wait for a valid update", "causes": "A network OAT that was being written has not been updated for about an hour. Check the BAS write to system_oat (AV 1901). Read BV 7029."},
+      {"code": "Source Water Linkage", "name": "Lost linkage to loop controller", "action": "Alarm only.", "reset": "Re-establish linkage, or pulse Shutdown (BV 9001) Active", "causes": "Linkage was active and then stopped updating from the loop controller for 6 minutes. Read BV 7031."},
+      {"code": "Airside Linkage", "name": "Lost linkage to zone master", "action": "Alarm only.", "reset": "Re-establish linkage, or pulse Shutdown (BV 9001) Active", "causes": "Linkage was active and then stopped updating from the master zone controller for 6 minutes. Read BV 7030."}
+     ]}
+  ],
+  "notes": [
+    "The guide gives two fan status delays. The fan section says 1 minute and the alarm section says 30 seconds.",
+    "The guide says the Filter Alarm Timer default is 0 (off). The points list prints a default of 600 hours for filter_service_hrs (AV 2019). Check the setting on the controller.",
+    "Some alarms only apply when the option is installed or the input is configured (fan status, aux heat, DCV, reheat, linkage)."
+  ],
+  "source": {"title": "WSHP Open v3 Integration Guide", "doc_number": "11-808-539-01", "url": "https://www.shareddocs.com/hvac/docs/1000/Public/04/11-808-539-01.pdf", "pages": "24-31"}
+}

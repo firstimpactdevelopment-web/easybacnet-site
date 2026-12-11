@@ -1,0 +1,98 @@
+{
+  "jobs": [
+    {"job": "Start, stop and occupancy", "how": "BAS On/Off overrides every other occupancy source and needs no extra setup. When unoccupied, the unit does no heating or cooling. Shutdown stops the compressors at once. The pump and valve finish their off-delays.",
+     "points": [
+      {"ref": "MV 1001", "use": "Write 2 = Occupied, 3 = Unoccupied, 1 = Inactive"},
+      {"ref": "BV 2008", "use": "Read: 1 = Occupied"},
+      {"ref": "BV 9001", "use": "Write 1 = Active to stop compression"},
+      {"ref": "MV 2002", "use": "Read: system mode"},
+      {"ref": "AV 9007", "use": "Write: power fail restart delay, s"},
+      {"ref": "BV 1019", "use": "Read: load water pump on"},
+      {"ref": "BV 1021", "use": "Read: source pump / isolation valve on"}
+     ]},
+    {"job": "Water setpoints and reset", "how": "Write the chilled and hot water supply setpoints. Water Temperature Setpoint shows the value in use after OA reset and demand limiting.",
+     "points": [
+      {"ref": "AV 3024", "use": "Write: chilled water supply setpoint (44 °F default)"},
+      {"ref": "AV 3023", "use": "Write: hot water supply setpoint (120 °F default)"},
+      {"ref": "AV 3016", "use": "Read: water setpoint in use"},
+      {"ref": "BV 1023", "use": "Write 1 = enable cooling setpoint OA reset"},
+      {"ref": "AV 9037", "use": "Write: maximum OA CHW reset, °F"},
+      {"ref": "BV 1024", "use": "Write 1 = enable heating setpoint OA reset"},
+      {"ref": "AV 9038", "use": "Write: maximum OA HW reset, °F"},
+      {"ref": "BV 1020", "use": "Write: RH cooling setpoint reset"}
+     ]},
+    {"job": "Water temperatures to trend", "how": "Control is on leaving load water by default (entering is an option). Trend both load temperatures and the leaving source water.",
+     "points": [
+      {"ref": "AV 1020", "use": "Read: leaving load water temperature"},
+      {"ref": "AV 1019", "use": "Read: entering load water temperature"},
+      {"ref": "AV 1017", "use": "Read: leaving source water temperature"},
+      {"ref": "AV 2701", "use": "Read: water loop temperature via linkage"},
+      {"ref": "AV 1003", "use": "Read: outdoor air temperature"},
+      {"ref": "AV 1011", "use": "Read: space RH"}
+     ]},
+    {"job": "Capacity and mode", "how": "Up to 4 stages per unit, or 8 with a master and slaves. The heating/cooling lockouts pick the mode when Control Mode is OAT, SPT or T1.",
+     "points": [
+      {"ref": "AV 2020", "use": "Read: active compressor stages"},
+      {"ref": "AV 5001", "use": "Read: compressor capacity, %"},
+      {"ref": "AV 5002", "use": "Read: total system capacity, % (multi-unit)"},
+      {"ref": "AV 88001", "use": "Read: total required system stages"},
+      {"ref": "BV 1011", "use": "Write 0 = disable cooling"},
+      {"ref": "BV 1012", "use": "Write 0 = disable heating"},
+      {"ref": "AV 9002", "use": "Write: cooling lockout temperature"},
+      {"ref": "AV 9003", "use": "Write: heating lockout temperature"},
+      {"ref": "AV 1909", "use": "Write: System T1 temperature for T1 mode"}
+     ]},
+    {"job": "Demand limiting", "how": "Three levels. Each level adds to the one below, so level 3 uses levels 1+2+3 combined. If OA reset is also active, the larger of the two resets applies, not their sum.",
+     "points": [
+      {"ref": "AV 9006", "use": "Read: cooling demand level"},
+      {"ref": "AV 9036", "use": "Read: heating demand level"},
+      {"ref": "AV 3017", "use": "Write: demand level 1 cool adjust"},
+      {"ref": "AV 3018", "use": "Write: demand level 2 cool adjust"},
+      {"ref": "AV 3019", "use": "Write: demand level 3 cool adjust"},
+      {"ref": "AV 3020", "use": "Write: demand level 1 heat adjust"},
+      {"ref": "AV 3021", "use": "Write: demand level 2 heat adjust"},
+      {"ref": "AV 3022", "use": "Write: demand level 3 heat adjust"}
+     ]},
+    {"job": "Alarms", "how": "Equipment Alarm is the summary point. Network-sensor alarms clear when Shutdown is pulsed. See the W2W Open alarm page.",
+     "points": [
+      {"ref": "BV 7048", "use": "Read: equipment alarm summary"},
+      {"ref": "BV 7013", "use": "Read: compressor status alarm"},
+      {"ref": "BV 7043", "use": "Read: leaving load water temperature alarm"},
+      {"ref": "BV 7040", "use": "Read: entering load water temperature alarm"},
+      {"ref": "BV 7027", "use": "Read: source water temperature alarm"},
+      {"ref": "BV 7049", "use": "Read: source water flow alarm"},
+      {"ref": "BV 7057", "use": "Read: load water flow alarm"},
+      {"ref": "BV 7031", "use": "Read: source water linkage alarm"}
+     ]}
+  ],
+  "checklist": [
+    "Write MV 1001 = 3 and confirm BV 2008 = 0, no compression, and the load pump (BV 1019) stops after its delay. Then write 2 and confirm the pump restarts.",
+    "Write AV 3024 and AV 3023, then confirm AV 3016 follows the active mode.",
+    "If the BMS supplies water temperatures, write AV 1910 / AV 1912 / AV 1911 and confirm the readings and that the sensor alarms (BV 7041, BV 7044, BV 7045) stay Normal.",
+    "Under load, confirm AV 2020 stages up no faster than one stage per 5 minutes and AV 1020 approaches the setpoint.",
+    "Pulse BV 9001 Active and confirm compression stops at once. BV 1019 and BV 1021 should drop after their 45 s defaults.",
+    "On multi-unit systems, confirm AV 88001 on the master and BV 7047 = Normal on each slave.",
+    "Read BV 7048 and every alarm BV as Normal before handover."
+  ],
+  "startup": [
+    "After power-up the Power Fail Restart Delay runs (the guide gives 60 s, adjustable 0-600 s). It holds off the load pump and the equipment.",
+    "With the unit occupied (the default), the load pump output comes on.",
+    "The controller picks heating or cooling from the Control Mode: Manual Cool, Manual Heat, OAT, SPT or System T1. Any mode change waits out a fixed 5-minute changeover time guard.",
+    "The source water isolation valve or pump output turns on before any compressor stage starts.",
+    "Compressor stages are added at most every 5 minutes, based on load water temperature against the setpoint.",
+    "Each stage runs at least 180 s before it can stop, and waits 5 minutes before it can restart.",
+    "When the call ends, the source valve or pump stays on for its close delay (45 s default). If the unit goes unoccupied, the load pump runs on for the Pump Stop Delay (45 s default)."
+  ],
+  "field_notes": [
+    "Manual Cool and Manual Heat ignore the lockout temperature even when an OAT, SPT or T1 value is present.",
+    "There is a separate leaving load water safety check. If LWT overshoots the setpoint, stages are cut back whatever the control point. On multi-unit systems this happens at each unit without changing the master's stage request.",
+    "Set each slave up for standalone operation too, as a fail-safe. Many settings are hidden once a slave is linked to a master.",
+    "Service Test (isolation valve, pump, compressor and alarm lamp tests) stops normal control. It times out after 60 minutes if left on.",
+    "The guide gives a 60 s Power Fail Restart Delay default. The points list prints 5 s for AV 9007.",
+    "Network sensor values (T1, load water temps, entering source water) raise a failure alarm if they stop updating for about 10 minutes (OAT about 1 hour)."
+  ],
+  "alarm_set": "w2w-open-alarm-codes",
+  "sources": [
+    {"title": "W2W Open Integration Guide", "doc_number": "11-808-538-01", "url": "https://www.shareddocs.com/hvac/docs/1000/Public/05/11-808-538-01.pdf", "pages": "21-31, 34-44"}
+  ]
+}

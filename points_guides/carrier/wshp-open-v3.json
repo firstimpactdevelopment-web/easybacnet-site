@@ -1,0 +1,103 @@
+{
+  "jobs": [
+    {"job": "Start, stop and occupancy", "how": "Disable Occupancy Schedules on the controller, then drive occupancy with BAS On/Off. Shutdown gives an orderly stop. When it is released, the unit waits out the power fail restart delay before it starts again.",
+     "points": [
+      {"ref": "MV 1001", "use": "Write 2 = Occupied, 3 = Unoccupied, 1 = Inactive"},
+      {"ref": "BV 2008", "use": "Read: 1 = Occupied"},
+      {"ref": "BV 9001", "use": "Write 1 = Active for orderly shutdown"},
+      {"ref": "MV 2002", "use": "Read: system mode, 4 = Cooling, 5 = Heating"},
+      {"ref": "AV 9007", "use": "Write: power fail restart delay, s"},
+      {"ref": "AV 9028", "use": "Write: occupancy override delay, min"},
+      {"ref": "MV 2009", "use": "Write: optimal start type"}
+     ]},
+    {"job": "Setpoints", "how": "Write the four occupied/unoccupied setpoints and read back the effective ones. The space sensor adjustment and demand limiting both move the effective setpoints.",
+     "points": [
+      {"ref": "AV 3001", "use": "Write: occupied cooling setpoint"},
+      {"ref": "AV 3002", "use": "Write: occupied heating setpoint"},
+      {"ref": "AV 3003", "use": "Write: unoccupied cooling setpoint"},
+      {"ref": "AV 3004", "use": "Write: unoccupied heating setpoint"},
+      {"ref": "AV 3005", "use": "Read: effective cooling setpoint"},
+      {"ref": "AV 3006", "use": "Read: effective heating setpoint"},
+      {"ref": "AV 3011", "use": "Write: occupied RH setpoint (reheat units)"},
+      {"ref": "AV 3012", "use": "Write: unoccupied RH setpoint (reheat units)"},
+      {"ref": "BV 1013", "use": "Write 0 = disable sensor setpoint adjustment"}
+     ]},
+    {"job": "Temperatures and water to trend", "how": "Trend the space temperature, the supply air and the leaving source water. Space Temp Source tells you where the control value is coming from.",
+     "points": [
+      {"ref": "AV 2007", "use": "Read: space temperature in control"},
+      {"ref": "MV 2003", "use": "Read: space temp source, 4 = Network"},
+      {"ref": "AV 1008", "use": "Read: supply air temperature"},
+      {"ref": "AV 1017", "use": "Read: leaving source water temperature"},
+      {"ref": "AV 2701", "use": "Read: water loop temp via linkage"},
+      {"ref": "AV 1003", "use": "Read: outdoor air temperature"},
+      {"ref": "AV 1011", "use": "Read: space RH"},
+      {"ref": "AV 1009", "use": "Read: space CO2, ppm"}
+     ]},
+    {"job": "Compressor, fan and heat", "how": "Cool and Heat Enable lock out each mode. The OAT lockouts and SAT limits decide when the compressor is allowed to run.",
+     "points": [
+      {"ref": "AV 5001", "use": "Read: compressor capacity, %"},
+      {"ref": "MV 2004", "use": "Read: fan speed, 1 = Off to 4 = High"},
+      {"ref": "BV 1003", "use": "Read: supply fan status"},
+      {"ref": "BV 1011", "use": "Write 0 = disable cooling"},
+      {"ref": "BV 1012", "use": "Write 0 = disable heating"},
+      {"ref": "AV 9002", "use": "Write: cooling lockout OAT"},
+      {"ref": "AV 9003", "use": "Write: heating lockout OAT"},
+      {"ref": "AV 83003", "use": "Write: minimum cooling SAT"},
+      {"ref": "AV 83004", "use": "Write: maximum heating SAT"},
+      {"ref": "AV 2021", "use": "Read: auxiliary heat output, %"}
+     ]},
+    {"job": "Ventilation, dehumidification and economizer", "how": "Options only. The DCV damper needs the fan in Continuous or Always On. Dehumidification needs the reheat option and an RH value.",
+     "points": [
+      {"ref": "AV 2022", "use": "Read: OA damper output, %"},
+      {"ref": "AV 4005", "use": "Write: vent/DCV minimum damper position, %"},
+      {"ref": "BV 2006", "use": "Read: dehumidification active"},
+      {"ref": "AV 2023", "use": "Read: water economizer output, %"},
+      {"ref": "AV 3015", "use": "Read: water economizer control setpoint"}
+     ]},
+    {"job": "Alarms and resets", "how": "Map the alarm BVs to the BAS. Shutdown resets alarms, and the filter alarm has its own reset. See the WSHP Open alarm page for conditions and delays.",
+     "points": [
+      {"ref": "BV 7013", "use": "Read: compressor status alarm"},
+      {"ref": "BV 7027", "use": "Read: source water temperature alarm"},
+      {"ref": "BV 7028", "use": "Read: condensate overflow alarm"},
+      {"ref": "BV 7007", "use": "Read: fire/smoke shutdown"},
+      {"ref": "BV 7008", "use": "Read: supply fan failure"},
+      {"ref": "BV 7004", "use": "Read: supply air temperature alarm"},
+      {"ref": "BV 7011", "use": "Read: high space temperature"},
+      {"ref": "BV 7012", "use": "Read: low space temperature"},
+      {"ref": "BV 7017", "use": "Read: filter alarm"},
+      {"ref": "BV 7517", "use": "Write 1 = On to reset the filter timer"}
+     ]}
+  ],
+  "checklist": [
+    "Disable Occupancy Schedules on the controller, then write MV 1001 = 2 and 3 and confirm BV 2008 follows.",
+    "Write a test value to system_spt (AV 1902), wait at least 30 s, then confirm AV 2007 changes and MV 2003 reads 4 (Network).",
+    "Toggle BV 9001 Active then Inactive. Confirm MV 2002 goes to Off, then the unit restarts after the AV 9007 delay.",
+    "Write each setpoint (AV 3001-3004) and confirm AV 3005 / AV 3006 track the active mode.",
+    "With a cooling call, confirm AV 5001 rises and AV 1017 moves. Watch BV 7027 stay Normal.",
+    "Read every alarm BV (BV 7004-7032 range) and confirm all read Normal before handover.",
+    "If a network OAT is written to AV 1901, confirm BV 7029 stays Normal for over an hour of normal writes."
+  ],
+  "startup": [
+    "On power-up, after a shutdown or on the change from unoccupied to occupied, the unit holds off for the Power Fail Restart Delay (60 s default in the guide).",
+    "Occupancy comes from one source only: local schedule, occupancy contact, BAS On/Off, global occupancy or a BACnet network input. With no schedule set and no BAS, it stays occupied.",
+    "In the default Continuous fan mode, the fan runs whenever the unit is occupied. Unoccupied, it runs only on a heating, cooling or dehumidification call.",
+    "Before it starts the compressor, the controller checks that the source water temperature is inside the heating or cooling limits, that the condensate input is normal, that fan status is proven (if used) and that the OAT lockout allows it.",
+    "Stage 1 starts (the water economizer counts as first-stage cooling if fitted). The fan starts after the Fan On Delay.",
+    "A second compressor stage waits 5 minutes after stage 1. Staging down uses a 45 s delay, and a stopped compressor has a 5-minute time guard.",
+    "The reversing valve stays in the last mode after the compressor stops. It only changes when the other mode is called.",
+    "When the call ends, the fan runs on for the Fan Off Delay."
+  ],
+  "field_notes": [
+    "The guide's text defaults differ from the points list: Fan Off Delay 45 s (list 90 s) and Power Fail Restart Delay 60 s (list 180 s). Read the live value before you trust either.",
+    "An SPT sensor failure, a ZS sensor failure or a condensate overflow stops the fan at once, whatever the occupancy. A unit that seems to ignore occupied mode may be in one of these alarms.",
+    "Cooling stages are dropped if SAT falls 5 °F below the minimum cooling SAT limit. Heating stages are dropped if SAT rises 5 °F above the maximum heating SAT. Low airflow shows up as short compressor runs before any alarm.",
+    "Source water alarms stop the compressor after 15 s out of limits. On a loop with weak flow, expect this alarm before any refrigerant safety.",
+    "Set to Boilerless, aux heat only runs on a compressor fault or when the water is too cold for reverse cycle. Set to Auxiliary, it also helps when the space is more than 1 °F (adjustable) below the heating setpoint.",
+    "The Source Water Linkage, Airside Linkage and network OAT alarms only clear when the cause is fixed or when Shutdown (BV 9001) is pulsed Active.",
+    "Demand limit: 3 levels from the BACnet network. Each level widens the heating and cooling setpoints by its configured amount."
+  ],
+  "alarm_set": "wshp-open-alarm-codes",
+  "sources": [
+    {"title": "WSHP Open v3 Integration Guide", "doc_number": "11-808-539-01", "url": "https://www.shareddocs.com/hvac/docs/1000/Public/04/11-808-539-01.pdf", "pages": "22-33, 35-41"}
+  ]
+}

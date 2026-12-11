@@ -1,0 +1,433 @@
+{
+  "slug": "rtu-open-alarm-codes",
+  "title": "Carrier RTU Open and VAV-RTU Open alarms",
+  "controller": "RTU Open v5 / VAV-RTU Open",
+  "applies_to": [
+    "rtu-open-v5",
+    "48-50lcb-vav-rtu-open"
+  ],
+  "summary": "RTU Open controllers do not use numbered alarm codes. Each alarm is its own BACnet binary value in the 7000 range (BV 7001-7067), reading Normal or Alarm, and the same alarms show on the Alarms page in i-Vu, Field Assistant or an Equipment Touch. The VAV-RTU Open on 48/50LC B VAV rooftops uses the same scheme and instance numbers, plus a few VAV-only alarms for static pressure and return air. The code column below is the BACnet object.",
+  "reading": [
+    "Poll the BV 70xx objects directly; each reads 0 = Normal, 1 = Alarm (the filter object reads Clean/Dirty, Economizer Operation reads Fault Detected).",
+    "Alarms only exist for inputs that are configured. An unconfigured input (no fan status switch, no RH sensor) never raises its alarm.",
+    "Most alarms clear on their own when the condition goes away. Runtime and filter-timer alarms need their reset BV toggled: write Clear (1) then Run (0) on BV 7510/7514/7515, or On then Off on BV 7517.",
+    "Setting Shutdown (BV 9001) active clears the SPT/ZS sensor communication alarms and the latched Economizer Operation alarm; it also stops the unit, so set it back to Inactive.",
+    "Space temperature, SAT, RH and CO2 alarm limits are set in Alarm Configuration on i-Vu, Field Assistant or the Equipment Touch; they are not in the BACnet points list.",
+    "Up to four alarm types (fire/smoke, stuck gas valve, compressor safety/chain, space temperature high/low) can be set to show the alarm indicator on a ZS or SPT sensor display (default Ignore)."
+  ],
+  "bacnet_points": [
+    {
+      "model": "rtu-open-v5",
+      "ref": "BV 9001",
+      "use": "Write 1 = Active to shut down; clears latched sensor-comm and economizer FDD alarms"
+    },
+    {
+      "model": "rtu-open-v5",
+      "ref": "BV 2011",
+      "use": "Read: system is shut down"
+    },
+    {
+      "model": "rtu-open-v5",
+      "ref": "MV 2002",
+      "use": "Read: system mode, 8 = Shutdown, 10 = Fire Shutdown"
+    },
+    {
+      "model": "rtu-open-v5",
+      "ref": "BV 7510",
+      "use": "Write 1 = Clear then 0 = Run: reset supply fan runtime alarm"
+    },
+    {
+      "model": "rtu-open-v5",
+      "ref": "BV 7514",
+      "use": "Write 1 = Clear then 0 = Run: reset compressor 1 runtime alarm"
+    },
+    {
+      "model": "rtu-open-v5",
+      "ref": "BV 7515",
+      "use": "Write 1 = Clear then 0 = Run: reset compressor 2 runtime alarm"
+    },
+    {
+      "model": "rtu-open-v5",
+      "ref": "BV 7517",
+      "use": "Write 1 = On then 0 = Off: reset filter runtime alarm"
+    },
+    {
+      "model": "rtu-open-v5",
+      "ref": "AV 2019",
+      "use": "Write: filter service alarm timer, hours (default 600, 0 = off)"
+    },
+    {
+      "model": "rtu-open-v5",
+      "ref": "AV 83005",
+      "use": "Write: supply fan service alarm timer, hours (0 = off)"
+    },
+    {
+      "model": "48-50lcb-vav-rtu-open",
+      "ref": "BV 1908",
+      "use": "Write: Reset High Static Trip after an HPCO shutdown (BV 7060)"
+    },
+    {
+      "model": "48-50lcb-vav-rtu-open",
+      "ref": "BV 7518",
+      "use": "Write Clear then Run: reset heat 1 runtime alarm"
+    },
+    {
+      "model": "48-50lcb-vav-rtu-open",
+      "ref": "BV 7519",
+      "use": "Write Clear then Run: reset heat 2 runtime alarm"
+    },
+    {
+      "model": "48-50lcb-vav-rtu-open",
+      "ref": "MV 2011",
+      "use": "Read: economizer FDD result (1 = Normal ... 5 = Stuck Open)"
+    },
+    {
+      "model": "48-50lcb-vav-rtu-open",
+      "ref": "MV 2013",
+      "use": "Read: control temperature source, 1 = Sensor Failure"
+    }
+  ],
+  "groups": [
+    {
+      "name": "Safeties and shutdowns",
+      "codes": [
+        {
+          "code": "BV 7024",
+          "name": "Safety chain open",
+          "action": "Cooling, heating and the supply fan stop once their time guards allow (VAV-RTU Open: everything stops at once).",
+          "reset": "Automatic when the safety circuit on input 4 closes again",
+          "causes": "A field safety such as a freezestat or high-limit has opened the 24 VAC chain; on the VAV unit Carrier lists fan overload or electric heater overheat."
+        },
+        {
+          "code": "BV 7007",
+          "name": "Fire / smoke shutdown",
+          "action": "Cooling, heating and the supply fan stop immediately.",
+          "reset": "Automatic once the fire shutdown contact on input 5 is reset",
+          "causes": "Smoke detector or fire relay tripped, or input 5 is configured wrong (default is a normally open Fire Shutdown input)."
+        },
+        {
+          "code": "BV 7050",
+          "name": "Gas valve (stuck gas valve)",
+          "action": "Alarm only on RTU Open; the VAV-RTU Open starts the supply fan at once at its highest speed.",
+          "reset": "Automatic",
+          "causes": "Flame signal from the IGC input is still present after the heat call ended (1 minute on RTU Open, 180 seconds on VAV-RTU Open), pointing to a stuck gas valve."
+        },
+        {
+          "code": "BV 7013",
+          "name": "Compressor status (compressor safety)",
+          "action": "Cooling, heating and fan outputs keep running; on heat pumps in heating, auxiliary heat stages replace the compressor stages.",
+          "reset": "Automatic when the compressor safety circuit de-energizes",
+          "causes": "The unit's compressor safety circuit on input 3 is energized; the compressor did not start or locked out."
+        },
+        {
+          "code": "BV 7008",
+          "name": "Supply fan failure",
+          "action": "Heating and cooling stop and the economizer damper closes (VAV-RTU Open: unit operation is disabled).",
+          "reset": "Automatic",
+          "causes": "Fan is commanded on but the fan status input says off: tripped breaker, broken belt, failed fan motor, bad status switch or wrong input setup."
+        },
+        {
+          "code": "BV 7009",
+          "name": "Supply fan in hand",
+          "action": "Unit stays off; no operating mode is allowed.",
+          "reset": "Automatic",
+          "causes": "Fan status input shows the fan running while it is commanded off: bad fan status switch or wrong configuration."
+        }
+      ]
+    },
+    {
+      "name": "Space and supply air conditions",
+      "codes": [
+        {
+          "code": "BV 7056",
+          "name": "Space temperature alarm status",
+          "action": "Alarm only; the alarming temperature and the limit it broke are shown on the controller.",
+          "reset": "Automatic when space temperature is back inside the limits",
+          "causes": "Space temperature beyond the occupied limits (effective setpoints plus 5 °F hysteresis by default) or the unoccupied limits (45 °F low, 95 °F high by default)."
+        },
+        {
+          "code": "BV 7011",
+          "name": "High space temperature",
+          "action": "Alarm only.",
+          "reset": "Automatic",
+          "causes": "Space temperature above the occupied high limit or the unoccupied high limit."
+        },
+        {
+          "code": "BV 7012",
+          "name": "Low space temperature",
+          "action": "Alarm only.",
+          "reset": "Automatic",
+          "causes": "Space temperature below the occupied low limit or the unoccupied low limit."
+        },
+        {
+          "code": "BV 7004",
+          "name": "Supply air temperature out of limits",
+          "action": "Alarm only.",
+          "reset": "Automatic when SAT is back inside the limits plus 3 °F",
+          "causes": "SAT below the low limit (default 38 °F) or above the high limit (default 160 °F); ignored for the first 15 minutes of fan run (VAV-RTU Open: must last 5 minutes and is ignored for the first 30 minutes)."
+        },
+        {
+          "code": "BV 7018",
+          "name": "Space relative humidity out of limits",
+          "action": "Alarm only.",
+          "reset": "Automatic (5 %rh hysteresis)",
+          "causes": "Space RH above the high limit (default 70 %rh occupied, 100 %rh unoccupied) or below the low limit (default 30 %rh); only with a valid RH sensor and RH control enabled."
+        },
+        {
+          "code": "BV 7005",
+          "name": "Indoor air quality high",
+          "action": "Alarm only.",
+          "reset": "Automatic (100 ppm hysteresis)",
+          "causes": "Occupied CO2 above the high CO2 alarm limit (default 1200 ppm); only shown with a valid IAQ sensor value."
+        }
+      ]
+    },
+    {
+      "name": "Sensor faults",
+      "codes": [
+        {
+          "code": "BV 7001",
+          "name": "Space temp sensor",
+          "action": "Cooling, heating and the supply fan stop after their time guards.",
+          "reset": "Automatic when a valid sensor value returns",
+          "causes": "Wired space sensor (SPT or T55/T56) open or shorted, or the network or linkage space temperature is no longer received."
+        },
+        {
+          "code": "BV 7032",
+          "name": "SPT sensor communication",
+          "action": "",
+          "reset": "Automatic when the sensor talks again, on power cycle, or by setting Shutdown (BV 9001) active",
+          "causes": "A communicating SPT sensor that was working has stopped communicating."
+        },
+        {
+          "code": "BV 7051",
+          "name": "ZS temp sensor communication",
+          "action": "",
+          "reset": "Automatic when the sensor talks again, on power cycle, or by setting Shutdown (BV 9001) active",
+          "causes": "A ZS or wireless zone sensor that was communicating has gone silent."
+        },
+        {
+          "code": "BV 7055",
+          "name": "ZS sensor configuration",
+          "action": "Alert only.",
+          "reset": "Automatic once the sensor communicates or the sensor binder is corrected",
+          "causes": "At least one ZS sensor is set up in the Sensor Binder but is not communicating on Rnet."
+        },
+        {
+          "code": "BV 7020",
+          "name": "Supply air temp sensor",
+          "action": "Cooling, heating and the supply fan stop after their time guards.",
+          "reset": "Automatic when a valid sensor is read",
+          "causes": "Open or shorted SAT thermistor, loose wiring or connection."
+        },
+        {
+          "code": "BV 7003",
+          "name": "Local OAT sensor",
+          "action": "Economizer cooling and optimal start are disabled while it is active (VAV-RTU Open).",
+          "reset": "Automatic",
+          "causes": "Open or shorted outdoor air thermistor wired to the controller."
+        },
+        {
+          "code": "BV 7029",
+          "name": "Outdoor air temp sensor",
+          "action": "Unit keeps running, but OAT lockouts and the economizer/low-ambient cooling lockout do not work.",
+          "reset": "Automatic when a valid local or network OAT returns",
+          "causes": "Local OAT sensor failed, or the network OAT (system_oat) is no longer being written."
+        },
+        {
+          "code": "BV 7022",
+          "name": "Space relative humidity sensor",
+          "action": "Unit keeps running; the Humidi-MiZer dehumidification output is disabled.",
+          "reset": "Automatic",
+          "causes": "RH input below 3.5 mA or above 21 mA, bad wiring, or the network RH value is no longer received."
+        },
+        {
+          "code": "BV 7039",
+          "name": "Indoor air quality sensor",
+          "action": "Unit keeps running; IAQ (CO2) ventilation control is disabled.",
+          "reset": "Automatic",
+          "causes": "CO2 input below 3.5 mA or above 21 mA, bad wiring, or the network IAQ value is no longer received."
+        },
+        {
+          "code": "BV 7006",
+          "name": "Outdoor air quality sensor",
+          "action": "Unit keeps running; IAQ control uses a fixed 400 ppm outdoor CO2 value.",
+          "reset": "Automatic",
+          "causes": "OAQ input below 3.5 mA or above 21 mA, or the network OAQ value is no longer received."
+        },
+        {
+          "code": "BV 7002",
+          "name": "Setpoint slider",
+          "action": "",
+          "reset": "Automatic",
+          "causes": "Open circuit on input 11 while Space Sensor Type is T56; a short does not alarm, it shifts the setpoints down by the adjustment range."
+        }
+      ]
+    },
+    {
+      "name": "Configuration",
+      "codes": [
+        {
+          "code": "BV 7025",
+          "name": "Switch configuration",
+          "action": "The duplicated binary inputs are treated as No Function; the unit keeps running.",
+          "reset": "Clears when the duplicate input function is corrected",
+          "causes": "Two or more of binary input functions 3, 5, 8 and 9 set to the same function."
+        },
+        {
+          "code": "BV 7026",
+          "name": "Analog input configuration",
+          "action": "The duplicated analog inputs are treated as No Function.",
+          "reset": "Clears when the duplicate input function is corrected",
+          "causes": "Input 1 and input 2 functions set to the same sensor."
+        }
+      ]
+    },
+    {
+      "name": "Economizer",
+      "codes": [
+        {
+          "code": "BV 7054",
+          "name": "Economizer operation (FDD fault)",
+          "action": "Alert only; the specific fault is shown on the Economizer point.",
+          "reset": "Stays until Shutdown (BV 9001) is set active or the supply fan stops",
+          "causes": "California Title 24 fault detection found the damper failed to fully open, failed to open, failed to close, or is stuck open."
+        }
+      ]
+    },
+    {
+      "name": "Maintenance timers and filter",
+      "codes": [
+        {
+          "code": "BV 7010",
+          "name": "Supply fan runtime",
+          "action": "Alert only.",
+          "reset": "Write Reset Supply Fan Runtime Alarm (BV 7510) to Clear, then back to Run",
+          "causes": "Fan run hours passed the Supply Fan Service Alarm Timer (AV 83005); a timer of 0 disables it."
+        },
+        {
+          "code": "BV 7014",
+          "name": "Compressor 1 runtime",
+          "action": "Alert only.",
+          "reset": "Write Reset Comp 1 Runtime Alarm (BV 7514) to Clear, then back to Run",
+          "causes": "Compressor 1 run hours passed its service alarm timer (AV 83006); 0 disables it."
+        },
+        {
+          "code": "BV 7015",
+          "name": "Compressor 2 runtime",
+          "action": "Alert only.",
+          "reset": "Write Reset Comp 2 Runtime Alarm (BV 7515) to Clear, then back to Run",
+          "causes": "Compressor 2 run hours passed its service alarm timer (AV 83007); only with Compressor Stages set to two stages."
+        },
+        {
+          "code": "BV 7017",
+          "name": "Filter",
+          "action": "Alert only (reads Dirty).",
+          "reset": "Switch type: automatic when the switch returns; timer type: write Reset Filter Alarm (BV 7517) On, then Off",
+          "causes": "Filter switch input shows dirty, or filter run hours passed the Filter Service Alarm Timer (AV 2019, default 600 h; 0 disables)."
+        }
+      ]
+    },
+    {
+      "name": "Linkage",
+      "codes": [
+        {
+          "code": "BV 7030",
+          "name": "Airside linkage",
+          "action": "",
+          "reset": "Automatic",
+          "causes": "In a linked VVT/VAV zoning system the controller lost its linkage master or is receiving data from more than one master."
+        }
+      ]
+    },
+    {
+      "name": "VAV-RTU Open only (48/50LC B VAV units)",
+      "codes": [
+        {
+          "code": "BV 7035",
+          "name": "Return air temperature out of limits",
+          "action": "Alert only.",
+          "reset": "Automatic",
+          "causes": "RAT below the low limit (default 55 °F) or above the high limit for 5 minutes; ignored for the first 30 minutes of operation."
+        },
+        {
+          "code": "BV 7052",
+          "name": "Return air temp sensor",
+          "action": "",
+          "reset": "",
+          "causes": ""
+        },
+        {
+          "code": "BV 7060",
+          "name": "HPCO shutdown (high static pressure)",
+          "action": "Unit shuts down on high duct static.",
+          "reset": "Manual: write Reset High Static Trip (BV 1908); the reset point only appears while the alarm is active",
+          "causes": "Duct static pressure reached the SP High Limit Trip setpoint (default 1.50 in. wg)."
+        },
+        {
+          "code": "BV 7061",
+          "name": "Static pressure sensor",
+          "action": "",
+          "reset": "",
+          "causes": ""
+        },
+        {
+          "code": "MV 7068",
+          "name": "Static pressure proof status",
+          "action": "",
+          "reset": "",
+          "causes": "Shows Not Active, Valid SP Proof, Wait SP Proof or SP Proof Timeout."
+        },
+        {
+          "code": "BV 7062",
+          "name": "Heat 1 runtime",
+          "action": "Alert only.",
+          "reset": "Write Reset Heat 1 Runtime Alarm (BV 7518) to Clear, then back to Run",
+          "causes": "Heat stage 1 run hours passed the Heat 1 Service Alarm Timer (AV 83008); 0 disables it."
+        },
+        {
+          "code": "BV 7063",
+          "name": "Heat 2 runtime",
+          "action": "Alert only.",
+          "reset": "Write Reset Heat 2 Runtime Alarm (BV 7519) to Clear, then back to Run",
+          "causes": "Heat stage 2 run hours passed the Heat 2 Service Alarm Timer (AV 83009); only with two heat stages."
+        },
+        {
+          "code": "BV 7067",
+          "name": "Control temperature sensor failure",
+          "action": "",
+          "reset": "",
+          "causes": "No valid controlling temperature; Ctrl Temp Source (MV 2013) shows which sensor the unit is using."
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "The RTU Open guide also lists Wireless Battery Strength and Wireless Signal Strength alarms for Carrier wireless sensors; they have no object in the BACnet points list.",
+    "On the RTU Open the Space Temperature alarm is delayed after switching to occupied: the delay is the Alarm Delay setting (default 10 min per degree) times the degrees past the limit, plus 15 minutes. The occupied RH alarm uses the same idea (default 5 min per %rh).",
+    "During Service Test all alarm statuses except Fire and Safety Chain are ignored, but alarms are still sent on the network.",
+    "VAV-RTU Open differences from Carrier's VAV table: Safety Chain and Fire stop everything at once, Supply Fan Failure disables unit operation, a Space Temp Sensor or SAT sensor fault ramps operation down, and the SAT and RAT alarms need 5 minutes out of range and are held off for 30 minutes after start.",
+    "The VAV-RTU Open manual does not explain the Return Air Temp Sensor (BV 7052), Static Pressure Sensor (BV 7061) or Ctrl Temp Sensor Failure (BV 7067) objects; they are listed with their names only.",
+    "On the 48/50LC B points list MV 2011 (Economizer) gives the FDD result behind BV 7054; the RTU Open v5 list has no BACnet object for it."
+  ],
+  "source": {
+    "title": "RTU Open v5 Installation and Start-up Guide",
+    "doc_number": "11-808-696-01",
+    "url": "https://www.shareddocs.com/hvac/docs/1000/Public/0E/11-808-696-01.pdf",
+    "pages": "38-39, 53-56, 79-80, 90-92"
+  },
+  "extra_sources": [
+    {
+      "title": "RTU Open v5 Integration Guide",
+      "doc_number": "11-808-697-01",
+      "url": "https://www.shareddocs.com/hvac/docs/1000/Public/04/11-808-697-01.pdf",
+      "pages": "21, 31-34, 44-51"
+    },
+    {
+      "title": "48/50LCB07-26 with VAV-RTU Open Controller, Controls, Start-Up, Operation and Troubleshooting",
+      "doc_number": "48-50LCB-7-26-04T",
+      "url": "https://brandportal.carrier.com/asset/1d59de26-3b17-4555-8d1e-6f6126a95717/48-50LCB-7-26-04T.pdf",
+      "pages": "25, 31-33, 39-44, 49-52"
+    }
+  ]
+}

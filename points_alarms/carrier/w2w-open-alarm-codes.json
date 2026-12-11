@@ -1,0 +1,64 @@
+{
+  "slug": "w2w-open-alarm-codes",
+  "title": "Carrier W2W Open alarms",
+  "controller": "W2W Open",
+  "applies_to": ["w2w-open"],
+  "summary": "The W2W Open controls water-to-water heat pumps. It stages up to 4 steps of capacity to hold the load water at a chilled or hot water setpoint. There are no numbered codes. Each alarm is a named condition with its own BACnet binary value (0 = Normal, 1 = Alarm), and an operator can pick which alarms also drive the equipment alarm lamp output.",
+  "reading": [
+    "Read the alarm BVs below over BACnet. Equipment Alarm (BV 7048) is the summary: it goes to Alarm when any point that was set to raise an Equipment Alarm is in alarm.",
+    "Alarms for network sensors (System T1, network load water temps, System Entering Source Water Temp, network OAT) and Source Water Linkage clear when you pulse Shutdown (BV 9001) to Active. Setting Shutdown to Active stops the compressors at once, so plan the pulse.",
+    "The points list also has alarm BVs that the guide's alarm section does not describe: Source Water Flow (BV 7049), Load Water Flow (BV 7057), the two flow comm alarms (BV 7056, BV 7058), Communications with Master (BV 7047), Safety alarm (BV 7024), Space RH Sensor (BV 7022) and ZS Sensor Configuration (BV 7055)."
+  ],
+  "bacnet_points": [
+    {"model": "w2w-open", "ref": "BV 7048", "use": "Read: equipment alarm summary (alarm lamp)"},
+    {"model": "w2w-open", "ref": "BV 7013", "use": "Read: compressor status alarm"},
+    {"model": "w2w-open", "ref": "BV 7043", "use": "Read: leaving load water temperature alarm"},
+    {"model": "w2w-open", "ref": "BV 7044", "use": "Read: leaving load water temp sensor alarm"},
+    {"model": "w2w-open", "ref": "BV 7040", "use": "Read: entering load water temperature alarm"},
+    {"model": "w2w-open", "ref": "BV 7041", "use": "Read: entering load water temp sensor alarm"},
+    {"model": "w2w-open", "ref": "BV 7027", "use": "Read: source water temperature alarm"},
+    {"model": "w2w-open", "ref": "BV 7042", "use": "Read: leaving source water temp sensor alarm"},
+    {"model": "w2w-open", "ref": "BV 7045", "use": "Read: system entering source water temp not updated"},
+    {"model": "w2w-open", "ref": "BV 7046", "use": "Read: System T1 network value not updated"},
+    {"model": "w2w-open", "ref": "BV 7036", "use": "Read: outdoor air temperature outside limits"},
+    {"model": "w2w-open", "ref": "BV 7029", "use": "Read: network OAT not updated"},
+    {"model": "w2w-open", "ref": "BV 7032", "use": "Read: SPT sensor communication alarm"},
+    {"model": "w2w-open", "ref": "BV 7018", "use": "Read: high space RH alarm"},
+    {"model": "w2w-open", "ref": "BV 7031", "use": "Read: source water linkage failed"},
+    {"model": "w2w-open", "ref": "BV 9001", "use": "Write 1 = Active, then 0: clears the network-sensor and linkage alarms"}
+  ],
+  "groups": [
+    {"name": "Equipment and compressors",
+     "codes": [
+      {"code": "Equipment Alarm", "name": "Summary alarm / alarm lamp", "action": "Turns on the alarm lamp output.", "reset": "Follows the alarms that feed it", "causes": "At least one point that the operator chose to raise an Equipment Alarm is in alarm. Read BV 7048, then check the individual BVs."},
+      {"code": "Compressor Status", "name": "Compressor not running when commanded", "action": "Alarm only. It flags the faulted stage.", "reset": "Automatic when status matches the command", "causes": "A compressor output is on but its status input shows off after a 6-minute delay. A refrigerant safety or other protective device has probably tripped. There are 3 status inputs. Read BV 7013."}
+     ]},
+    {"name": "Load water",
+     "codes": [
+      {"code": "Leaving Load Water Temperature", "name": "Leaving load water outside limits", "action": "Alarm only.", "reset": "Automatic, with 2 °F hysteresis", "causes": "LLWT was below the low limit or above the high limit for more than 1 minute. The check only starts after the load pump has run for 3 minutes. Read BV 7043."},
+      {"code": "Leaving Load Water Temp Sensor", "name": "LLWT sensor failed or not updated", "action": "Alarm only.", "reset": "Pulse Shutdown (BV 9001) Active, or automatic when valid", "causes": "The local sensor reads above 200 °F or below -50 °F (open or shorted), with a 1-minute delay. Or a network value (system_llwt, AV 1912) stopped updating for about 10 minutes. Read BV 7044."},
+      {"code": "Entering Load Water Temperature", "name": "Entering load water outside limits", "action": "Alarm only.", "reset": "Automatic, with 2 °F hysteresis", "causes": "ELWT was below the low limit or above the high limit for more than 1 minute, once the load pump had run for 3 minutes. Read BV 7040."},
+      {"code": "Entering Load Water Temp Sensor", "name": "ELWT sensor failed or not updated", "action": "Alarm only.", "reset": "Pulse Shutdown (BV 9001) Active, or automatic when valid", "causes": "The local sensor is open or shorted (above 200 °F or below -50 °F, 1-minute delay). Or the network value (system_elwt, AV 1910) stopped updating for about 10 minutes. Read BV 7041."}
+     ]},
+    {"name": "Source water",
+     "codes": [
+      {"code": "Source Water Temperature", "name": "Source water outside limits", "action": "Compressors shut down at once.", "reset": "Automatic", "causes": "Leaving source water went past one of the 4 heating or cooling limits. The limits are also checked before a compressor starts. Low source flow is the usual cause. Read BV 7027."},
+      {"code": "Leaving Source Water Temp Sensor", "name": "LSWT sensor failed", "action": "Alarm only.", "reset": "Automatic when the reading is valid", "causes": "The local leaving source water sensor reads above 200 °F or below -50 °F. Check for an open or shorted sensor or wiring. Read BV 7042."},
+      {"code": "System Entering Source Water Temp Fail", "name": "Network ECWT not updated", "action": "Alarm only.", "reset": "Pulse Shutdown (BV 9001) Active", "causes": "BACnet only. A network entering source water value (system_ecwt, AV 1911) was active and then stopped updating for about 10 minutes. Read BV 7045."},
+      {"code": "Source Water Linkage", "name": "Lost linkage to loop controller", "action": "Alarm only.", "reset": "Re-establish linkage, or pulse Shutdown (BV 9001) Active", "causes": "Linkage was active and then stopped updating from the loop controller for 6 minutes. Read BV 7031."}
+     ]},
+    {"name": "Outdoor, space and network sensors",
+     "codes": [
+      {"code": "Outdoor Air Temperature", "name": "OAT outside alarm limits", "action": "Alarm only. Not generated on slave units.", "reset": "Automatic, with 1 °F hysteresis", "causes": "A valid OAT was below the low limit or above the high limit for more than 1 minute. Read BV 7036."},
+      {"code": "Outdoor Air Temp Sensor", "name": "Network OAT not updated", "action": "Alarm only. OAT changeover and reset functions lose their input.", "reset": "Pulse Shutdown (BV 9001) Active", "causes": "A network OAT (system_oat, AV 1901) was active and then stopped updating for about 1 hour. Read BV 7029."},
+      {"code": "System T1 Sensor", "name": "Network T1 not updated", "action": "Alarm only. T1 changeover loses its input.", "reset": "Pulse Shutdown (BV 9001) Active", "causes": "System T1 Temperature (AV 1909) was active and then stopped updating for about 10 minutes. Read BV 7046."},
+      {"code": "SPT Sensor", "name": "SPT sensor not communicating", "action": "Alarm only. SPT changeover loses its input.", "reset": "Automatic when communication returns", "causes": "An SPT sensor that was active has not communicated for 5 minutes or more. Read BV 7032."},
+      {"code": "Space Relative Humidity", "name": "High space humidity", "action": "Alarm only.", "reset": "Automatic", "causes": "Space RH went above the occupied or unoccupied high limit. Unoccupied uses a 5-minute delay, and an occupancy change adds a calculated delay. Read BV 7018."}
+     ]}
+  ],
+  "notes": [
+    "On multi-unit (master/slave) systems, the OAT limit alarm is only raised on the master.",
+    "The 2 °F hysteresis on the load water alarms only applies after the alarm has triggered."
+  ],
+  "source": {"title": "W2W Open Integration Guide", "doc_number": "11-808-538-01", "url": "https://www.shareddocs.com/hvac/docs/1000/Public/05/11-808-538-01.pdf", "pages": "23-31"}
+}

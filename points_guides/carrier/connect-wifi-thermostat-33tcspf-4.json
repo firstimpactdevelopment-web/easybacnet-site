@@ -1,0 +1,199 @@
+{
+  "jobs": [
+    {
+      "job": "Mode and occupancy",
+      "how": "BMS occupancy only works once BMS Occupancy Enable is on.",
+      "points": [
+        {
+          "ref": "BV 405",
+          "use": "Write: BMS occupancy (needs BMS occupancy enabled)"
+        },
+        {
+          "ref": "BV 507",
+          "use": "Read/write: BMS occupancy enable (gated)"
+        },
+        {
+          "ref": "MV 400",
+          "use": "Write: mode off/heat/cool/auto/e-heat"
+        },
+        {
+          "ref": "MV 300",
+          "use": "Read: current mode"
+        },
+        {
+          "ref": "MV 404",
+          "use": "Write: occupied fan auto/on"
+        },
+        {
+          "ref": "MV 518",
+          "use": "Write: BMS occupancy with standby (unocc/occ/standby)"
+        }
+      ]
+    },
+    {
+      "job": "Set points",
+      "how": "Baseline set points are lasting; HEAT_SP / COOL_SP writes are temporary holds.",
+      "points": [
+        {
+          "ref": "AV 400",
+          "use": "Write: occupied heat set point"
+        },
+        {
+          "ref": "AV 401",
+          "use": "Write: occupied cool set point"
+        },
+        {
+          "ref": "AV 402",
+          "use": "Write: unoccupied heat set point"
+        },
+        {
+          "ref": "AV 403",
+          "use": "Write: unoccupied cool set point"
+        },
+        {
+          "ref": "AV 409",
+          "use": "Write: heat set point (temporary hold)"
+        },
+        {
+          "ref": "AV 410",
+          "use": "Write: cool set point (temporary hold)"
+        },
+        {
+          "ref": "AV 502",
+          "use": "Write: max hold time (gated)"
+        }
+      ]
+    },
+    {
+      "job": "Network space temperature and humidity",
+      "how": "Write the value and enable it; refresh within 5 minutes or the thermostat falls back to its own sensor.",
+      "points": [
+        {
+          "ref": "AV 103",
+          "use": "Write: network space temperature"
+        },
+        {
+          "ref": "BV 407",
+          "use": "Write: use network space temperature"
+        },
+        {
+          "ref": "AV 105",
+          "use": "Write: network space humidity"
+        },
+        {
+          "ref": "BV 408",
+          "use": "Write: use network space humidity"
+        },
+        {
+          "ref": "AI 100",
+          "use": "Read: thermostat's own temperature"
+        },
+        {
+          "ref": "AV 104",
+          "use": "Read: temperature used for control"
+        }
+      ]
+    },
+    {
+      "job": "Outputs to trend",
+      "how": "Stage outputs show what the equipment is being asked to do.",
+      "points": [
+        {
+          "ref": "BV 200",
+          "use": "Read: Y1 cooling stage 1"
+        },
+        {
+          "ref": "BV 201",
+          "use": "Read: Y2 cooling stage 2"
+        },
+        {
+          "ref": "BV 203",
+          "use": "Read: W1 heating stage 1"
+        },
+        {
+          "ref": "BV 204",
+          "use": "Read: W2 heating stage 2"
+        },
+        {
+          "ref": "BV 205",
+          "use": "Read: G fan"
+        },
+        {
+          "ref": "BV 206",
+          "use": "Read: O/B reversing valve"
+        },
+        {
+          "ref": "AV 101",
+          "use": "Read: outdoor temperature"
+        }
+      ]
+    },
+    {
+      "job": "Faults",
+      "how": "One BV per fault message.",
+      "points": [
+        {
+          "ref": "BV 900",
+          "use": "Read: built-in temp sensor high"
+        },
+        {
+          "ref": "BV 906",
+          "use": "Read: space too warm for set point"
+        },
+        {
+          "ref": "BV 907",
+          "use": "Read: space too cold for set point"
+        },
+        {
+          "ref": "BV 911",
+          "use": "Read: outdoor sensor failure"
+        },
+        {
+          "ref": "BV 915",
+          "use": "Read: economizer fault"
+        },
+        {
+          "ref": "AV 521",
+          "use": "Write: max set point error for range faults (gated)"
+        },
+        {
+          "ref": "AV 522",
+          "use": "Write: indoor temp fault inhibit time (gated)"
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    "Read AI 100 and AV 104 and compare with a thermometer at the stat.",
+    "Write MV 400 to heat then cool and watch BV 203 / BV 200 and BV 205 follow after the stage timers.",
+    "If the BMS owns occupancy: enable BMS occupancy, then toggle BV 405 and confirm the occupied set points take over.",
+    "If using AV 103, enable BV 407, write AV 103 and confirm AV 104 follows; stop writing and confirm it falls back within 5 minutes.",
+    "Write a lasting set point to AV 400 / AV 401, not AV 409 / AV 410 (those time out after AV 502).",
+    "Turn BV 511 (config write enable) back off after any installer-setting writes.",
+    "Subscribe COV only to BV and MV objects (up to 7 subscriptions, 1 s to 8 h lifetime); poll the AVs."
+  ],
+  "startup": [
+    "Set equipment type (gas, electric or hydronic fan coil), stages and outputs in the installer settings.",
+    "Open Installer Test; Change cycles Heating, E-Heat, Cooling and Fan (Fan Low/Medium/High on hydronic fan coils).",
+    "Each stage runs 3 minutes with a countdown; the next stage starts when it reaches zero. A configured humidifier or HumidiMizer output is energized during heat or cool tests.",
+    "Press Stop to end; the test also ends after 20 minutes without a key press.",
+    "Set up BACnet MS/TP or BACnet IP (Wi-Fi) through the network port objects, then check the Log is empty before handing over."
+  ],
+  "field_notes": [
+    "Each analog input has a network value, an enable BV and a control value: e.g. BV 407 passes AV 103 into AV 104; with BV 407 off, AV 104 follows AI 100.",
+    "Network space temperature and humidity must be refreshed in under 5 minutes.",
+    "Reliability shows No-sensor, No-output or Unreliable-other on objects the current configuration does not use, so don't alarm on those.",
+    "For BACnet UTC time sync, set Synch Time to Server = No, DST enabled, and the BACnet UTC offset at the thermostat.",
+    "Pressing and holding TIMERS or LOCKOUT TIMERS for 5 s on the Equipment Status screen clears the stage and lockout timers during testing.",
+    "The Log keeps only 5 items; a filter reminder shows as an alert and is reset from the Filter screen or BV 406."
+  ],
+  "alarm_set": "connect-thermostat-alarm-codes",
+  "sources": [
+    {
+      "title": "Carrier Connect Wi-Fi Thermostat 33TCSPF-4 / 33TWSPF-4 Installation Guide",
+      "doc_number": "11-808-1226-01",
+      "url": "https://brandportal.carrier.com/asset/18e1e0a0-9538-47b1-b623-d4ea88f27b22/11-808-1226-01.pdf",
+      "pages": "30-31, 63, 69-70, 80-81"
+    }
+  ]
+}

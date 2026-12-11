@@ -1,0 +1,96 @@
+{
+  "jobs": [
+    {"job": "Start, stop and occupancy", "how": "Disable Occupancy Schedules, then write BAS On/Off. Shutdown stops the unit from the network.",
+     "points": [
+      {"ref": "MV 1", "use": "Write 2 = Occupied, 3 = Unoccupied, 1 = Inactive"},
+      {"ref": "BV 2008", "use": "Read: 1 = Occupied"},
+      {"ref": "BV 9001", "use": "Write 1 = Active to shut down"},
+      {"ref": "MV 2002", "use": "Read: system mode"},
+      {"ref": "AV 9007", "use": "Write: power fail restart delay, s"},
+      {"ref": "BV 1016", "use": "Write 0 = stop unoccupied fan cycling"},
+      {"ref": "AV 9028", "use": "Write: occupancy override delay, min"}
+     ]},
+    {"job": "Setpoints", "how": "Write the occupied and unoccupied setpoints and read back the effective ones.",
+     "points": [
+      {"ref": "AV 3001", "use": "Write: occupied cooling setpoint"},
+      {"ref": "AV 3002", "use": "Write: occupied heating setpoint"},
+      {"ref": "AV 3003", "use": "Write: unoccupied cooling setpoint"},
+      {"ref": "AV 3004", "use": "Write: unoccupied heating setpoint"},
+      {"ref": "AV 3005", "use": "Read: effective cooling setpoint"},
+      {"ref": "AV 3006", "use": "Read: effective heating setpoint"},
+      {"ref": "AV 3011", "use": "Write: occupied RH setpoint"},
+      {"ref": "AV 3012", "use": "Write: unoccupied RH setpoint"}
+     ]},
+    {"job": "Temperatures to trend", "how": "Valves and DX are controlled to a calculated supply air setpoint, so trend SAT along with the space temperature.",
+     "points": [
+      {"ref": "AV 2007", "use": "Read: space temperature in control"},
+      {"ref": "MV 2003", "use": "Read: space temp source"},
+      {"ref": "AV 1008", "use": "Read: supply air temperature"},
+      {"ref": "AV 1010", "use": "Read: return air temperature"},
+      {"ref": "AV 1003", "use": "Read: outdoor air temperature"},
+      {"ref": "AV 1011", "use": "Read: space RH"},
+      {"ref": "AV 1009", "use": "Read: space CO2, ppm"}
+     ]},
+    {"job": "Heating, cooling and fan", "how": "Heat/Cool Enable and the OAT lockouts decide what can run. On 2-pipe units the changeover mode decides whether the coil heats or cools.",
+     "points": [
+      {"ref": "AV 2025", "use": "Read: cooling output, %"},
+      {"ref": "AV 2026", "use": "Read: heating output, %"},
+      {"ref": "MV 2004", "use": "Read: fan speed"},
+      {"ref": "BV 1003", "use": "Read: supply fan status"},
+      {"ref": "BV 1011", "use": "Write 0 = disable cooling"},
+      {"ref": "BV 1012", "use": "Write 0 = disable heating"},
+      {"ref": "BV 1014", "use": "Read: 2-pipe changeover mode"},
+      {"ref": "AV 1905", "use": "Write: system water temp for changeover"},
+      {"ref": "AV 83003", "use": "Write: minimum cooling SAT"},
+      {"ref": "AV 83004", "use": "Write: maximum heating SAT"}
+     ]},
+    {"job": "Ventilation and dehumidification", "how": "The DCV or 2-position damper needs the fan in Continuous or Always On to meet ventilation. Reheat during dehumidification needs Reheat Enable and a hydronic coil in the reheat position.",
+     "points": [
+      {"ref": "AV 2022", "use": "Read: OA damper output, %"},
+      {"ref": "AV 4005", "use": "Write: vent/DCV minimum position, %"},
+      {"ref": "BV 2006", "use": "Read: dehumidification active"},
+      {"ref": "BV 1015", "use": "Write 1 = enable reheat"}
+     ]},
+    {"job": "Alarms", "how": "The guide has no alarm section for this controller. These are the alarm BVs in its points list.",
+     "points": [
+      {"ref": "BV 7028", "use": "Read: condensate overflow"},
+      {"ref": "BV 7007", "use": "Read: fire/smoke shutdown"},
+      {"ref": "BV 7001", "use": "Read: space temp sensor"},
+      {"ref": "BV 7008", "use": "Read: supply fan failure"},
+      {"ref": "BV 7037", "use": "Read: freezestat"},
+      {"ref": "BV 7004", "use": "Read: supply air temperature"},
+      {"ref": "BV 7034", "use": "Read: changeover sensor"},
+      {"ref": "BV 7017", "use": "Read: filter"},
+      {"ref": "BV 7517", "use": "Write 1 = On to reset the filter timer"}
+     ]}
+  ],
+  "checklist": [
+    "Disable Occupancy Schedules, write MV 1 = 2 / 3 and confirm BV 2008 follows.",
+    "On 2-pipe units, write a test value to AV 1905 and confirm BV 1014 switches. The BACnet AV is used ahead of the local changeover sensor.",
+    "Write the setpoints (AV 3001-3004) and confirm AV 3005 / AV 3006.",
+    "Call for cooling and confirm AV 2025 rises and AV 1008 falls. Call for heating and confirm AV 2026 rises and AV 1008 rises.",
+    "If DCV is used, confirm Fan Mode is Continuous or Always On, then watch AV 2022 rise as AV 1009 passes the DCV start setpoint.",
+    "Confirm every alarm BV reads Normal before handover."
+  ],
+  "startup": [
+    "After power returns, or on the change to occupied, the fan waits a configurable delay (5-600 s, 60 s default in the guide).",
+    "Fan Mode is Auto by default, so the fan only runs on a call. Continuous runs it whenever the unit is occupied. Always On runs it at all times.",
+    "On 2-pipe units the controller first works out the changeover mode, in this order: the analog network input point, then the BACnet AV (system_water_temp), then the local sensor or switch.",
+    "For a cooling or heating call, the controller calculates a supply air setpoint and drives the valve or DX/electric stage to it, within the min/max SAT limits.",
+    "The fan starts after the Fan On Delay (skipped for electric heat or DX). It runs at the lowest speed that holds the space and speeds up as the error grows.",
+    "DX: at least 4 minutes on and 5 minutes off. Electric heat: at least 2 minutes off.",
+    "When the call ends, the fan runs on for the Fan Off Delay."
+  ],
+  "field_notes": [
+    "Unoccupied Fan Cycling is enabled by default. The fan runs 1 minute every hour while unoccupied, at low speed. Disable BV 1016 if the BAS sees this as unexpected run time.",
+    "Condensate overflow, Test mode, fire/smoke and space temperature sensor failure all stop the fan at once, whatever the occupancy.",
+    "With Auto fan mode (the default), ASHRAE base ventilation is not met. Set Continuous or Always On when the damper must ventilate.",
+    "Dehumidification waits until any heating or cooling call is satisfied. Then it cools at the lowest fan speed, and reheats only if a hydronic coil is in the reheat position, Reheat is enabled and 2-Pipe Changeover is No.",
+    "Thermostat Linkage lets one SPT sensor run up to 8 units. The master is configured with the unit count, and the slaves must be addressed in sequence below it.",
+    "With Airside Linkage, do not wire a local RH or CO2 sensor to the fan coil. The linkage value overrides it, and linkage has priority over local control and Thermostat Linkage.",
+    "With a 3-speed fan, each speed band on the setpoint graph must be wider than 0.5 °F, the fixed hysteresis."
+  ],
+  "sources": [
+    {"title": "Fan Coil Integration Guide", "doc_number": "11-808-540-01", "url": "https://www.shareddocs.com/hvac/docs/1000/Public/0E/11-808-540-01.pdf", "pages": "18-26"}
+  ]
+}

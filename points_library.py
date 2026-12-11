@@ -60,6 +60,11 @@ INDEX_MIN_POINTS = 20         # high-confidence lists also need this many object
 # Per-page "field quick reference" (points by job + commissioning checklist), hand-written
 # for the busiest lists: points_guides/<mfr>/<model>.json. Every ref is checked against the list.
 GUIDE_DIR = os.path.join(HERE, "points_guides")
+# Alarm / error-code pages, one per controller family: points_alarms/<mfr>/<slug>.json, written to
+# bacnet-points-lists/<mfr>/<slug>.html and linked from every model in its applies_to list.
+ALARM_DIR = os.path.join(HERE, "points_alarms")
+# {"<mfr>/<model_slug>": alarm set dict}, filled by build()
+ALARMS_BY_MODEL = {}
 # Every list on the site, indexed or not (build()'s returned paths only hold the indexable ones).
 MODEL_COUNT = 0
 
@@ -189,16 +194,34 @@ def guide_of(m):
             pts.append((pt, (ref.get("use") or "").strip()))
         if pts and (job.get("job") or "").strip():
             jobs.append(((job.get("job") or "").strip(), (job.get("how") or "").strip(), pts))
-    steps = [x.strip() for x in g.get("checklist") or [] if x and x.strip()]
-    return {"jobs": jobs, "checklist": steps} if (jobs or steps) else None
+    def strs(k):
+        return [x.strip() for x in g.get(k) or [] if isinstance(x, str) and x.strip()]
+    steps, startup, field = strs("checklist"), strs("startup"), strs("field_notes")
+    sources = [s for s in g.get("sources") or [] if isinstance(s, dict) and s.get("url") and s.get("title")]
+    if not (jobs or steps or startup or field):
+        return None
+    return {"jobs": jobs, "checklist": steps, "startup": startup, "field_notes": field,
+            "sources": sources, "alarm_set": g.get("alarm_set")}
+
+
+def doc_cite(s):
+    """'Title (doc no.), pp. x-y' with the title linked to the PDF."""
+    return '<a href="%s" rel="nofollow noopener" target="_blank">%s</a>%s%s' % (
+        esc(s["url"]), esc(s["title"]),
+        (" (%s)" % esc(s["doc_number"])) if s.get("doc_number") else "",
+        (", pages %s" % esc(s["pages"])) if s.get("pages") else "")
 
 
 def guide_html(m):
     g = guide_of(m)
+    a = ALARMS_BY_MODEL.get(m["manufacturer_slug"] + "/" + m["model_slug"])
     if not g:
-        return ""
+        return alarm_callout(m, a)
     out = ['<section class="integ" id="quick-reference"><h2>Field quick reference: %s</h2>' % esc(full_name(m)),
-           '<p class="count">The points you need for each job, picked from the full list below.</p>']
+           '<p class="count">The points you need for each job, picked from the full list below.</p>'
+           if g["jobs"] else
+           '<p class="count">Start-up and integration notes from %s&rsquo;s own manuals.</p>' % esc(m["manufacturer"])]
+    out.append(alarm_callout(m, a))
     for job, how, pts in g["jobs"]:
         rows = "".join(
             '<tr><td class="t"><a href="#%s">%s %s</a></td><td class="n">%s</td><td>%s</td>'
@@ -213,23 +236,207 @@ def guide_html(m):
     if g["checklist"]:
         out.append('<h3>Commissioning checklist</h3><ol class="notes">%s</ol>'
                    % "".join("<li>%s</li>" % esc(x) for x in g["checklist"]))
+    if g["startup"]:
+        out.append('<h3 id="startup">Unit start-up sequence</h3><p class="count">The order %s&rsquo;s start-up '
+                   'instructions follow, in short. Use the manual itself for the full procedure, safety steps '
+                   'and values.</p><ol class="notes">%s</ol>'
+                   % (esc(m["manufacturer"]), "".join("<li>%s</li>" % esc(x) for x in g["startup"])))
+    if g["field_notes"]:
+        out.append('<h3 id="field-notes">Field notes for integrators</h3><ul class="notes">%s</ul>'
+                   % "".join("<li>%s</li>" % esc(x) for x in g["field_notes"]))
+    if g["sources"]:
+        out.append('<p class="updated">From: %s. Wording is ours; check the current document before you rely on it.</p>'
+                   % "; ".join(doc_cite(s) for s in g["sources"]))
     out.append("</section>")
     return "\n".join(out)
+
+
+def alarm_count(a):
+    return sum(len(gr["codes"]) for gr in a["groups"])
+
+
+def alarm_callout(m, a):
+    if not a:
+        return ""
+    return ('<div class="callout"><p><strong>Alarm codes:</strong> the <a href="/%s">%s</a> page lists all %d '
+            'codes from %s&rsquo;s manual with what the unit does, how each one resets and what to check.</p></div>'
+            % (alarm_path(a), esc(a["title"]), alarm_count(a), esc(m["manufacturer"])))
+
+
+# ---------------------------------------------------------------------------
+# Alarm / error-code pages
+# ---------------------------------------------------------------------------
+
+def alarm_path(a):
+    return "%s/%s/%s.html" % (ROOT, a["_mfr"], a["slug"])
+
+
+def load_alarms(models):
+    """Alarm sets from ALARM_DIR, refs checked against the lists. Fills ALARMS_BY_MODEL and returns
+    {mfr_slug: [sets]}."""
+    by_key = {m["manufacturer_slug"] + "/" + m["model_slug"]: m for m in models}
+    ALARMS_BY_MODEL.clear()
+    out = {}
+    for path in sorted(glob.glob(os.path.join(ALARM_DIR, "*", "*.json"))):
+        mfr = os.path.basename(os.path.dirname(path))
+        with io.open(path, encoding="utf-8") as f:
+            a = json.load(f)
+        slug = os.path.basename(path)[:-5]
+        groups = [gr for gr in a.get("groups") or [] if gr.get("name") and gr.get("codes")]
+        if a.get("slug") != slug or not slug.endswith("-alarm-codes") or not slug_ok(slug) or not groups \
+                or not a.get("title") or not isinstance(a.get("source"), dict) or not a["source"].get("url"):
+            print("SKIP alarm set %s: needs slug = file name (ending -alarm-codes), title, source.url and codes"
+                  % os.path.relpath(path, HERE))
+            continue
+        models_of = [by_key[mfr + "/" + s] for s in a.get("applies_to") or [] if mfr + "/" + s in by_key]
+        if not models_of:
+            print("SKIP alarm set %s: applies_to matches no list" % slug)
+            continue
+        pts = []
+        for bp in a.get("bacnet_points") or []:
+            mm = by_key.get(mfr + "/" + (bp.get("model") or ""))
+            key = parse_ref(bp.get("ref"))
+            pt = next((p for p in mm["points"] if key and (p["type"].upper(), p.get("instance")) == key), None) if mm else None
+            if pt is None:
+                print("  WARN alarm set %s: %r %r not in that list" % (slug, bp.get("model"), bp.get("ref")))
+                continue
+            pts.append((mm, pt, (bp.get("use") or "").strip()))
+        a.update({"_mfr": mfr, "_path": path, "_models": models_of, "_points": pts, "groups": groups})
+        for mm in models_of:
+            ALARMS_BY_MODEL.setdefault(mm["manufacturer_slug"] + "/" + mm["model_slug"], a)
+        out.setdefault(mfr, []).append(a)
+    # A guide's alarm_set wins over applies_to order when a model is listed in two sets.
+    sets = {(a["_mfr"], a["slug"]): a for v in out.values() for a in v}
+    for m in models:
+        g = guide_of(m)
+        if g and g.get("alarm_set") and (m["manufacturer_slug"], g["alarm_set"]) in sets:
+            ALARMS_BY_MODEL[m["manufacturer_slug"] + "/" + m["model_slug"]] = sets[(m["manufacturer_slug"], g["alarm_set"])]
+    return out
+
+
+def alarm_page(a):
+    relpath = alarm_path(a)
+    url = clean(relpath)
+    mfr = a["_models"][0]["manufacturer"]
+    mfr_href = "/" + mfr_path(a["_mfr"])
+    n = alarm_count(a)
+    crumbs = [("Home", "/index.html"), ("BACnet points lists", "/" + hub_path()),
+              (mfr, mfr_href), ("Alarm codes", None)]
+    title = "%s (%d codes) | Easy BACnet" % (a["title"], n)
+    if len(title) > 62:
+        title = "%s (%d codes)" % (a["title"], n)
+    if len(title) > 62:
+        title = a["title"]
+    first = [c for gr in a["groups"] for c in gr["codes"]][:3]
+    desc = ("All %d %s with what the unit does, how each resets and what to check%s." % (
+        n, a["title"].replace(mfr + " ", "", 1) if a["title"].startswith(mfr + " ") else a["title"],
+        (", e.g. " + ", ".join(str(c["code"]) for c in first)) if first else ""))
+    if len(desc) > 160:
+        desc = "All %d %s, with what the unit does, how each resets and what to check." % (n, a["title"])
+    src = a["source"]
+    h1 = ('<p class="eyebrow">%s &middot; alarm and error codes</p><h1><span class="mfr">%s</span> %s</h1>'
+          '<p class="updated">Updated %s</p>' % (
+              esc(a.get("controller") or "Controller"), esc(mfr),
+              esc(a["title"][len(mfr) + 1:] if a["title"].startswith(mfr + " ") else a["title"]),
+              human_date(a.get("_modified") or UPDATED)))
+    facts = [("Manufacturer", '<a href="%s">%s</a>' % (mfr_href, esc(mfr))),
+             ("Controller", esc(a.get("controller") or "")),
+             ("Codes", "%d in %d groups" % (n, len(a["groups"]))),
+             ("Points lists", ", ".join('<a href="/%s">%s</a>' % (model_path(m), esc(m["model"])) for m in a["_models"])),
+             ("Source", doc_cite(src))]
+    facts_html = '<dl class="facts">%s</dl>' % "".join(
+        "<div><dt>%s</dt><dd>%s</dd></div>" % (k, v) for k, v in facts if v)
+    reading = [x for x in a.get("reading") or [] if isinstance(x, str) and x.strip()]
+    reading_html = ('<h2 id="reading">Reading and resetting alarms</h2><ul class="notes">%s</ul>'
+                    % "".join("<li>%s</li>" % esc(x) for x in reading)) if reading else ""
+    pts_html = ""
+    if a["_points"]:
+        pts_html = ('<h2 id="bacnet">Alarm points over BACnet</h2><p class="count">Objects from our points lists that '
+                    'carry alarm state, codes or resets. Instance numbers link to the full list.</p>'
+                    '<div class="tablewrap"><table class="pts min"><thead><tr><th scope="col">List</th>'
+                    '<th scope="col">Object</th><th scope="col">Name</th><th scope="col">Use</th></tr></thead><tbody>%s'
+                    '</tbody></table></div>' % "".join(
+                        '<tr><td>%s</td><td class="t"><a href="/%s#%s">%s %s</a></td><td class="n">%s</td><td>%s</td></tr>' % (
+                            esc(m["model"]), model_path(m), row_id(pt), esc(pt["type"]),
+                            "" if pt.get("instance") is None else pt["instance"], esc(pt["name"]), esc(use))
+                        for m, pt, use in a["_points"]))
+    has = {f: any((c.get(f) or "").strip() for gr in a["groups"] for c in gr["codes"]) for f in ("action", "reset", "causes")}
+    heads = [("Code", True), ("Alarm", True), ("What the unit does", has["action"]), ("Reset", has["reset"]),
+             ("Check", has["causes"])]
+    thead = "".join('<th scope="col">%s</th>' % h for h, on in heads if on)
+    groups_html = []
+    for i, gr in enumerate(a["groups"]):
+        rows = "".join(
+            '<tr data-row id="code-%s"><td class="t">%s</td><td class="n">%s</td>%s%s%s</tr>' % (
+                re.sub(r"[^a-z0-9]+", "-", str(c["code"]).lower()).strip("-") or str(i),
+                esc(c["code"]), esc(c.get("name")),
+                ('<td class="d">%s</td>' % esc(c.get("action") or "")) if has["action"] else "",
+                ('<td>%s</td>' % esc(c.get("reset") or "")) if has["reset"] else "",
+                ('<td class="d">%s</td>' % esc(c.get("causes") or "")) if has["causes"] else "")
+            for c in gr["codes"])
+        groups_html.append('<h2>%s <small class="count">%d</small></h2><div class="tablewrap"><table class="pts">'
+                           '<thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>'
+                           % (esc(gr["name"]), len(gr["codes"]), thead, rows))
+    notes = [x for x in a.get("notes") or [] if isinstance(x, str) and x.strip()]
+    extra = [s for s in a.get("extra_sources") or [] if isinstance(s, dict) and s.get("url") and s.get("title")]
+    body = """
+<div class="answer"><b>Short answer</b><p>%(summary)s</p></div>
+%(facts)s
+%(reading)s
+%(pts)s
+<div class="tools"><input class="search" type="search" placeholder="Find a code or word&hellip;"
+ aria-label="Filter alarm codes" data-filter="codes"><span class="count" data-count-for="codes">%(n)d of %(n)d shown</span></div>
+<div id="codes">%(groups)s</div>
+%(notes)s
+<div class="callout"><p><strong>Reference only.</strong> Codes, conditions and resets can change with firmware and
+installed options. Descriptions here are our own summaries of %(mfr)s&rsquo;s manual, not official %(mfr)s text:
+check the unit&rsquo;s own documentation before you reset or bypass anything, and follow its safety steps
+(<a href="/terms.html#content">terms</a>). <a href="/index.html">Easy BACnet</a> reads a unit&rsquo;s alarm points
+over BACnet IP from an Android phone.</p></div>
+<p class="updated">Source: %(src)s%(extra)s.</p>
+""" % {"summary": esc(a.get("summary") or ""), "facts": facts_html, "reading": reading_html, "pts": pts_html,
+       "n": n, "groups": "\n".join(groups_html), "mfr": esc(mfr), "src": doc_cite(src),
+       "notes": ('<h2>Notes</h2><ul class="notes">%s</ul>' % "".join("<li>%s</li>" % esc(x) for x in notes)) if notes else "",
+       "extra": ("; also " + "; ".join(doc_cite(s) for s in extra)) if extra else ""}
+    page_ld = {"@type": "TechArticle", "@id": url, "url": url, "headline": a["title"], "name": title,
+               "description": desc, "dateModified": a.get("_modified") or UPDATED,
+               "isPartOf": {"@id": BASE_URL + "/#site"}, "publisher": {"@id": ORG["@id"]},
+               "author": {"@id": ORG["@id"]},
+               "about": [{"@type": "Thing", "name": "%s %s" % (mfr, m["model"])} for m in a["_models"]],
+               "isBasedOn": {"@type": "CreativeWork", "name": src.get("title") or "", "url": src["url"]}}
+    return shell(relpath, title, desc, h1, body, graph(ORG, page_ld, breadcrumb_ld(crumbs, url)), crumbs,
+                 og_type="article")
+
+
+def alarm_section(sets):
+    if not sets:
+        return ""
+    return ('<h2 id="alarm-codes">Alarm and error codes</h2><p>Code lists from the controls manuals, with what each '
+            'alarm does, how it resets and what to check.</p><ul class="grid">%s</ul>' % "".join(
+                '<li><a class="card" href="/%s" data-row><span class="k">%s</span><h3>%s</h3><p>%s</p>'
+                '<div class="meta">%d codes &middot; %d list%s</div></a></li>' % (
+                    alarm_path(a), esc(a.get("controller") or "Alarm codes"), esc(a["title"]),
+                    esc(", ".join(m["model"] for m in a["_models"])), alarm_count(a), len(a["_models"]),
+                    "" if len(a["_models"]) == 1 else "s")
+                for a in sorted(sets, key=lambda a: a["title"].lower())))
 
 
 def _norm(p):
     return os.path.normcase(os.path.normpath(p))
 
 
-def data_dates():
+def data_dates(folder=None):
     """{normalised data-file path: (first_commit_iso, last_commit_iso)} from git history.
     Untracked or locally modified files get today's date as their last date (they will be
     committed with the deploy). Returns {} when git isn't available, so callers fall back to
     UPDATED."""
     today = datetime.date.today().isoformat()
+    folder = folder or DATA_DIR
+    if not os.path.isdir(folder):
+        return {}
 
     def git(*args):
-        return subprocess.run(("git",) + args, cwd=DATA_DIR, capture_output=True, text=True,
+        return subprocess.run(("git",) + args, cwd=folder, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=120, check=True).stdout
     try:
         top = git("rev-parse", "--show-toplevel").strip()
@@ -259,10 +466,15 @@ def data_dates():
 def assign_dates(models):
     """Set m['_modified'] (never before the UPDATED template floor) and m['_published']."""
     dates = data_dates()
+    dates.update(data_dates(GUIDE_DIR))
+    dates.update(data_dates(ALARM_DIR))
     for m in models:
         first, last = dates.get(_norm(m["_path"]), (None, None))
-        m["_modified"] = max(UPDATED, last or UPDATED)
+        gpath = os.path.join(GUIDE_DIR, m["manufacturer_slug"], m["model_slug"] + ".json")
+        glast = dates.get(_norm(gpath), (None, None))[1] if os.path.exists(gpath) else None
+        m["_modified"] = max(UPDATED, last or UPDATED, glast or UPDATED)
         m["_published"] = first
+    return dates
 
 
 def newest(models):
@@ -1446,6 +1658,10 @@ def model_page(m, siblings):
         facts.append(("Default device instance", esc(m["default_device_instance"])))
     if aliases:
         facts.append(("Also known as", esc(", ".join(aliases))))
+    alarms = ALARMS_BY_MODEL.get(m["manufacturer_slug"] + "/" + m["model_slug"])
+    if alarms:
+        facts.append(("Alarm codes", '<a href="/%s">%s</a> (%d)' % (alarm_path(alarms), esc(alarms["title"]),
+                                                                   alarm_count(alarms))))
     if m.get("covers_brands"):
         # Every covered brand has a page at mfr_path(brand_slug(b)): its own manufacturer page,
         # or a gateway-only brand page written by build().
@@ -1594,7 +1810,7 @@ def card(m):
 # Manufacturer page
 # ---------------------------------------------------------------------------
 
-def mfr_page(mslug, models, all_groups, gws=(), index=True):
+def mfr_page(mslug, models, all_groups, gws=(), index=True, alarm_sets=()):
     name = models[0]["manufacturer"]
     relpath = mfr_path(mslug)
     url = clean(relpath)
@@ -1621,9 +1837,9 @@ and download it as CSV or EDE.</p>
 documentation and links back to the original PDF.</p></div>
 <div class="tools"><input class="search" type="search" placeholder="Filter %(name)s models&hellip;"
  aria-label="Filter models" data-filter="models"><span class="count" data-count-for="models">%(nm)d of %(nm)d shown</span></div>
-<ul class="grid" id="models">%(cards)s</ul>
+<ul class="grid" id="models">%(cards)s</ul>%(alarms)s
 %(gws)s
-""" % {"name": esc(name), "nm": len(models), "total": "{:,}".format(total),
+""" % {"name": esc(name), "nm": len(models), "total": "{:,}".format(total), "alarms": alarm_section(alarm_sets),
        "gws": gateway_section(name, [g for g in gws if g["manufacturer_slug"] != mslug]),
        "kinds": esc("Covers " + ", ".join(k.lower() for k in kinds)) if kinds else "BACnet equipment",
        "cards": "".join(card(m) for m in models)}
@@ -1890,7 +2106,7 @@ def build(write):
     for m in models:
         m["_remote"] = device_remotes.template(m, clean(model_path(m))) if device_remotes.ENABLED else None
         remotes += m["_remote"] is not None
-    assign_dates(models)
+    dates = assign_dates(models)
     global MODEL_COUNT
     MODEL_COUNT = len(models)
     traffic = load_traffic()
@@ -1909,12 +2125,17 @@ def build(write):
     paths = [hub_path()]
     LASTMOD[hub_path()] = newest(models)
     brands = brand_map(models)
+    alarm_sets = load_alarms(models)
+    for v in alarm_sets.values():
+        for a in v:
+            a["_modified"] = max(UPDATED, dates.get(_norm(a["_path"]), (None, None))[1] or UPDATED)
     write(hub_path(), hub_page(groups, brands))
     hubs_noindex = 0
     for mslug, ms in groups.items():
         gws = brands.get(mslug, ("", []))[1]
         hub_index = hub_indexable(list(ms) + [g for g in gws if g["manufacturer_slug"] != mslug])
-        write(mfr_path(mslug), mfr_page(mslug, ms, groups, gws, index=hub_index))
+        write(mfr_path(mslug), mfr_page(mslug, ms, groups, gws, index=hub_index,
+                                        alarm_sets=alarm_sets.get(mslug, ())))
         if hub_index:
             paths.append(mfr_path(mslug))
             LASTMOD[mfr_path(mslug)] = newest(ms)
@@ -1922,6 +2143,10 @@ def build(write):
             NOINDEX_PATHS.append(mfr_path(mslug))
             LASTMOD[mfr_path(mslug)] = max(newest(ms), HUB_NOINDEX_SINCE)
             hubs_noindex += 1
+        for a in alarm_sets.get(mslug, ()):
+            write(alarm_path(a), alarm_page(a))
+            paths.append(alarm_path(a))
+            LASTMOD[alarm_path(a)] = a.get("_modified") or UPDATED
         for m in ms:
             LASTMOD[model_path(m)] = m["_modified"]
             write(model_path(m), model_page(m, ms))
@@ -1972,6 +2197,8 @@ def build(write):
         llms.append("- %s BACnet points lists: %s" % (ms[0]["manufacturer"], clean(mfr_path(mslug))))
         for m in ms:
             llms.append("  - %s (%d objects): %s" % (model_title(m), len(m["points"]), clean(model_path(m))))
+        for a in alarm_sets.get(mslug, ()):
+            llms.append("  - %s (%d codes): %s" % (a["title"], alarm_count(a), clean(alarm_path(a))))
     print("points library: %d manufacturers, %d models, %d objects" % (
         len(groups), len(models), sum(len(m["points"]) for m in models)))
     print("points library: %d lists indexable, %d noindex; %d with a field quick reference" % (
@@ -1979,5 +2206,7 @@ def build(write):
         sum(1 for m in models if guide_of(m))))
     print("points library: %d manufacturer/brand hubs noindex (fewer than %d indexable lists)" % (
         hubs_noindex, HUB_MIN_INDEXED))
+    print("alarm-code pages: %d sets, %d codes" % (
+        sum(len(v) for v in alarm_sets.values()), sum(alarm_count(a) for v in alarm_sets.values() for a in v)))
     print("device remotes: %d templates (high-confidence lists only)" % remotes)
     return paths, llms

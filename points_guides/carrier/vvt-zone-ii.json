@@ -1,0 +1,84 @@
+{
+  "jobs": [
+    {"job": "Occupancy", "how": "Set Occupancy Schedules to Disable, then write BAS On/Off.",
+     "points": [
+      {"ref": "MV 1001", "use": "Write 2 = Occupied, 3 = Unoccupied, 1 = Inactive"},
+      {"ref": "BV 2008", "use": "Read: 1 = Occupied"},
+      {"ref": "BI 1001", "use": "Read: occupancy sensor contact"},
+      {"ref": "AV 1017", "use": "Write: standby offset, °F"},
+      {"ref": "AV 2016", "use": "Read: override time remaining, min"},
+      {"ref": "BV 9001", "use": "Write 1 = Active to shut down"}
+     ]},
+    {"job": "Setpoints", "how": "Write the zone setpoints directly and read back the effective values.",
+     "points": [
+      {"ref": "AV 3001", "use": "Write: occupied cooling setpoint (75 °F)"},
+      {"ref": "AV 3002", "use": "Write: occupied heating setpoint (70 °F)"},
+      {"ref": "AV 3003", "use": "Write: unoccupied cooling setpoint (90 °F)"},
+      {"ref": "AV 3004", "use": "Write: unoccupied heating setpoint (60 °F)"},
+      {"ref": "AV 3005", "use": "Read: effective cooling setpoint"},
+      {"ref": "AV 3006", "use": "Read: effective heating setpoint"},
+      {"ref": "AV 9006", "use": "Read: cooling demand level"},
+      {"ref": "AV 9036", "use": "Read: heating demand level"}
+     ]},
+    {"job": "Damper and air source", "how": "VVT is pressure dependent, so there is no airflow reading. Watch the damper position and what the linked air source is doing.",
+     "points": [
+      {"ref": "AV 1013", "use": "Read: damper position, %"},
+      {"ref": "MV 2006", "use": "Read: terminal mode"},
+      {"ref": "MV 2008", "use": "Read: zone type, 2 = VVT Master"},
+      {"ref": "MV 2005", "use": "Read: air source mode"},
+      {"ref": "AV 2608", "use": "Read: air source supply air temp"},
+      {"ref": "AV 2610", "use": "Read: air source static pressure"},
+      {"ref": "BV 2601", "use": "Read: airside linkage active"}
+     ]},
+    {"job": "Reheat and fan", "how": "Heat Enable and the heating lockout decide whether local heat runs. Fan boxes report fan status.",
+     "points": [
+      {"ref": "BV 1012", "use": "Write 0 = disable heat"},
+      {"ref": "AV 2030", "use": "Read: heating capacity, %"},
+      {"ref": "AV 2031", "use": "Read: baseboard heating capacity, %"},
+      {"ref": "AV 1008", "use": "Read: supply air temperature"},
+      {"ref": "AV 9003", "use": "Write: heating lockout OAT"},
+      {"ref": "BV 1003", "use": "Read: terminal fan"},
+      {"ref": "AV 9024", "use": "Write: fan off delay, s"}
+     ]},
+    {"job": "Alarms", "how": "See the Zone II alarm page.",
+     "points": [
+      {"ref": "BV 7001", "use": "Read: space temp sensor failed"},
+      {"ref": "BV 7011", "use": "Read: high space temperature"},
+      {"ref": "BV 7012", "use": "Read: low space temperature"},
+      {"ref": "BV 7004", "use": "Read: supply air temperature"},
+      {"ref": "BV 7030", "use": "Read: airside linkage lost"},
+      {"ref": "BV 7017", "use": "Read: filter, 1 = Dirty"},
+      {"ref": "BV 7517", "use": "Write 1 = On: reset filter alarm"}
+     ]}
+  ],
+  "checklist": [
+    "Confirm the rotary address is not 00. Linked zones on an MS/TP network are addressed in sequence.",
+    "Disable Occupancy Schedules, write MV 1001 = 2 / 3 and confirm BV 2008 follows.",
+    "On the VVT Master (MV 2008 = 2), confirm BV 2601 = Active and that MV 2005 shows the air source mode.",
+    "Command a zone to its cooling max during balancing and confirm AV 1013 follows. Then return it to Automatic Control.",
+    "If the BAS writes space temperature, confirm AV 2007 follows AV 1902 and MV 2003 reads Network.",
+    "Confirm all alarm BVs (BV 7001, 7004, 7011, 7012, 7030) read Normal."
+  ],
+  "startup": [
+    "Configure the properties (terminal type, heat type, damper positions) and any extra ZS sensors in the ZS Sensor Binder.",
+    "System checkout: power and comms, terminal and duct installation, reheat wiring or piping, and sensor readings. All zone dampers should be open before the air source fan starts.",
+    "In Pressure Dependent Control > Test and Balance, run Calibrated Damper Close and then Calibrated Damper Open, then return to Automatic Control.",
+    "Fan boxes: lock the fan on to check it runs. Hot water reheat: lock the valve at 100 % and confirm heat. Release both.",
+    "In a linked system, confirm Airside Linkage Status is Active.",
+    "Prepare to balance. The air source and bypass must be started and able to run on their own. Then run the air source fan only, using Service Test and Fan Test on an RTU Open or WSHP Open, or by disconnecting its heat and cool outputs.",
+    "Balance each zone starting nearest the air source: set the design max airflow with the upstream manual damper, then set Cool Min, Vent (50 % if no design value), Reheat Min, Heat Max and Heat Min damper positions.",
+    "Set the bypass static pressure setpoint with enough zones forced open to match the air source design cfm. Then return all zones and the air source to automatic."
+  ],
+  "field_notes": [
+    "Carrier advises against using the Cool or Heat Max damper setting to limit airflow. Use the manual damper upstream of the zone damper. The exception is when one mode's design max is lower than the other's.",
+    "If there is no design value, set Cool Min to at least 10 % for ventilation.",
+    "Releasing the actuator or unplugging its ribbon cable while powered throws off the damper calibration. Repeat the calibration or power-cycle the controller.",
+    "Without valid space temperature, all local heating and cooling stop and the damper holds min heat, min cool or vent position, depending on the air source mode.",
+    "Linked VVT systems do not support sub-masters. Only VAV systems do."
+  ],
+  "alarm_set": "carrier-zone-ii-alarm-codes",
+  "sources": [
+    {"title": "VVT Zone II Controller Installation and Start-up Guide", "doc_number": "11-808-603-01", "url": "https://www.shareddocs.com/hvac/docs/1000/Public/0A/11-808-603-01.pdf", "pages": "38-48, 83-84"},
+    {"title": "VAV Zone II Controllers Installation and Start-up Guide", "doc_number": "11-808-602-01", "url": "https://www.shareddocs.com/hvac/docs/1000/Public/0E/11-808-602-01.pdf", "pages": "46-47"}
+  ]
+}
