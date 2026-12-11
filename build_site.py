@@ -5288,9 +5288,9 @@ HOME = dict(
 <footer>
   <div class="wrap">
     <p><a href="{{PLAY_FOOTER}}" rel="noopener">Easy BACnet on Google Play</a> &middot;
-    <a href="about.html">About</a> &middot;
+    <a href="about.html">About</a> &middot; <a href="support.html">Support</a> &middot;
     <a href="terms.html">Terms of use</a> &middot; <a href="privacy.html">Privacy policy</a> &middot;
-    Contact: <a href="mailto:webmaster@easybacnet.com">webmaster@easybacnet.com</a></p>
+    Contact: <a href="mailto:support@easybacnet.com">support@easybacnet.com</a></p>
   </div>
 </footer>
 
@@ -5684,6 +5684,8 @@ def main(ping=False):
     pg_paths, pg_llms = printable_guides.build(write, page)
     sv_paths, sv_llms = share_view.build(write, page, CSS, TOOL_CSS_EXTRA)
 
+    import support_page
+    write("support.html", support_page.support_page())
     write("about.html", about_page(
         n_models=points_library.MODEL_COUNT,
         n_calcs=len(calculators.CALCS)))
@@ -5763,7 +5765,7 @@ def main(ping=False):
     # <loc> values are normalised to extensionless clean URLs in write().
     # privacy-desktop.html is live (the PC app links to it) but kept out of the
     # sitemap and noindexed until the PC version is announced on the site.
-    urls = (["index.html", "about.html", "privacy.html", "terms.html"]
+    urls = (["index.html", "about.html", "support.html", "privacy.html", "terms.html"]
             + [t["slug"] + ".html" for t in TOOLS]
             + [g["slug"] + ".html" for g in GUIDES]
             + lib_paths + calc_paths + ref_paths + pg_paths + sv_paths)
@@ -5775,6 +5777,7 @@ def main(ping=False):
     hidden = set(points_library.NOINDEX_PATHS)
     lastmod["index.html"] = max(v for u, v in lastmod.items() if u not in hidden)
     lastmod["about.html"] = ABOUT_UPDATED
+    lastmod["support.html"] = "2026-12-11"
     # sitemap.xml is an index over two child sitemaps so Search Console reports
     # indexing separately for the guides/tools and for the points library.
     lib_set = set(lib_paths)
