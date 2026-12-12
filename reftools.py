@@ -143,7 +143,7 @@ PAGES = [
      "is a number. Here is what every one means, with notes on the ones you will actually see.",
      [("error_class", "Error classes", "Error class"), ("error_code", "Error codes", "Error code"),
       ("reject_reason", "Reject reasons", "Reject reason"), ("abort_reason", "Abort reasons", "Abort reason")]),
-    ("reliability-and-event-states", "BACnet Reliability, Event State and Device Status | Easy BACnet",
+    ("reliability-and-event-states", "BACnet Reliability, Event State and Device Status",
      "reliability, event state and device status",
      "BACnet Reliability values (1 = no-sensor, 12 = communication-failure), Event_State, Event_Type and "
      "System_Status numbers explained.",

@@ -997,7 +997,7 @@ GUIDES.append(dict(
 
 GUIDES.append(dict(
     slug="guides/usb-ethernet-adapter-for-bacnet",
-    title="Which USB-C Ethernet adapter works for BACnet IP? | Easy BACnet",
+    title="Which USB-C Ethernet Adapter Works for BACnet IP?",
     updated="2026-11-27",
     question="Which USB-C Ethernet adapter works with Easy BACnet?",
     description="The USB-C Ethernet adapter we test Easy BACnet with, which adapter chips Android phones usually support, and how to check you landed on the controls network.",
@@ -3133,7 +3133,7 @@ GUIDES.append(dict(
     published="2026-11-21",
     updated="2026-11-21",
     question="How can a custom remote or the device emulator help me troubleshoot a BACnet IP system?",
-    description="Field fixes with Easy BACnet: a custom remote puts command, status and setpoint side by side; the Device Emulator proves whether the BMS is sending writes at all.",
+    description="Field fixes with Easy BACnet: a custom remote shows command, status and setpoint side by side; the Device Emulator shows if the BMS sends writes at all.",
     answer_html="""<p>Most BACnet service calls come down to one question: <strong>is the command
     leaving the BMS, reaching the controller, and moving the equipment?</strong> Easy BACnet
     gives you a tool for each half. A <a href="how-to-build-a-custom-remote.html">custom
@@ -3235,11 +3235,11 @@ GUIDES.append(dict(
 
 GUIDES.append(dict(
     slug="guides/bacnet-device-emulator-check-writes",
-    title="BACnet Device Emulator: See What Your BMS Writes | Easy BACnet",
+    title="BACnet Device Emulator: See What Your BMS Writes",
     published="2026-11-19",
     updated="2026-11-19",
     question="How do I check whether a BMS or controller is really writing to a BACnet device?",
-    description="Turn an Android phone into a BACnet IP device with any Device ID, point the supervisor at it, and see every write that arrives: point, value, priority and sender.",
+    description="Turn an Android phone into a BACnet IP device with any Device ID, point the supervisor at it, and see every write: point, value, priority and sender.",
     answer_html="""<p>Make something answer as that device and watch what arrives. Easy BACnet's
     <strong>Device Emulator</strong> mode turns your phone into a BACnet IP device with the
     Device ID you choose. Start it on the controls network, let the supervisor or controller
@@ -3362,11 +3362,11 @@ GUIDES.append(dict(
 
 GUIDES.append(dict(
     slug="guides/bacnet-trend-logs-and-schedules",
-    title="View a BACnet Trend Log and Change a Schedule from Your Phone | Easy BACnet",
+    title="View BACnet Trend Logs and Edit Schedules on Your Phone",
     published="2026-12-02",
     updated="2026-12-02",
     question="How do I read a BACnet trend log or change a schedule from my phone?",
-    description="Open a controller's Trend Log as a chart and a list, read its weekly Schedule, holidays and Calendar, and change them on site, all over BACnet IP from an Android phone.",
+    description="Open a controller's Trend Log as a chart or list, read its weekly Schedule, holidays and Calendar, and change them on site over BACnet IP from a phone.",
     answer_html="""<p>In <a href="../index.html">Easy BACnet</a>, open <strong>Browser Mode</strong>,
     scan, and tap the device. Choose <strong>Trend logs</strong> to see what a controller has
     logged as a chart and a list of records, or <strong>Schedules and calendars</strong> to see
@@ -3948,7 +3948,7 @@ GUIDES.append(dict(
     title="BACnet Engineering Units List and Unit Codes | Easy BACnet",
     updated="2026-11-17",
     question="What do the units on a BACnet point mean?",
-    description="BACnet unit codes for the Units property: 64 = degrees F, 62 = degrees C, 29 = %RH, 58 = inches of water, 84 = CFM, 98 = percent. What they mean and how to read them.",
+    description="BACnet unit codes for the Units property: 64 = degrees F, 62 = degrees C, 29 = %RH, 58 = inches of water, 84 = CFM, 98 = percent, and how to read them.",
     answer_html="""<p><strong>Analog BACnet points carry a <code>Units</code> property, a
     standard code that says what the number means.</strong> A Present_Value of
     <code>55.0</code> on <code>AHU-1 SA-T</code> is just a number; with
@@ -5119,7 +5119,7 @@ TOOLS.append(_vendor_tool())
 
 HOME = dict(
     title='Easy BACnet: Free BACnet Points Lists and BACnet IP Scanner',
-    description='Free BACnet IP scanner and explorer for Android: find devices, read and write points, build remotes and control panels, and emulate a BACnet device.',
+    description='Free BACnet IP scanner for Android: find devices, read and write points, build remotes and panels, and emulate a BACnet device.',
     og_description='Free Android app to scan for BACnet IP devices, read and command points, build custom remotes, emulate a device to see what the BMS writes, and export to Excel.',
     body_html="""
 <div class="top">

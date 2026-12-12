@@ -83,7 +83,7 @@ def hub_meta():
         slug=HUB,
         title="Printable Easy BACnet guides (PDF)",
         question="Printable Easy BACnet guides (PDF)",
-        description="Illustrated PDF guides for Easy BACnet: export a BACnet points list, build remotes and control panels, use the device emulator and find devices on another network.",
+        description="Illustrated PDF guides for Easy BACnet: export a points list, build remotes and control panels, use the device emulator, find devices on another network.",
         answer_html=("Illustrated, short PDF guides for people who do not normally work with HVAC controls. "
                      "Each one opens with a three-step quick version, then a basic walkthrough. Free to download, print or forward."),
     )
