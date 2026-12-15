@@ -1,0 +1,75 @@
+{
+  "jobs": [
+    {
+      "job": "Average airflow and temperature",
+      "how": "These are the two values most jobs need. AI 1 is volumetric, so it is only right when the free area stored in the transmitter matches the real duct or opening. Check AV 1 against the drawings before you trust the CFM.",
+      "points": [
+        {"ref": "AI 1", "use": "Read: average airflow, default unit CFM in the BACnet object list"},
+        {"ref": "AI 2", "use": "Read: average air temperature, default unit °F in the BACnet object list"},
+        {"ref": "AV 1", "use": "Read: free area used to turn velocity into flow, sq.ft."}
+      ]
+    },
+    {
+      "job": "Airflow alarm status",
+      "how": "AI 3 reports the high and low average-airflow alarms set up in the transmitter menu (setpoint plus or minus a tolerance, with a delay). The alarm limits themselves are not BACnet objects.",
+      "points": [
+        {"ref": "AI 3", "use": "Read: alarm status. The BACnet table prints no state list; the matching Modbus alarm status register (30007) uses 0 = No alarm, 1 = High alarm, 2 = Low alarm, 3 = Both"}
+      ]
+    },
+    {
+      "job": "Per-probe traverse data",
+      "how": "Write AV 2 to turn on the individual sensor readings. Probe 1 is the probe on connector C1 (the left-most), and sensor 1 is the sensor at the far end from the cable.",
+      "points": [
+        {"ref": "AV 2", "use": "Write: 0 = None, 1 = Flow, 2 = Temp, 3 = Both"},
+        {"ref": "AV 3", "use": "Read: first flow traverse value, FPM (velocity, not CFM)"},
+        {"ref": "AV 18", "use": "Read: last flow traverse value, FPM"},
+        {"ref": "AV 19", "use": "Read: first temperature traverse value, °F"},
+        {"ref": "AV 34", "use": "Read: last temperature traverse value, °F"}
+      ]
+    },
+    {
+      "job": "Device identity",
+      "how": "The device instance can be changed from the NETWORK menu or by writing the Device object's Object_Identifier over the network.",
+      "points": [
+        {"ref": "DEV 2", "use": "Write: Object_Identifier to set a new instance, 0 to 4,194,302 (factory 2)"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Before connecting, give every transmitter its own MS/TP address (0-127, factory 2) and device instance (factory 2) in the SETUP > NETWORK menu. Two units left at default will clash.",
+    "GTC116 (RS-485): set NETOUT to BACNET (the factory protocol), then set baud. Factory BACnet baud is 76,800; the menu also offers 9600, 19200 and 38400.",
+    "GTC116: wire NET+ to A, NET- to B and COM to the network common. Set the TERM DIP switch SW3 only on the end devices: 120 ohm End of Line at one end, Fail-safe Bias at the other, none in between.",
+    "GTM116 (Ethernet): factory settings are BACnet IP, DHCP off, IP 10.0.0.100, mask 255.255.255.0, gateway 10.0.0.10. Change them in the NETWORK menu, then ping the unit and look for 5 fast blinks on the ACTIVITY LED.",
+    "GTM116: BACnet IP uses UDP 47808. Modbus TCP on port 502 stays on whatever BACnet mode is set.",
+    "After changing protocol, address or termination, cycle the transmitter power, as the troubleshooting table directs.",
+    "Read AI 1, AI 2 and AV 1 and compare them with the LCD. If CFM differs, compare the area in the transmitter with the area in the BMS.",
+    "If traverse data is wanted, write AV 2 = 3 and confirm AV 3 and AV 19 start to read.",
+    "If a unit gets lost, RESET NET in the menu puts the communication settings back to factory values."
+  ],
+  "startup": [
+    "Check the mechanical installation, 24 VAC power wiring and signal wiring with the power switch off.",
+    "Turn the power switch on. The transmitter runs a self-check that takes about 10 seconds.",
+    "The LCD then shows airflow and temperature. A green status LED (D3) flashing once a second is normal.",
+    "Set up the network options for your protocol in the NETWORK submenu. The transmitter is otherwise plug and play with GP1 probes.",
+    "Use OUTPUT TEST in the TOOLS menu to hold fixed analog outputs if the analog signals also go to the BMS."
+  ],
+  "field_notes": [
+    "The BACnet list has no trouble object. The Modbus map has a Trouble Status discrete input (function 2, address 10001, 0 = OK, 1 = Trouble), but over BACnet you only get the high/low flow alarm in AI 3. A sensor fault shows as TROUBLE! on the LCD and as a 2-second flash of LED D3.",
+    "AI 1 is CFM, worked out from velocity times the stored free area. The Modbus average airflow register is FPM instead. A wrong area gives a wrong CFM with a perfect velocity reading.",
+    "The low limit cutoff (LLIMIT, factory 0) forces airflow to read zero below the set velocity. If BACnet shows 0 while air is moving, check LLIMIT first. EBTRON says not to try to zero the sensors to hide readings when the fan is off.",
+    "On outdoor air intakes the manual says readings of 100 FPM or more with the damper closed are common and come from plenum air movement, not a fault. The low limit cutoff is the documented fix.",
+    "The average alarm only reacts after the condition has lasted the DELAY time (factory 2 minutes). Reset is AUTO by default; set to MANUAL the alarm needs a manual reset, and the BACnet list has no reset object. The alarm setpoint factory value is 0 with a 10 % tolerance.",
+    "With ZERO OFF = YES the low alarm is suppressed while the flow reads zero (tied to the LLIMIT setting). Factory is NO.",
+    "Traverse objects AV 3 to AV 34 stay empty until AV 2 enables them. If a probe is moved to a different connector, the transmitter re-discovers it within about 15 seconds and the probe numbering changes with it.",
+    "The configuration can be locked. With HIGH security a lost code means sending the transmitter back to the factory.",
+    "Manual typos: the section on reading sensor data over BACnet points to Tables 5 and 6, but the BACnet and Modbus maps are Tables 8 and 9. The BACnet table prints the AI 2 name as 'Avgerage Temperature', which may be what the device returns."
+  ],
+  "sources": [
+    {
+      "title": "Gold Series GTx116 Transmitter Installation, Operation and Maintenance Technical Manual",
+      "doc_number": "TM_GTx116_R9A",
+      "url": "https://ebtron.com/wp-content/uploads/TM_GTx116.pdf",
+      "pages": "12-21, 29, 32-33, 39-40"
+    }
+  ]
+}

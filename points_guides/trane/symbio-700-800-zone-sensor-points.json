@@ -1,0 +1,120 @@
+{
+  "jobs": [
+    {
+      "job": "Occupancy and heat/cool mode",
+      "how": "The touch-screen sensor writes the occupancy and mode requests. Read the mode status to see what the unit is actually doing.",
+      "points": [
+        {
+          "ref": "MV 10106",
+          "use": "Write: 1 = Occupied, 2 = Unoccupied, 3 = Occupied Bypass, 4 = Occupied Standby"
+        },
+        {
+          "ref": "MV 10104",
+          "use": "Write: 1 = Auto, 2 = Heat, 4 = Cool, 7 = Off, 10 = Fan Only (16 states in all)"
+        },
+        {
+          "ref": "MI 10101",
+          "use": "Read: actual mode, same 16 states as MV 10104"
+        }
+      ]
+    },
+    {
+      "job": "Setpoints and offsets",
+      "how": "The sensor sends one space setpoint plus offsets; the unit works out its heating and cooling setpoints from them. Unoccupied setpoints are separate.",
+      "points": [
+        {
+          "ref": "AV 10127",
+          "use": "Write: space setpoint, 50-90 °F (default 72.5 °F)"
+        },
+        {
+          "ref": "AV 10130",
+          "use": "Write: occupied offset, 1-5 °F (default 1.5 °F)"
+        },
+        {
+          "ref": "AV 10142",
+          "use": "Write: occupied standby offset, 1-5 °F (default 1.5 °F)"
+        },
+        {
+          "ref": "AV 10123",
+          "use": "Write: unoccupied cooling setpoint, 50-90 °F (default 85 °F)"
+        },
+        {
+          "ref": "AV 10124",
+          "use": "Write: unoccupied heating setpoint, 50-90 °F (default 60 °F)"
+        }
+      ]
+    },
+    {
+      "job": "Space temperature",
+      "how": "AV 10114 carries the sensor's reading to the unit. AI 10218 is a sensor wired to the unit itself.",
+      "points": [
+        {
+          "ref": "AV 10114",
+          "use": "Write: space temperature from the sensor, -40 to 150 °F"
+        },
+        {
+          "ref": "AI 10218",
+          "use": "Read: hard-wired space temperature at the unit, -40 to 200 °F"
+        }
+      ]
+    },
+    {
+      "job": "Fan and economizer",
+      "how": "Fan mode is a binary command. The two economizer enable setpoints are optional and are switched In Use or Not Used from the sensor setup menu.",
+      "points": [
+        {
+          "ref": "BV 10104",
+          "use": "Write: Inactive = Auto, Active = On"
+        },
+        {
+          "ref": "AI 10173",
+          "use": "Read: supply fan speed, 0-100 %"
+        },
+        {
+          "ref": "AV 10150",
+          "use": "Write: economizer dry-bulb enable, 50-140 °F (default 63 °F, disabled)"
+        },
+        {
+          "ref": "AV 10170",
+          "use": "Write: economizer enthalpy enable, BTU/lb (default 22, disabled)"
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    "The sensor only speaks BACnet MS/TP. Leave its baud at the 76,800 default unless Trane support says otherwise.",
+    "Put the sensor and the unit controller on the same MS/TP link where possible; Trane calls this best practice to reduce communication loss. They only need to be on the same BACnet network, not wired directly together.",
+    "Set the unit controller MAC on its rotary switch, then set its Device ID to the job's plan. Per the Symbio 700 integration guide (BAS-SVP085B), the Symbio 700 rotary range is 001-127 and it also sets a Device ID of 1-127.",
+    "Trane's sensor guide gives as best practice a Device ID made of the MS/TP network number followed by the rotary address, e.g. network 11 and address 001 gives 11001.",
+    "On the sensor's Network setup screen (behind the installer password from BAS-SVP080A) set Sens. Address (0-127), Sens. Device ID and Unit Device ID, the last one equal to the unit controller's Device ID.",
+    "Check the sensor's Status screen shows communication with the controller.",
+    "From the BMS read MI 10101 (Heat Cool Mode Status BAS), AV 10114 (Space Temperature BAS) and AV 10127 (Space Temperature Setpoint BAS) and compare them with the sensor display.",
+    "Before mapping any write, read the priority array of AV 10127 (Space Temperature Setpoint BAS) and MV 10106 (Occupancy Request) to see who is commanding them, and agree with the owner whether the sensor or the BMS controls each point."
+  ],
+  "field_notes": [
+    "This list is only the objects the touch-screen sensor uses, not the full Symbio 700 or Symbio 800 list. Per the sensor guide, the sensor supports all Symbio 700 equipment except multiple-zone systems, and IntelliPak units on Symbio 800. It is not designed for custom-programmed units.",
+    "Trane's sensor guide says the sensor should keep control of the unit and the BMS should mainly monitor, log and alarm.",
+    "Trane's two guides describe arbitration of the sensor's writes in different terms. The sensor guide (BAS-SVP080A) says all commands from the sensor to the unit controller are at priority 7 (p. 11), and in a note under the Symbio 800/700 table that Symbio uses last-in arbitration, so the sensor need not manage Out_Of_Service (p. 19). The Symbio 700 integration guide (BAS-SVP085B, p. 22) calls Space Temperature Setpoint BAS a commandable point, says a wired setpoint shows at priority 15 and an Air-Fi setpoint at priority 14, and says a BAS value written at a lower priority than 14 is ignored. That guide covers Symbio 700 only; neither document says the same for Symbio 800 IntelliPak. Read the priority array on site.",
+    "From the Symbio 700 integration guide (BAS-SVP085B), Symbio 700 only: the Arbitration Method Request (MV 11100, not in this subset) decides whether BAS input counts at all. In Standalone Control the controller ignores BAS input, including Space Temperature Setpoint BAS; Enable External/BAS Control is the default. The guide does not cover Symbio 800 IntelliPak.",
+    "From the Symbio 700 integration guide (BAS-SVP085B), Symbio 700 only: Space Temperature BAS goes through the sensor arbitration with a heartbeat. A valid value must arrive at least every 15 minutes or the BAS point fails and the unit falls back to the next source. Occupancy Request (MV 10106) is commandable and has no heartbeat.",
+    "The sensor does not send its own heat and cool setpoints. It writes their average to AV 10127 and half their difference to AV 10130 (Occupied Offset); the unit adds and subtracts the offset.",
+    "For AV 10150 and AV 10170 the sensor writes Out_Of_Service: FALSE when set to In Use and TRUE when set to Not Used, once on change and at power-up. This sits on the same page that says Symbio needs no Out_Of_Service handling.",
+    "From the Symbio 700 integration guide (BAS-SVP085B), Symbio 700 only: setpoint changes made on the Symbio 700 display or mobile service tool go to the relinquish default, so they do not show in the priority array and are only used when no other valid source exists.",
+    "Any active unit diagnostic shows as Contact service at the bottom of the sensor's main screen; details are in the sensor's Service View menu.",
+    "The sensor guide prints Space Temperature BAS as AV1014. That looks like a typo for AV 10114, the number used in this list; every other Symbio object in the table has a 5-digit instance."
+  ],
+  "sources": [
+    {
+      "title": "Integration Guide: Touch Screen Programmable Zone Sensor for Tracer UC400-B, Symbio 400-B/500/700/800 and ReliaTel",
+      "doc_number": "BAS-SVP080A-EN",
+      "url": "https://elibrary.tranetechnologies.com/public/commercial-hvac/Literature/Integration/BAS-SVP080A-EN_08302023.pdf",
+      "pages": "5-9, 11, 18-20"
+    },
+    {
+      "title": "Integration Guide: BACnet and Modbus Integration, Symbio 700",
+      "doc_number": "BAS-SVP085B-EN",
+      "url": "https://elibrary.tranetechnologies.com/public/commercial-hvac/Literature/Integration/BAS-SVP085B-EN_11152024.pdf",
+      "pages": "14, 20, 22-23, 28-30"
+    }
+  ]
+}

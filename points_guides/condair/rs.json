@@ -1,0 +1,176 @@
+{
+  "jobs": [
+    {
+      "job": "Demand or humidity from the BMS",
+      "how": "The BACnet demand objects only act once Signal Settings > Source is BACnet. Rewrite them inside the Signal Timeout or the unit stops with warning W35. Control Mode (Demand, RH P or RH PI) decides if the value is a demand or a measured RH.",
+      "points": [
+        {
+          "ref": "AO 15012",
+          "use": "Write: channel 1 demand or measured RH, 0-100 %. Only active with Source = BACnet"
+        },
+        {
+          "ref": "AO 15014",
+          "use": "Write: channel 2 humidity or demand, 0-100 %. Only active with Source = BACnet and dual signal control (supply air limitation) on"
+        },
+        {
+          "ref": "AI 15103",
+          "use": "Read: channel 1 signal the controller is using, %"
+        },
+        {
+          "ref": "AI 15104",
+          "use": "Read: channel 2 signal the controller is using, %"
+        },
+        {
+          "ref": "AI 10221",
+          "use": "Read: system demand, %"
+        }
+      ]
+    },
+    {
+      "job": "Setpoints and control tuning",
+      "how": "Setpoints and PI values apply when the controller runs its own RH P or RH PI loop.",
+      "points": [
+        {
+          "ref": "AV 15094",
+          "use": "Write: channel 1 RH setpoint, 5-95 %"
+        },
+        {
+          "ref": "AV 15095",
+          "use": "Write: channel 2 RH setpoint, 5-95 %"
+        },
+        {
+          "ref": "AV 15096",
+          "use": "Write: channel 1 P-band, 6-65 %"
+        },
+        {
+          "ref": "AV 15098",
+          "use": "Write: channel 1 integral time, 1-60 min"
+        },
+        {
+          "ref": "AV 15102",
+          "use": "Write: capacity limit, 20-100 % of maximum output"
+        }
+      ]
+    },
+    {
+      "job": "Status and output",
+      "how": "Each cylinder has its own status. Cylinder B objects only matter on dual-cylinder units.",
+      "points": [
+        {
+          "ref": "MI 5109",
+          "use": "Read: cylinder A, 1 = Initializing, 3 = Stopped, 6 = Standby, 7 = Humidifying, 8 = Filling, 10 = Draining, 11 = Remote Off, 12 = Keep Warm"
+        },
+        {
+          "ref": "MI 5110",
+          "use": "Read: cylinder B, same states as cylinder A"
+        },
+        {
+          "ref": "AI 10225",
+          "use": "Read: actual steam output, 0-160 kg/h or 0-360 lb/h (unit follows Imperial/Metric setting)"
+        },
+        {
+          "ref": "AI 10216",
+          "use": "Read: maximum capacity, kg/h or lb/h"
+        },
+        {
+          "ref": "AI 15044",
+          "use": "Read: cylinder A water level, 1 = no level, 2 = low, 3 = low-mid, 4 = mid, 5 = mid-high, 6 = high"
+        },
+        {
+          "ref": "BI 5027",
+          "use": "Read: cylinder A main contactor, 1 = On"
+        },
+        {
+          "ref": "BI 5015",
+          "use": "Read: cylinder A heating voltage, 1 = On"
+        }
+      ]
+    },
+    {
+      "job": "Safety chain and faults",
+      "how": "Safety inputs read 1 when healthy. Error Status gives the class of message, AI 10020 the code. The RS table has no error reset object.",
+      "points": [
+        {
+          "ref": "MI 5159",
+          "use": "Read: 1 = Service Info, 2 = Warning, 3 = RO Service, 4 = Extended Maintenance, 5 = Small Maintenance, 6 = Activation Code, 7 = Error"
+        },
+        {
+          "ref": "AI 10020",
+          "use": "Read: code of the newest pending error or warning, 0 = no error (code list is in the RS operation manual)"
+        },
+        {
+          "ref": "BI 5017",
+          "use": "Read: cylinder A external safety loop, 1 = Closed (ok), 0 = Open"
+        },
+        {
+          "ref": "BI 5011",
+          "use": "Read: cylinder A overheat switch, 1 = Closed (ok)"
+        },
+        {
+          "ref": "BI 5013",
+          "use": "Read: cylinder A security float, 1 = Closed (ok)"
+        },
+        {
+          "ref": "BI 5009",
+          "use": "Read: leakage sensor (optional), 0 = Leak, 1 = OK"
+        }
+      ]
+    },
+    {
+      "job": "Maintenance and remote drain",
+      "how": "Maintenance counters count down in operating hours. The drain objects read 100 when idle and the progress in % while draining.",
+      "points": [
+        {
+          "ref": "AI 15120",
+          "use": "Read: hours to next small maintenance, cylinder A (0-6000 h)"
+        },
+        {
+          "ref": "AI 15122",
+          "use": "Read: hours to next extended maintenance, cylinder A (0-6000 h)"
+        },
+        {
+          "ref": "AV 30504",
+          "use": "Write 1 = start draining A + B, 0 = stop. Read: 100 = Off, 0-99 = drain progress %"
+        },
+        {
+          "ref": "AV 30502",
+          "use": "Write 1 = start draining cylinder A, 0 = stop"
+        },
+        {
+          "ref": "AI 10219",
+          "use": "Read: total operating hours"
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    "Land the cable on the Integrated Controller: RJ45 for BACnet IP, RS485 terminal X3 for MS/TP. On MS/TP connect GND between all devices too.",
+    "MS/TP jumpers: fit JP6 (terminating resistor) only on the first and last device, and remove JP8 for RS485 use on X3. Neither jumper matters for BACnet IP.",
+    "Menu > Network > BACnet Settings (password-protected menu): BACnet Protocol is Off from the factory. Pick BACnet/IP, MS/TP Master or MS/TP Slave; the controller restarts itself after the change.",
+    "Set Node ID (this is the device instance, default 1001, range 1-4194303). For MS/TP set Baud Rate (default 9600) and MS/TP MAC (default 127; 0-127 as master, 0-254 as slave).",
+    "For BACnet IP: IP settings default to DHCP; with no DHCP server the controller takes a 169.254.x.x address. Port defaults to 47808. Across subnets turn Foreign Device On and enter the BBMD address, port and re-register time (default 10).",
+    "Menu > Controls > Signal Settings: set Source = BACnet, choose Control Mode (Demand, RH P or RH PI) and check Signal Timeout (default 300 s, 1-300 s).",
+    "Disconnect any hard-wired demand signal from the driver board. The manual says not to use one together with BACnet demand.",
+    "Read MI 5109 (Device Status Cyl. A) and MI 5159 (Error Status), then write AO 15012 and confirm AI 15103 (Control CH1) follows.",
+    "Stop writing AO 15012 for longer than the Signal Timeout once and confirm warning W35 appears and humidification stops, then resume."
+  ],
+  "field_notes": [
+    "Nothing written to AO 15012 or AO 15014 has any effect while Source is Analog. With Source = Analog the controller only looks at the hard-wired signal; with Source = BACnet it ignores the driver board.",
+    "Bus watchdog: the BMS must rewrite the demand within Signal Timeout (max 300 s). If not, warning W35 Signal Timeout is raised and humidification stops until a new value arrives. The manual's wording of this section names the Condair DL even in the shared text.",
+    "The manual calls the device instance 'Node ID' and the MS/TP address 'MS/TP MAC'. Do not mix them up when setting a second unit.",
+    "MS/TP Slave mode cannot be found with Who-Is; the device has to be added to the BMS by hand. Master mode needs MAC 0-127 and Max Master in the device object at or above the MAC.",
+    "The troubleshooting table says 76800 baud is not a standard rate and is not supported by many devices, although it is offered in the baud list.",
+    "The RS table has no remote error/warning reset object (the ME table does: AV 30002).",
+    "Capacity values switch between kg/h and lb/h with the controller's Imperial/Metric setting. If values look wrong, check Menu > General > Region per the troubleshooting list.",
+    "BI 28 is Remote Furnace/Fan on UL units and External Pipe Flush on CE units; both are optional and share the one object.",
+    "AI 10020 only gives a number. The meaning of each code is in the RS operation manual's malfunction list, not in the BACnet addendum."
+  ],
+  "sources": [
+    {
+      "title": "BACnet on-board, addendum manual for installation and operation (DL II, ME II, RS II, RO-E, Vita)",
+      "doc_number": "2603582-F EN 2607",
+      "url": "https://www.condair.co.uk/consense/bms-communication-ic-2.0/am_bms_interface_bacnet_on_board_2603582_en.pdf",
+      "pages": "8, 11-12, 14-18, 27-30, 35-36"
+    }
+  ]
+}

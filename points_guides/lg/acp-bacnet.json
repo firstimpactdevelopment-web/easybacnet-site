@@ -1,0 +1,112 @@
+{
+  "jobs": [
+    {
+      "job": "Start/stop, mode and fan per indoor unit",
+      "how": "Indoor units live on the gateway's base Device ID (default 9000). Instance = unit address x 256 + point number, with the LG address read as hex (address 1A = 26 x 256).",
+      "points": [
+        {"ref": "BO 1", "use": "Write: Active = Start, Inactive = Stop; sent to the unit whatever state it is in"},
+        {"ref": "BI 2", "use": "Read: Active = Run, Inactive = Stop; also reads Active when the unit has an operation error"},
+        {"ref": "MO 7", "use": "Write: 1 Cool, 2 Dry, 3 Fan, 4 Auto, 5 Heat; ignored by units that do not have mode select rights"},
+        {"ref": "MI 8", "use": "Read: mode, same numbering"},
+        {"ref": "MO 11", "use": "Write: 1 Low, 2 Middle, 3 High, 4 Auto"},
+        {"ref": "MI 12", "use": "Read: fan speed, reads 1 Low by default if never set"},
+        {"ref": "BO 9", "use": "Write: swing, Active = Run, Inactive = Stop"}
+      ]
+    },
+    {
+      "job": "Setpoint and room temperature",
+      "how": "Units follow the gateway's Celsius/Fahrenheit menu setting. The setpoint is an AV, not an AO.",
+      "points": [
+        {"ref": "AV 13", "use": "Write: setpoint, about 18-35 °C; COV is sent on a change of 0.5 °C or more"},
+        {"ref": "AI 19", "use": "Read: setpoint the unit is using"},
+        {"ref": "AI 14", "use": "Read: room temperature measured at the indoor unit"},
+        {"ref": "AV 27", "use": "Write: upper setpoint limit; the 18-30 °C range is printed in the Modbus remarks for the same object name (page 79), not in the BACnet table"},
+        {"ref": "AI 28", "use": "Write: lower setpoint limit (printed as AI in this manual)"},
+        {"ref": "AI 29", "use": "Read: upper setpoint limit"},
+        {"ref": "AI 30", "use": "Read: lower setpoint limit"}
+      ]
+    },
+    {
+      "job": "Local remote lockouts and filter",
+      "how": "Separate lock objects cover the whole remote, the mode key and the fan key.",
+      "points": [
+        {"ref": "BO 3", "use": "Write: remote controller lock, Active = Prohibit, Inactive = Permit"},
+        {"ref": "BO 31", "use": "Write: mode lock, Active = Prohibit"},
+        {"ref": "BO 33", "use": "Write: fan lock, Active = Prohibit"},
+        {"ref": "BI 5", "use": "Read: filter sign, Active = On"},
+        {"ref": "BV 6", "use": "Write: Inactive resets the filter sign; writing Active does nothing; reads back the same as the filter sign"}
+      ]
+    },
+    {
+      "job": "Alarms and error code",
+      "how": "The alarm flag shows a fault; the error code is LG's own unit code, which this manual does not list.",
+      "points": [
+        {"ref": "BI 15", "use": "Read: Inactive = Normal, Active = Abnormal"},
+        {"ref": "AI 16", "use": "Read: LG error code number (see the indoor or outdoor unit service manual)"},
+        {"ref": "BI 65551", "use": "Read: ventilation unit 00 alarm, Active = On"},
+        {"ref": "AI 65552", "use": "Read: ventilation unit 00 LG error code"}
+      ]
+    },
+    {
+      "job": "Dual setpoint (2Set Auto Mode)",
+      "how": "Points 35-49 only work when 2Set Auto Mode is enabled in the environment settings. The manual says PQNFB17C0 does not support them.",
+      "points": [
+        {"ref": "BO 35", "use": "Write: Active = Occupied, Inactive = Unoccupied"},
+        {"ref": "AV 37", "use": "Write: cooling setpoint, °C"},
+        {"ref": "AV 39", "use": "Write: heating setpoint, °C"},
+        {"ref": "BI 49", "use": "Read: thermo, Active = On"}
+      ]
+    },
+    {
+      "job": "Ventilation (ERV) and outdoor unit data",
+      "how": "ERVs sit on Device ID + 1 (instances from 65536), outdoor cycle data on Device ID + 3 (from 196608). Outdoor data is for the master unit only and some values read 0 on some models.",
+      "points": [
+        {"ref": "BO 65537", "use": "Write: ERV 00 Active = Start, Inactive = Stop"},
+        {"ref": "MO 65543", "use": "Write: ERV mode 1 Heat Exchange, 2 Auto, 3 Normal"},
+        {"ref": "MO 65547", "use": "Write: ERV fan 1 Low, 2 High, 3 Super High, 4 Auto"},
+        {"ref": "BI 196609", "use": "Read: compressor running, Active = Run"},
+        {"ref": "MI 196622", "use": "Read: outdoor mode 1 Stop, 2 Cool, 3 Heat"},
+        {"ref": "AI 196621", "use": "Read: outdoor temperature, °C"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Give every indoor unit and ERV a unique central control address (00-FF hex). Units left at the default 00 clash with each other.",
+    "Set the PI485 DIP switches and wire RS-485 in a bus, not a star, BUS-A to Tx and BUS-B to Rx, on CH1-CH4 (AHU on CH5). Keep each line under 1 km in total.",
+    "Set IP, gateway and net mask from the front-panel menu (SET, then Network Info). Fixed IP is the manual's preference; with DHCP the current address shows on the LCD.",
+    "Set Device ID under Contents (default 9000). ERV, AHU, outdoor cycle data and AWHP take Device ID +1 to +4, so leave those numbers free.",
+    "Choose Celsius or Fahrenheit under Contents, then reboot; the manual says the product must be rebooted after the temperature unit changes.",
+    "For foreign device registration, fill in the Register FD menu: IP, PORT, TTL and ON (1 = use).",
+    "Wait about a minute after power-up before discovery. Until the units are found the gateway answers Unknown_Object or Configuration_In_Progress.",
+    "Read BI 2 and AI 14 for one unit, then write BO 1 and AV 13 and check the wired remote follows.",
+    "Map BI 15 and AI 16 for every unit, and BI 65551 for each ERV."
+  ],
+  "startup": [
+    "Check the installation cautions and study the site wiring diagram.",
+    "Set the indoor unit addresses so none overlap.",
+    "Set the PI485 DIP switches and connect the RS-485 cables.",
+    "Mount the ACP BACnet on DIN rail or the wall and connect power, RS-485 and Ethernet.",
+    "Set the network address from the front-panel menu, then the functions (peak/demand, units, Device ID).",
+    "Set up the web GUI access, enter the indoor unit and ERV information, then check the installation."
+  ],
+  "field_notes": [
+    "The run status object reads Active whenever the unit has an operation error, even if it is not running. Check the alarm object before treating Active as running.",
+    "Command objects that were never written do not return a meaningful Present_Value. Mode reads 1 Cool and fan speed reads 1 Low by default until something is set.",
+    "The filter sign reset object (BV 6) is reversed from what its state text suggests: only writing Inactive clears the sign, and writing Active does nothing.",
+    "The gateway takes about one minute after power-up to find the units. During that time object reads fail with Unknown_Object and reading the Object_List fails with Configuration_In_Progress.",
+    "COV subscriptions are limited to 10, and so are event registrations; more are refused. COV subscriptions are lost on power loss, and after a clock change a subscription's lifetime may differ from the value set.",
+    "Each product type is its own BACnet device: indoor on the Device ID, ERV +1, AHU +2, outdoor cycle data +3, AWHP +4. The product type is also encoded in the instance (type x 65536).",
+    "Point 28 (lower setpoint limit command) is printed as an AI even though it is a setting, while its partner point 27 is an AV. Check the object type the gateway actually exposes. The indoor table also leaves the object type of point 16 (error code) blank; the ventilation table gives AI.",
+    "The BIBB table marks DM-LM-B (AddListElement/RemoveListElement) as not supported, but the report function section says those services register and delete event notification destinations.",
+    "A remote shutdown contact on DI1 stops every connected unit except chillers.",
+    "The LG error codes behind AI 16 are not listed in this manual; it refers to LG's original error code table in the unit documentation."
+  ],
+  "sources": [
+    {
+      "title": "BACnet Gateway (ACP BACnet) PQNFB17C0 / PQNFB17C1 Installation/User Manual (distributor copy)",
+      "doc_number": "MFL67709501",
+      "url": "https://s3.amazonaws.com/s3.supplyhouse.com/product_files/LG-PQNFB17C1-Install-Instructions.pdf",
+      "pages": "PDF pages 17-20, 26-27, 30-36, 39-43, 52-53, 57-63, 69, 72-74, 79, 89-92, 96-101, 105"
+    }
+  ]
+}

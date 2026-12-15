@@ -1,0 +1,192 @@
+{
+  "jobs": [
+    {
+      "job": "Unit health and event reset",
+      "how": "The VPMP table has no per-event binary objects. System Status is the one point that says whether the PDU has a warning or alarm; the acknowledge/reset object is write-only.",
+      "points": [
+        {
+          "ref": "MV 12",
+          "use": "Read: 1 = Normal Operation, 2 = StartUp, 3 = Normal with Warning, 4 = Normal with Alarm, 5 = Abnormal Operation"
+        },
+        {
+          "ref": "MV 13",
+          "use": "Write: 1 = Reset, 2 = Acknowledge (the guide marks it write-only, so reading it back tells you nothing)"
+        },
+        {
+          "ref": "MV 1",
+          "use": "Read: server class, 4 = PDU confirms the card found the PDU (1 = UPS, 2 = AIR, 3 = PMP, 5 = MONITOR)"
+        },
+        {
+          "ref": "AV 7965",
+          "use": "Read/Write: system date and time of the unit"
+        }
+      ]
+    },
+    {
+      "job": "Input and output power",
+      "how": "The Modbus table for the same FPC/PPC says Input Power 2 is used only with a second VPMP controller, and Output Power 2 only with a second VPMP on a dual-output transformer. Expect the _2 objects to be empty otherwise.",
+      "points": [
+        {
+          "ref": "AV 1",
+          "use": "Read: input voltage A-B, V AC"
+        },
+        {
+          "ref": "AV 27",
+          "use": "Read: output voltage X-Y, V AC"
+        },
+        {
+          "ref": "AV 33",
+          "use": "Read: output current phase X, A AC"
+        },
+        {
+          "ref": "AV 36",
+          "use": "Read: output neutral current, A AC"
+        },
+        {
+          "ref": "AV 37",
+          "use": "Read: ground current, A AC"
+        },
+        {
+          "ref": "AV 39",
+          "use": "Read: output power, kVA"
+        },
+        {
+          "ref": "AV 40",
+          "use": "Read: output power, kW"
+        },
+        {
+          "ref": "AV 43",
+          "use": "Read: output load, % of rated current"
+        },
+        {
+          "ref": "AV 38",
+          "use": "Read: output frequency, Hz"
+        }
+      ]
+    },
+    {
+      "job": "Energy",
+      "how": "kWh objects count since the last kWh reset. Unit, panel main and subfeed kWh are read/write; branch kWh are read-only.",
+      "points": [
+        {
+          "ref": "AV 41",
+          "use": "Read/Write: output kWh, output power 1 (accumulated since last reset)"
+        },
+        {
+          "ref": "AV 120",
+          "use": "Read/Write: panel 1 main kWh"
+        },
+        {
+          "ref": "AV 6308",
+          "use": "Read/Write: subfeed 1 kWh"
+        },
+        {
+          "ref": "AV 147",
+          "use": "Read: panel 1 branch 1 kWh (read-only)"
+        }
+      ]
+    },
+    {
+      "job": "Panels and branch circuits",
+      "how": "Each panel starts with its breaker layout, then main values, then a block per branch breaker. Breaker position gives the first pole of a 2- or 3-pole breaker.",
+      "points": [
+        {
+          "ref": "AV 106",
+          "use": "Read: number of breakers in panel 1"
+        },
+        {
+          "ref": "AV 105",
+          "use": "Read: columns of breakers in panel 1"
+        },
+        {
+          "ref": "AV 113",
+          "use": "Read: panel 1 main current phase X, A AC"
+        },
+        {
+          "ref": "AV 122",
+          "use": "Read: panel 1 main load, % of rated current"
+        },
+        {
+          "ref": "AV 142",
+          "use": "Read: panel 1 branch 1 breaker position (first pole)"
+        },
+        {
+          "ref": "AV 143",
+          "use": "Read: panel 1 branch 1 current phase 1, A"
+        },
+        {
+          "ref": "AV 149",
+          "use": "Read: panel 1 branch 1 load, % of rated current"
+        },
+        {
+          "ref": "AV 6310",
+          "use": "Read: subfeed 1 load, % of rated current"
+        }
+      ]
+    },
+    {
+      "job": "Power quality",
+      "how": "THD, K-factor and crest factor objects are per phase on each output.",
+      "points": [
+        {
+          "ref": "AV 44",
+          "use": "Read: output voltage THD phase X, %"
+        },
+        {
+          "ref": "AV 47",
+          "use": "Read: output current THD phase X, %"
+        },
+        {
+          "ref": "AV 50",
+          "use": "Read: output current K-factor phase X"
+        },
+        {
+          "ref": "AV 53",
+          "use": "Read: output current crest factor phase X (peak/RMS)"
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    "BACnet on the FPC/PPC with VPMP comes from an IS-UNITY-DP card in the IntelliSlot bay. BACnet MS/TP uses the card's 485 RJ-45 port; BACnet IP uses its Ethernet port.",
+    "Open the card's web page. Without DHCP, connect a laptop directly; the card's default address is 169.254.24.7.",
+    "Under Communications > Protocols > BACnet pick BACnet IP or BACnet MSTP (only one), set the Device Object Instance Number (0-4194302) and a Device Object Name. Each card needs its own instance.",
+    "Set Managed Device Write Access to Read/Write if the BMS must acknowledge events or reset kWh; Read Only blocks writes to the PDU.",
+    "For MS/TP set Node ID (default 1, range 0-127), Data Rate, Max Master Address and Max Info Frames. For IP set the port and, on another subnet, Foreign Device registration with the BBMD address and time-to-live.",
+    "Restart the card from Communications > Support (Enable, then Restart). Settings do not apply until it restarts.",
+    "Download BACnetDataMap.txt from Managed Device > Summary > Downloads to see the objects the card actually created for this PDU.",
+    "Read MV 1 (Server Class) = 4 PDU and MV 12 (System Status), then AV 1 (input voltage) and AV 43 (output load) to prove the link."
+  ],
+  "field_notes": [
+    "The BACnet Device object is the card, not the PDU. Objects are created automatically when the card discovers the PDU, so an empty object list usually means discovery has not finished.",
+    "The reference guide says a reply longer than one packet is not supported, which can happen with ReadPropertyMultiple. That statement sits in the service listing the guide says is for the IS-WEBADPT and IS-IPBML cards; the IS-UNITY-DP PICS is a separate download from Vertiv.",
+    "The protocol guide asks for no more than two writes and two reads per second on a sustained average; the Unity card manual gives the same advice but mentions only writes. A BMS that rewrites the same value every scan can flood the card.",
+    "The card is not a BBMD. Across subnets it must register as a foreign device with your BBMD.",
+    "There are no event binary objects in the BACnet VPMP table, unlike the LDMF and CPM tables in the same section. The Modbus tables for the FPC/PPC (Table 3.79 for the PMP option, Table 3.80 for iCOM v4) do list event bits such as phase loss and output overvoltage, so over BACnet you only get the summary in MV 12.",
+    "The guide prints only panels 1, 2 and 4 and branches 1, 2 and 84 as examples. The printed instances step by 18 per branch, 1549 per panel and 26 per subfeed, so other panels and branches fill the gaps; confirm with BACnetDataMap.txt.",
+    "Branch Output Power is labelled '(W)' in the data label but the units column says kW. Check the reported unit before scaling.",
+    "Total harmonic distortion may report Vertiv's proprietary unit code 260 (Total Harmonic Distortion %), which some front ends show as an unknown unit.",
+    "The guide's analog object listing (the IS-WEBADPT and IS-IPBML section) gives a writable COV increment with a default of 0.5.",
+    "Only one RS-485 protocol can run at a time: BACnet MS/TP, Modbus RTU and YDN23 all share the same 485 port. The card's Velocity MS/TP node ID (default 0) is a separate setting from the BACnet MS/TP Node ID."
+  ],
+  "sources": [
+    {
+      "title": "Liebert IntelliSlot Modbus/BACnet Protocols Reference Guide (Rev 29, 2024)",
+      "doc_number": "SL-28170",
+      "url": "https://www.vertiv.com/49fb41/globalassets/shared/liebert-intellislot-modbus-rtu-reference-guide-SL-28170_0.pdf",
+      "pages": "1, 11-18, 600, 1219-1225, 1781-1794 (printed page numbers)"
+    },
+    {
+      "title": "Liebert IntelliSlot Unity Card Installer/User Guide",
+      "doc_number": "SL-52645",
+      "url": "https://www.vertiv.com/globalassets/shared/Liebert-IntelliSlot-Unity-Card-UM-EN-NA-SL-52645.pdf",
+      "pages": "7-8, 11, 13-14, 17, 53-54"
+    },
+    {
+      "title": "Liebert IntelliSlot Unity Card Quick Installation Guide",
+      "doc_number": "SL-52641 Rev 2",
+      "url": "https://www.vertiv.com/globalassets/shared/Liebert-IntelliSlot-Unity_Card-IM-EN-NA-SL-52641.pdf",
+      "pages": "2"
+    }
+  ]
+}

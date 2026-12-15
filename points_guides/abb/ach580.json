@@ -1,0 +1,123 @@
+{
+  "jobs": [
+    {
+      "job": "Start, stop and direction",
+      "how": "BV 10 only starts the drive after 20.01 Ext1 commands (and 20.07 for Ext2) is set to Embedded fieldbus. Direction from BV 11 needs 20.21 Direction = Request.",
+      "points": [
+        {"ref": "BV 10", "use": "Write: Active = Run, Inactive = Stop"},
+        {"ref": "BV 11", "use": "Write: Active = Reverse, Inactive = Forward"},
+        {"ref": "BV 0", "use": "Read: Active = Run, Inactive = Stop"},
+        {"ref": "BV 24", "use": "Read: Active = Started"},
+        {"ref": "BV 7", "use": "Read: Active = Ready"},
+        {"ref": "BV 4", "use": "Read: Active = Hand, Inactive = Auto"},
+        {"ref": "MV 0", "use": "Read: 1 = Off, 2 = Hand, 3 = Auto, 4 = Override"},
+        {"ref": "BV 3", "use": "Read: active control location, Active = Ext2, Inactive = Ext1"}
+      ]
+    },
+    {
+      "job": "Speed or frequency reference",
+      "how": "AV 16 is a percent value. In scalar mode (the ACH580 default) point 28.11 Ext1 frequency ref1 at EFB ref1; in vector mode point 22.11 Ext1 speed ref1 at EFB ref1. AV 17 feeds the Ext2 reference (28.15 or 22.18). BV 13 picks Ext1 or Ext2 when 19.11 = EFB MCW bit 11.",
+      "points": [
+        {"ref": "AV 16", "use": "Write: reference 1, %"},
+        {"ref": "AV 17", "use": "Write: reference 2, %"},
+        {"ref": "BV 13", "use": "Write: Active = Ext2, Inactive = Ext1"},
+        {"ref": "AV 1", "use": "Read: output frequency, Hz"},
+        {"ref": "AV 0", "use": "Read: motor speed, rpm"},
+        {"ref": "AV 31", "use": "Read: speed, % of synchronous speed"},
+        {"ref": "BV 8", "use": "Read: Active = at setpoint"}
+      ]
+    },
+    {
+      "job": "Permissives, interlocks and override",
+      "how": "BV 12, BV 20 and BV 21 only act when 20.40 Run permissive, 20.41 and 20.42 Start interlock 1/2 are set to Embedded fieldbus. BV 18 takes control from the normal source, but Hand on the panel still has priority.",
+      "points": [
+        {"ref": "BV 12", "use": "Write: Active = Enable run permissive"},
+        {"ref": "BV 20", "use": "Write: Active = Enable start interlock 1"},
+        {"ref": "BV 21", "use": "Write: Active = Enable start interlock 2"},
+        {"ref": "BV 9", "use": "Read: Active = run enabled"},
+        {"ref": "BV 18", "use": "Write: Active = BACnet control override on"},
+        {"ref": "BV 19", "use": "Read: Active = override is in effect"},
+        {"ref": "BV 25", "use": "Read: Active = Safe Torque Off active"}
+      ]
+    },
+    {
+      "job": "Power, energy and loads",
+      "how": "Read these directly; they need no drive setup. The day and hour energy values are drive running time based, not calendar based.",
+      "points": [
+        {"ref": "AV 4", "use": "Read: output current, A"},
+        {"ref": "AV 6", "use": "Read: output power, kW"},
+        {"ref": "AV 2", "use": "Read: DC link voltage, V"},
+        {"ref": "AV 7", "use": "Read: drive temperature, % of fault limit"},
+        {"ref": "AV 9", "use": "Read: kWh meter, not resettable"},
+        {"ref": "AV 132", "use": "Read: kWh over the last 24 h of running"},
+        {"ref": "BV 26", "use": "Read: Active = Underload (load curve)"},
+        {"ref": "BV 27", "use": "Read: Active = Overload (load curve)"}
+      ]
+    },
+    {
+      "job": "Process PID from the BMS",
+      "how": "Set 40.08 Set 1 feedback 1 source = Feedback data storage and 40.16 Set 1 setpoint 1 source = Setpoint data storage. Then the BMS writes the feedback and setpoint objects.",
+      "points": [
+        {"ref": "AV 42", "use": "Write: loop setpoint, %"},
+        {"ref": "AV 43", "use": "Write: loop feedback, %"},
+        {"ref": "AV 44", "use": "Read: loop output, %"},
+        {"ref": "AV 49", "use": "Read: loop deviation, %"},
+        {"ref": "BV 40", "use": "Write: Active = PID set 1, Inactive = set 2"}
+      ]
+    },
+    {
+      "job": "Faults, warnings and reset",
+      "how": "BV 2 and BV 5 are the summary flags. The MV objects give a coarse fault type. AV 18 to AV 20 hold the active and two previous faults (04.01, 04.11, 04.12); ABB does not say how the code is encoded in the analog value. The panel shows the hex code (see the fault code page). BV 14 resets without needing any source parameter.",
+      "points": [
+        {"ref": "BV 2", "use": "Read: Active = Fault, Inactive = OK"},
+        {"ref": "BV 5", "use": "Read: Active = Warning"},
+        {"ref": "MV 1", "use": "Read: active fault type, 1 = None, 2 = Comm-Error, 3 = Overcurrent"},
+        {"ref": "MV 4", "use": "Read: active warning type, 1 = None, 2 = Comm-Error"},
+        {"ref": "AV 18", "use": "Read: active fault"},
+        {"ref": "AV 19", "use": "Read: previous fault"},
+        {"ref": "BV 14", "use": "Write: Active = Reset"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Set 58.01 Protocol enable = BACnet MSTP (or use Primary settings > Communication > Embedded fieldbus on the panel).",
+    "Set 58.03 Node address. The BACnet default is 254, outside the 1-247 range the parameter allows, so it must be set.",
+    "Set 58.04 Baud rate. The BACnet default is Autodetect; parity is fixed at 8 NONE 1 for BACnet.",
+    "Set 58.40 Device object ID. The default 4194303 means not set; use a unique 1-4194303. Check 58.41 Max master (default 127) and 58.42 Max info frames (default 1).",
+    "Set 58.14, 58.15 and 58.16 for the job's comm loss behaviour.",
+    "Save with 96.07 Parameter save manually = Save, then 58.06 Communication control = Refresh settings so group 58 changes take effect.",
+    "Point 20.01 Ext1 commands at Embedded fieldbus and 28.11 (scalar) or 22.11 (vector) at EFB ref1.",
+    "Use 58.07 (status bits), 58.08 to 58.12 (packet, UART and CRC counters) and 58.13 (token count) to prove the link. Bit 13 of 58.07 flags a duplicate ID.",
+    "Prove control: check MV 0 = 3 Auto, write AV 16, then BV 10 Active, and watch BV 0, AV 1 and AV 4. Then write BV 10 Inactive."
+  ],
+  "startup": [
+    "Power up the drive.",
+    "Set 58.01 to BACnet MSTP and set 58.03 node address and 58.04 baud.",
+    "Set the device instance in 58.40.",
+    "Set the comm loss mode and time (58.15, 58.16) and the action (58.14).",
+    "Save with 96.07, then apply group 58 with 58.06 Refresh settings.",
+    "Check 58.07 to 58.13 for diagnostics; counters 58.08 to 58.12 reset by writing 0.",
+    "Set the drive control parameters (start source, reference source, relays, AOs, PID) for the job."
+  ],
+  "field_notes": [
+    "ABB states BACnet has no built-in comm timeout, so the drive's own watchdog is 58.14 to 58.16. 58.14 defaults to No action, so a dead BMS leaves the drive running on its last command unless this is changed.",
+    "With 58.15 at its default Cw / Ref1 / Ref2, only writes to the control word or references reset the timer. Polling reads do not, so the BMS must keep rewriting BV 10 or AV 16 within 58.16 (default 30 s). Any message makes every message addressed to the drive count.",
+    "Last speed and Speed ref safe (22.41 or 28.41) keep the motor running after a comm loss with warning A7CE. Fault trips on 6681. Fault always trips on 6681 even in a control location that does not use the EFB. There is a 30 s boot-up delay before monitoring starts.",
+    "Changes to 58.14 to 58.16 and most of group 58 only take effect after a reboot or 58.06 = Refresh settings.",
+    "Properties marked persistent (relinquish default, COV increment, Data-IO values and others) are only copied to flash every hour, 3 min after a COV increment write, or when BV 39 is written. Object names are the exception and are stored right away. ABB suggests waiting 5 min after setting COV increments, or writing BV 39.",
+    "Relay commands BO 0 to BO 5 write bits of 10.99 RO/DIO control word; each relay source (10.24, 10.27, 10.30, 15.07, 15.10, 15.23) must be pointed at that bit. AO 0/AO 1 need 13.12 or 13.22 = AO1 or AO2 data storage.",
+    "AV 120 to AV 129 carry what is mapped in 58.101 to 58.110. Those parameters default to CW, Ref1, Ref2, SW and Act1 16-bit for the first five, so the objects are not empty by default.",
+    "AV 21 and AV 22 units switch between percent and the AO unit with 58.47; AO2 is always in mA.",
+    "Contradictions in the manual: the parameter example on p. 328 lists 58.06 as 0 = Refresh settings, but the parameter list gives 0 = Enabled, 1 = Refresh settings. The 58.16 text in the BACnet chapter says the action is set by 58.16; the parameter list says 58.14.",
+    "The PICS in the manual lists baud rates up to 115.2k and both manager and subordinate MS/TP modes, while 58.04 also offers 4.8 and 57.6 kbps. The BO 4 object is printed with the name RO4-Command but drives relay 5."
+  ],
+  "alarm_set": "ach580-alarm-codes",
+  "sources": [
+    {
+      "title": "ACH580 HVAC control program Firmware manual (BACnet MS/TP chapter, group 58, Fault tracing)",
+      "doc_number": "3AXD50000027537 Rev J",
+      "url": "https://library.e.abb.com/public/c896544ee053430081a08ac378039428/EN_ACH580_FW_J_A5.pdf",
+      "pages": "245-247, 255, 271, 315-344, 617-626"
+    }
+  ]
+}

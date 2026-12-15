@@ -1,0 +1,118 @@
+{
+  "jobs": [
+    {
+      "job": "Tell the boiler what the BAS will supply",
+      "how": "AV 0 is a bit mask. Each bit set to 1 makes the boiler ignore its own input for that item and wait for the BAS to write it. Lochinvar says to send AV 0 again before every command.",
+      "points": [
+        {"ref": "AV 0", "use": "Write: bit 0 = enable, bit 1 = tank thermostat, bit 2 = rate/0-10 V/setpoint command, bit 3 = tank setpoint, bit 4 = system supply temp, bit 5 = outdoor temp, bit 6 = tank temp, bit 7 = system return temp; bits 8-15 unused"},
+        {"ref": "AV 0", "use": "Write 1 (hex 0001) for Mode 1, 5 (0005) for Mode 2, 4 (0004) for Mode 3, 74 (hex 004A) for remote DHW"}
+      ]
+    },
+    {
+      "job": "Enable and fire",
+      "how": "Mode 1: local setpoints, BAS sends only the enable. Mode 2: enable plus a rate command on AV 2. Mode 3: AV 2 alone, where the modulation command also acts as the enable. BMS Type at the boiler decides whether AV 2 is a firing rate (POWER) or a setpoint (SETPOINT).",
+      "points": [
+        {"ref": "BV 0", "use": "Write: 1 = enable / room thermostat 1 call, 0 = off"},
+        {"ref": "AV 1", "use": "Write: packed copy of the BV commands; 1 (hex 0001) enables the unit, 0 disables it"},
+        {"ref": "AV 2", "use": "Write: 0-100 %, read as 0-10 V (57 % = 5.7 V). POWER = modulation; SETPOINT = interpolated between the BMS setpoints at min and max volts"},
+        {"ref": "BV 1", "use": "Write: room thermostat 2 call, 1 = on"},
+        {"ref": "BV 2", "use": "Write: room thermostat 3 call, 1 = on"},
+        {"ref": "BI 7", "use": "Read: flame, 1 = on"},
+        {"ref": "BI 37", "use": "Read: gas valve relay, 1 = on"},
+        {"ref": "AI 11", "use": "Read: firing rate, % (0-100)"}
+      ]
+    },
+    {
+      "job": "Remote DHW and BAS sensor values",
+      "how": "Set BMS TSTAT to ACTIVE at the boiler for remote DHW. Values the BAS supplies are in degrees C and must be refreshed every few seconds, or the boiler goes back to its own sensors.",
+      "points": [
+        {"ref": "BV 4", "use": "Write: tank thermostat call, 1 = on"},
+        {"ref": "AV 3", "use": "Write: tank setpoint, °C, 0-87.5 in 0.5 steps"},
+        {"ref": "AV 4", "use": "Write: tank temperature from a remote sensor, °C, -20 to 130"},
+        {"ref": "AV 5", "use": "Write: outdoor temperature, °C, -40 to 60"},
+        {"ref": "AV 6", "use": "Write: system supply temperature, °C, -20 to 130"},
+        {"ref": "BI 9", "use": "Read: tank thermostat input, 1 = on"},
+        {"ref": "BI 35", "use": "Read: DHW pump, 1 = on"}
+      ]
+    },
+    {
+      "job": "Monitoring",
+      "how": "All of these can be polled with the boiler on its own controls. On a cascade with a board only on the Leader, the cascade values are what you get; fit a board to each unit to see each one.",
+      "points": [
+        {"ref": "AI 8", "use": "Read: outlet temperature, °C"},
+        {"ref": "AI 9", "use": "Read: inlet temperature, °C"},
+        {"ref": "AI 10", "use": "Read: flue temperature, °C"},
+        {"ref": "AI 7", "use": "Read: outlet setpoint, °C"},
+        {"ref": "AI 3", "use": "Read: system / cascade setpoint, °C"},
+        {"ref": "AI 5", "use": "Read: cascade total power, %"},
+        {"ref": "AI 6", "use": "Read: cascade current power, %"},
+        {"ref": "AI 12", "use": "Read: boiler pump speed, %"},
+        {"ref": "AI 4", "use": "Read: system pump speed, %"},
+        {"ref": "BI 34", "use": "Read: boiler pump, 1 = on"},
+        {"ref": "BI 38", "use": "Read: system pump, 1 = on"},
+        {"ref": "BI 32", "use": "Read: run time contacts, 1 = on"}
+      ]
+    },
+    {
+      "job": "Status, blocking and lockout",
+      "how": "AI 13 says what the boiler is actually doing; compare it with what you commanded. AI 15 changes during normal running, so only treat it as a lockout when AI 13 reads 40.",
+      "points": [
+        {"ref": "AI 13", "use": "Read: status code, e.g. 22 = heat demand from BMS, 19 = DHW tank, 40 = lockout, 32767 = no code"},
+        {"ref": "AI 14", "use": "Read: blocking code, e.g. 13 = anti-cycling time, 9 = high outlet temp, 0 = no blocking"},
+        {"ref": "AI 15", "use": "Read: lockout code (161-240), valid only when AI 13 = 40"},
+        {"ref": "BI 33", "use": "Read: alarm contacts, 1 = on"},
+        {"ref": "BI 1", "use": "Read: flow switch, 1 = on"},
+        {"ref": "BI 2", "use": "Read: gas pressure switch, 1 = on"},
+        {"ref": "BI 4", "use": "Read: air pressure switch, 1 = on"},
+        {"ref": "BI 5", "use": "Read: blocked drain switch, 1 = on"},
+        {"ref": "BI 6", "use": "Read: auto reset high limit, 1 = on"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Fit the optional Modbus/BACnet communication board and connect it to the boiler control board; the harnesses only fit one way.",
+    "Set the MS/TP MAC on DIP switches 1-8 (values 1, 2, 4 ... 128, added together). The board is a master only, so use 0-127 and leave switch 8 off.",
+    "Set baud on DIP 9 and 10: off/off 9600, on/off 19200, off/on 38400, on/on 76800.",
+    "Expect device instance 600000 + MAC (600000 is the model-dependent base; 600050 for MAC 50) and device name MTR-01 BACnet.",
+    "Wire A to + and B to -, shielded twisted pair, 120 ohm terminators at both ends, max 4000 ft and 32 nodes.",
+    "Check the green LED D7: 1 s bright / 1 s dim is normal; 1.5 s on / 0.5 s off means no BACnet traffic; 0.5 s on / 1.5 s off means no link to the burner control.",
+    "Before taking control, read AI 8, AI 13 and AI 11 to prove monitoring works with the boiler on its own controls.",
+    "At the boiler (installer menu, Control Modes) set BMS to ACTIVE, set BMS Type, and set Modbus T/O.",
+    "Write AV 0 for the chosen mode, then BV 0 = 1 (and AV 2 in Mode 2 or 3), and confirm AI 13 changes to 22 (heat demand from BMS).",
+    "Stop writing and confirm the boiler drops back to its own control after the Modbus T/O time (default 10 s)."
+  ],
+  "startup": [
+    "Turn off main power and the manual gas shutoff.",
+    "Mount the communication board on its sheet metal base and cover, and fix it to the jacket at the pilot holes.",
+    "Take power off the transformer (connection B), connect the harness leads A, C, D and B, and plug the board into the boiler control board.",
+    "Restore power and gas.",
+    "Set the control: hold LEFT SELECT for 5 s, enter the installer code from the manual, open Control Modes, pick the BMS protocol entry and set it to ACTIVE, then choose the control mode and finish its settings."
+  ],
+  "field_notes": [
+    "Two different timeouts apply. Values the BAS supplies (system temp, tank temp, the 0-10 V/rate command) must be rewritten every few seconds or the boiler returns to its own readings after the Modbus T/O time. Plain commands such as the enable must be refreshed at least every 4 minutes.",
+    "Modbus T/O is set at the boiler under Control Modes. The BACnet section gives 5-120 s, default 10 s; the Unit Operation section of the same manual says 0-120 s. The timer restarts on every write, and Lochinvar recommends the shortest setting.",
+    "AV 2 is a percent that the control reads as a 0-10 V signal. In SETPOINT mode it is scaled between the BMS setpoints at low and high input. The Knight 81-286 service manual (the only service manual used for this page; it covers Knight 81-286 only) gives defaults of 2.0 V = 70 °F (21 °C) and 10.0 V = 180 °F (82 °C), and BMS Type defaults to SETPOINT. The communication manual's page 29 table shows the same 70 °F / 180 °F at 2 V / 10 V.",
+    "The manual's worked examples disagree with each other. Page 29 lists 70 °F / 180 °F defaults but computes with 68, 69 and 158 °F and gets 57 % for 110 °F; page 33 uses 69.8 °F and 179.6 °F and gets 49 % for the same 110 °F. Work out your own scaling from the BMS menu values on the boiler.",
+    "In the Knight 81-286 service manual, when BMS Thermostat Input is INACTIVE the boiler is enabled by the 0-10 V value itself: on at On Volts (default 2.0 V) and off at On Volts minus Off Differential (default 1.0 V). The same manual says the ModBus parameter must also be ACTIVE when control comes over the bus.",
+    "Temperatures on the bus are degrees C. The manual's conversion section multiplies temperatures by 10 and works in hex, with a Modbus holding register as its example. The BACnet table lists the same objects in Deg C with 0.1 resolution and does not say whether that x 10 applies to BACnet values, so compare one reading with the boiler display before trusting the scale.",
+    "The remote DHW table writes 0008 hex to AV 1 to enable the tank thermostat, but the tank thermostat object is BV 4 (Modbus coil 00005). The manual does not explain this bit mapping, so test it.",
+    "AV 0 bit 7 is named System Return Temperature, while the matching Modbus holding register 40008 is DHW Recirculation Temperature. BACnet has no AV 7 at all, so this value cannot be written over BACnet.",
+    "Lockouts cannot be reset over BACnet; no reset object exists. The Knight 81-286 service manual says faults that need a manual reset are cleared with the RESET button on the SMART SYSTEM display once the cause is fixed. Armor and Knight XL have their own service manuals, which were not used here.",
+    "AWH and KBX appliances use a different menu (Main Menu > Setup > BMS, Demand Configuration with ENABLE and BMS each ACTIVE or INACTIVE) but the same AV 0 values: 1, 5 or 4."
+  ],
+  "alarm_set": "knight-armor-alarm-codes",
+  "sources": [
+    {
+      "title": "Modbus and BACnet Communication Instructions",
+      "doc_number": "MODB-I-O_100161545_2000014822 Rev T",
+      "url": "https://assets.lochinvar.com/damroot/Original/10014/MODB-I-O_100161545_2000014822_Rev_T_(54850).pdf",
+      "pages": "2-4, 10, 13-19, 24-35"
+    },
+    {
+      "title": "Knight 81-286 Service Manual",
+      "doc_number": "KBII-SER_100161472_2000013391 Rev K",
+      "url": "https://assets.lochinvar.com/damroot/Original/10014/662034KBII-SER%20Rev%20K_100161472_2000013391%20(Water%20Chemistry).pdf",
+      "pages": "17-18, 24, 26-27, 37-46"
+    }
+  ]
+}

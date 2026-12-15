@@ -1,0 +1,114 @@
+{
+  "jobs": [
+    {
+      "job": "Take control from the BMS",
+      "how": "Out of the box the valve follows the analog signal on wire 3 and ignores AO 1. Switch the setpoint source to Bus first, then pick what AO 1 means with the control mode.",
+      "points": [
+        {"ref": "MV 122", "use": "Write 2 = Bus so AO 1 is used (default 1 = Analog, 0-10 V on wire 3)"},
+        {"ref": "MV 100", "use": "Write 1 = Position, 2 = Flow (default), 3 = Power, 4 = Differential pressure control. Changing it resets the valve"},
+        {"ref": "AO 1", "use": "Write: setpoint 0-100 %, read as % position, % of flow range or % of Pmax depending on MV 100 (relinquish default 0)"},
+        {"ref": "AI 6", "use": "Read: the analog setpoint in %; out of service while MV 122 = Bus"},
+        {"ref": "MV 1", "use": "Write 1 = None, 2 = Open, 3 = Close, 4 = Minimum, 6 = Maximum, 7 = Nominal, 11 = Motor stop"}
+      ]
+    },
+    {
+      "job": "Flow and power limits",
+      "how": "In flow control AO 1 is scaled between the minimum and maximum flow limits. In power control it is a share of Pmax. These limits are stored in non-volatile memory.",
+      "points": [
+        {"ref": "AV 90", "use": "Write: minimum flow limit, % of nominal"},
+        {"ref": "AV 94", "use": "Write: maximum flow limit, % of nominal"},
+        {"ref": "AV 100", "use": "Read: nominal flow of this valve size, unit from MV 123"},
+        {"ref": "AV 110", "use": "Write: maximum power limit, %"},
+        {"ref": "AV 17", "use": "Read: active absolute flow setpoint, unit from MV 123"},
+        {"ref": "MV 101", "use": "Write 1 = Disabled (default), 2 = dT-Manager, 3 = dT-Manager scaling"},
+        {"ref": "AV 120", "use": "Write: delta T setpoint used by the dT-Manager, unit from MV 128"}
+      ]
+    },
+    {
+      "job": "Monitoring and energy metering",
+      "how": "Read flow, the two temperatures, delta T and power. Energy and volume come as floats (AV) and as whole numbers (PIV). Check the unit-select objects before scaling anything.",
+      "points": [
+        {"ref": "AV 19", "use": "Read: measured flow, unit from MV 123 (default l/h)"},
+        {"ref": "AI 22", "use": "Read: remote temperature T1, unit from MV 127 (default °C)"},
+        {"ref": "AI 23", "use": "Read: flow body temperature T2, unit from MV 127"},
+        {"ref": "AV 22", "use": "Read: delta T, unit from MV 128"},
+        {"ref": "AV 45", "use": "Read: cooling power, unit from MV 124 (default kW)"},
+        {"ref": "AV 46", "use": "Read: heating power, unit from MV 124"},
+        {"ref": "AV 47", "use": "Read: cooling energy, unit from MV 125 (default kWh)"},
+        {"ref": "AV 48", "use": "Read: heating energy, unit from MV 125"},
+        {"ref": "PIV 31", "use": "Read: cooling energy as an integer, MV 125 unit"},
+        {"ref": "PIV 32", "use": "Read: heating energy as an integer, MV 125 unit"},
+        {"ref": "MV 200", "use": "Write 1 = Certified register (MID models), 2 = Lifetime register"}
+      ]
+    },
+    {
+      "job": "Units",
+      "how": "Factory units are metric. Set them once at commissioning; every object that follows a unit selector changes scale the moment you write it.",
+      "points": [
+        {"ref": "MV 123", "use": "Write flow unit: 1 = m³/s, 2 = m³/h, 3 = l/s, 4 = l/min, 5 = l/h (default), 6 = gpm, 7 = cfm"},
+        {"ref": "MV 124", "use": "Write power unit: 1 = W, 2 = kW (default), 3 = MW, 4 = BTU/h, 5 = kBTU/h, 6 = ton"},
+        {"ref": "MV 125", "use": "Write energy unit: 6 = kWh (default), 8 = BTU, 9 = kBTU, 10 = ton-h"},
+        {"ref": "MV 127", "use": "Write temperature unit: 1 = °C (default), 2 = K, 3 = °F"},
+        {"ref": "MV 128", "use": "Write delta T unit: 1 = °C, 2 = K, 3 = °F (default differs by document, see notes)"}
+      ]
+    },
+    {
+      "job": "Bus watchdog",
+      "how": "In the V4.2 document, if no write request arrives within the AV 130 timeout the valve runs the fail action set in MV 130, and AV 140 bit 15 means the bus watchdog triggered.",
+      "points": [
+        {"ref": "AV 130", "use": "Write: watchdog timeout, 5-3600 s (default 120)"},
+        {"ref": "MV 130", "use": "Write 1 = None (default), 2 = Open, 3 = Close, 4 = Max, 5 = Min, 7 = Stop"}
+      ]
+    },
+    {
+      "job": "Faults and status",
+      "how": "MV 99 rolls up the status objects. AV 140 is a bit field, so decode it bit by bit rather than reading it as a number.",
+      "points": [
+        {"ref": "MV 99", "use": "Read: 1 = OK, 2 = Warning, 3 = Not OK"},
+        {"ref": "AV 140", "use": "Read: bit-coded faults, more than one bit can be set (see the alarm page)"},
+        {"ref": "MV 103", "use": "Read: 1 = OK, 2 = Flow measurement error, 3 = Flow body temp not OK, 4 = Remote temp not OK, 5 = Sensor comms interrupted"},
+        {"ref": "MV 104", "use": "Read: 1 = OK, 2 = Flow above nominal, 3 = Flow with closed valve, 4 = Flow setpoint not reached, 5 = Reverse flow"},
+        {"ref": "MV 106", "use": "Read: 1 = OK, 2 = Actuator cannot move, 3 = Gear train disengaged, 4 = No comms to actuator"},
+        {"ref": "AI 1", "use": "Read: valve position, %; flagged Overridden while the gear train is disengaged"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Set the MS/TP address (0-127, default 1) and baud (9600 to 115200, default 38400) with Belimo Assistant 2 or the built-in web server. Max 32 nodes per segment without a repeater.",
+    "Device instance default is 1. The V4.2 document says that on MS/TP the instance is this value plus the MAC address, so check what the valve really reports before mapping.",
+    "Turn on the 120 ohm termination only on end-of-line valves (set in the tool). BV 99 shows whether it is on.",
+    "On BACnet IP the UDP port is configurable (default 47808) and the valve can register as a foreign device.",
+    "Max Master (1-127) and Max Info Frames are writable Device properties; set Max Master to suit the trunk.",
+    "Write the unit selectors MV 123-128 to the site's units before building any trends or graphics.",
+    "Write MV 122 = 2 Bus, set MV 100 to the control mode the sequence needs, then write AO 1 and watch AI 1 and AV 19 follow.",
+    "If the design calls for a bus fail action, set AV 130 and MV 130, stop writing, and confirm the valve goes to the fail position and AV 140 bit 15 sets.",
+    "Read MV 99 = 1 OK and AV 140 = 0 before handing over."
+  ],
+  "field_notes": [
+    "AO 1 does nothing until MV 122 is set to Bus. The factory setting is Analog, so a valve that ignores BMS writes is usually still on the wire 3 signal.",
+    "Writing MV 100 (control mode) resets the valve. Do it once at commissioning, not from a sequence.",
+    "Belimo marks all writable objects with instance 90 or higher as persistent and says they are not meant to be written on a regular basis. That covers the flow and power limits, the dT setpoints, the watchdog and the unit selectors.",
+    "Factory units are l/h, kW, kWh, m³ and °C. US jobs that skip the unit selectors end up with flow in litres per hour.",
+    "The two Belimo documents disagree on the bus watchdog. The 2023-06 interface description marks AV 130 as non-functional and reserved (default 0) and lists bits 14-15 of AV 140 as not used. The V4.2.0 description gives a working watchdog, 5-3600 s with default 120 s, and bit 15 = bus watchdog triggered. Both print application software 04.01.0000 in the PICS, so test the watchdog on site before relying on it.",
+    "In the V4.2.0 document, bit 18 of AV 140 means a 27 % minimum position is being applied, e.g. after a restart, a power failure, a manual override or a switch into differential pressure control.",
+    "Flow setpoint not reached has two different delays in both Energy Valve documents: the AV 140 description says 15 minutes, the MV 104 description says 3 minutes.",
+    "The certified (MID) meter register resets when the sensor module is replaced; the lifetime register is glycol-compensated. Belimo says to avoid switching MV 200 back and forth because it upsets logged data. On non-MID models only the lifetime register exists.",
+    "Only 6 active COV subscriptions are supported, each with a lifetime of up to 8 hours. DeviceCommunicationControl needs no password.",
+    "Document typos in the 2023-06 version: MV 220 lists '3: -' and '3: Passive' and '4: Switch', while AI 21 refers to 4 = Passive, BI 20 to 5 = Switch and AV 20 to 3 = Passive (V4.2.0 lists 4 = Passive and 5 = Switch). MV 127 is said to cover AV[23], but T2 is AI 23. The delta T unit MV 128 defaults to 2 = K in the 2023-06 document and to 1 = °C in V4.2.0."
+  ],
+  "alarm_set": "v4-valve-error-state-alarm-codes",
+  "sources": [
+    {
+      "title": "BACnet Interface Description, Energy Valve V4.2.0",
+      "doc_number": "Energy Valve V4.2.0 (2024-04-25)",
+      "url": "https://www.belimo.com/mam/general-documents/system_integration/BACnet/belimo_BACnet_Interface-description_Energy-Valve_V4_2_en-gb.pdf",
+      "pages": "4-14"
+    },
+    {
+      "title": "BACnet Interface Description, Energy Valve DN 15...50 (Version 4), 2023-06 (distributor copy)",
+      "doc_number": "Energy Valve V4, application 04.01.0000",
+      "url": "https://storage.tameson.com/asset/Products/Manuals/EN/v2v7y_md99_belimo_bacnet_interface-description_energy-valve_v4_01_en.pdf",
+      "pages": "2-8"
+    }
+  ]
+}

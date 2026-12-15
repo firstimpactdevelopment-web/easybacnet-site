@@ -1,0 +1,105 @@
+{
+  "jobs": [
+    {
+      "job": "Occupancy and application mode",
+      "how": "Four commandable inputs decide the effective occupancy. Each sits at Null by default and goes back to Null after a controller reboot, so the BMS has to write them again after a power cut. Application Mode only blocks modes, it never forces the unit to run.",
+      "points": [
+        {"ref": "MV 8", "use": "Write: occupancy schedule, 1 = Occupied, 2 = Unoccupied, 3 = Standby, 4 = Null (default)"},
+        {"ref": "MV 7", "use": "Write: occupancy override, 1 = Occupied, 2 = Unoccupied, 3 = Bypass, 4 = Standby, 5 = Null (default). Wins over the schedule and the occupancy sensor"},
+        {"ref": "MV 9", "use": "Write: occupancy sensor, 1 = Occupied, 2 = Unoccupied, 3 = Null (default)"},
+        {"ref": "MV 6", "use": "Read: effective occupancy, 1 = Occupied, 2 = Unoccupied, 3 = Bypass, 4 = Standby, 5 = Null"},
+        {"ref": "MV 10", "use": "Write: 1 = Auto, 2 = Heat, 3 = Cool, 4 = Off, 5 = Fan Only, 6 = Dehumid, 7 = Null (default; the room sensor Heat/Cool/Auto switch is used only at 7)"},
+        {"ref": "MV 12", "use": "Write: 1 = Normal, 2 = Energy Hold Off (unit uses the standby setpoints, beats effective occupancy), 3 = Null"},
+        {"ref": "MV 4", "use": "Read: unit state, 1 = Off Alarm, 2 = Off, 3 = Start, 4 = Fan Only, 5 = Prepare to Heat, 6 = Heating, 7 = Prepare to Cool, 8 = Cooling, 9 = Prepare to Dehumidify, 10 = Dehumidification"}
+      ]
+    },
+    {
+      "job": "Setpoints",
+      "how": "The six occupancy setpoints must stay in the order AV 6 <= AV 5 <= AV 4 <= AV 1 <= AV 2 <= AV 3. For a BMS-owned setpoint, set MV 14 to 1 first, then write AV 19; the controller builds the heat and cool setpoints around it using half the gap between the occupied (or standby) cool and heat setpoints.",
+      "points": [
+        {"ref": "AV 1", "use": "Write: occupied cooling setpoint, default 75 °F (stored in non-volatile memory)"},
+        {"ref": "AV 4", "use": "Write: occupied heating setpoint, default 70 °F"},
+        {"ref": "AV 2", "use": "Write: standby cooling setpoint, default 77 °F"},
+        {"ref": "AV 5", "use": "Write: standby heating setpoint, default 66 °F"},
+        {"ref": "AV 3", "use": "Write: unoccupied cooling setpoint, default 85 °F"},
+        {"ref": "AV 6", "use": "Write: unoccupied heating setpoint, default 60 °F"},
+        {"ref": "MV 14", "use": "Write: 1 = Disabled (setpoint comes from the network), 2 = Enabled (room sensor knob, default)"},
+        {"ref": "AV 19", "use": "Write: reference setpoint for occupied and standby, 50 to 95 °F; ignored unless MV 14 = 1"},
+        {"ref": "AV 35", "use": "Write: setpoint offset, -18 to +18 °F, shifts occupied and standby only (default 0)"},
+        {"ref": "AV 23", "use": "Read: effective setpoint the unit is holding now"}
+      ]
+    },
+    {
+      "job": "Space temperature from the BMS",
+      "how": "Writing a space temperature does not change the local sensor reading. The unit controls on AV 22, which follows AV 18 whenever AV 18 holds a valid value.",
+      "points": [
+        {"ref": "AV 18", "use": "Write: network space temperature, 14 to 122 °F; 621.806 °F (327.67 °C) is the null value that hands control back to the local sensor"},
+        {"ref": "AI 1", "use": "Read: hardwired space or return air sensor, not changed by AV 18"},
+        {"ref": "AV 22", "use": "Read: space temperature actually used for control"},
+        {"ref": "AV 20", "use": "Write: Receive Heartbeat in seconds, 0 = off (default). Covers AV 18, AV 35, MV 1, MV 8, MV 9, MV 10, MV 11, MV 12"}
+      ]
+    },
+    {
+      "job": "Water loop and compressor",
+      "how": "The BMS can hold the compressor off until loop flow is proven, and can see when the unit asks for flow.",
+      "points": [
+        {"ref": "MV 13", "use": "Read: 1 = No request for flow, 2 = Request for flow, 3 = Null"},
+        {"ref": "MV 1", "use": "Write: 1 = Disabled, 2 = Enabled, 3 = Null (default, compressors allowed)"},
+        {"ref": "AI 3", "use": "Read: entering water temperature, °F"},
+        {"ref": "AI 2", "use": "Read: leaving water temperature, °F"},
+        {"ref": "AI 6", "use": "Read: compressor 1 suction line temperature, °F"},
+        {"ref": "AV 15", "use": "Write: compressor minimum off time, s (default 360 s on controller v3.1 and newer, 180 s on v3.0 and older)"},
+        {"ref": "AV 16", "use": "Write: compressor minimum on time, s (default 180 s)"},
+        {"ref": "MV 11", "use": "Write: auxiliary electric heat, 1 = Disabled, 2 = Enabled, 3 = Null (enabled)"}
+      ]
+    },
+    {
+      "job": "Alarms and reset",
+      "how": "Only the highest-priority active alarm is shown. Writing Clear Alarm moves it to the Previous Alarm object.",
+      "points": [
+        {"ref": "MV 2", "use": "Read: current alarm, 1 = No Alarms, 2 to 16 = alarm (see the alarm page)"},
+        {"ref": "MV 5", "use": "Read: previous alarm, same states as MV 2"},
+        {"ref": "BV 1", "use": "Write 1 = Clear Alarm; it drops back to 0 by itself"},
+        {"ref": "MI 1", "use": "Read: condensate sensor, 1 = Dry, 2 = Wet, 3 = Null (no sensor)"},
+        {"ref": "AV 34", "use": "Write: low pressure alarm delay, 0 to 120 s (default 30 s; 0 to 99 s on controller v2.9 and older)"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Pick the MAC address. With the module's S3 address switch at 255 (factory setting) the MAC is set from the BAS or the serial menu through AV 411; with S3 at any other value AV 411 just reads back the switch.",
+    "Device instance = AV 412 (default 3101000) + MAC, so MAC 7 gives 3101007. The instance and name can also be typed in the serial configuration menu.",
+    "Set the MS/TP baud in the serial menu only (9600, 19200, 38400 or 76800, default 38400). Daikin says to stay at or below 38400 unless the wiring has been tested for more.",
+    "For the serial menu use the module's DB-9 port with a null modem cable at 19200 baud, 8 data bits, 1 stop bit, no parity, no flow control. Press S to save and check that both pages report a successful flash write.",
+    "Set Max_Master to the highest master MAC on the trunk (default 127) to cut token traffic.",
+    "Prove you have the right unit with ReinitializeDevice with the identify password from ED 15103-9: the room sensor LED flashes and the fan cycles off and on for about 15 s. It will not do this in brownout, emergency shutdown or defrost.",
+    "Read MV 4, AV 22, AI 3 and MV 2 to confirm live data and no active alarm.",
+    "Write MV 8 = 1 Occupied and confirm MV 6 reads 1; then write MV 14 = 1 and AV 19 and confirm AV 23 moves.",
+    "If the BMS supplies flow or temperature overrides, set AV 20 (Receive Heartbeat) and confirm the values fall back to Null when the BMS stops writing."
+  ],
+  "startup": [
+    "Fit the BACnet communication module to the unit controller (factory or field installed).",
+    "Check the unit controller jumpers: JP3 water or glycol loop, JP5 short or long range setpoint adjust, JP6 thermostat or room sensor control, JP4 alarm output polarity. BI 1 shows them as bits in its Description.",
+    "Do not fit a return air sensor and a wall room sensor at the same time; the unit will not run correctly.",
+    "Set addressing, baud and Max_Master as in the checklist, then save in the serial menu.",
+    "Power the unit. In cooling or heating the controller requests water flow and starts the compressor about 45 s later; the reversing valve moves 5 s after the compressor starts.",
+    "Remove the JP1 high-speed (test) jumper before leaving; it shortens timers and Daikin warns it can damage the unit if left in."
+  ],
+  "field_notes": [
+    "Every commandable override (AV 18, AV 19, AV 35, MV 1, MV 7 to MV 12) goes back to its default after the unit controller reboots. The same row for AV 19 also says it keeps the last valid value after power-up. Both statements are printed together in ED 15103-9; test the unit you have.",
+    "Objects marked as configuration (cp names) are saved in non-volatile memory with a limited number of writes. Write them once at commissioning, not on a schedule.",
+    "Writing a setpoint exactly at its minimum or maximum can give an Out of Range error because of the internal °F/°C conversion. Daikin says to stay 0.1 degree inside the limit.",
+    "Analog Null is 621.806 °F (327.67 °C). Temperatures read this value when a sensor has failed or is not used. Writing it to AV 18 hands control back to the local sensor; a null in AV 19 makes the unit use its occupied and standby setpoints.",
+    "Receive Heartbeat (AV 20) needs BACnet module software v3.3 or newer on this model. Send Heartbeat (AV 21) is not supported; use COV instead.",
+    "Changing AV 412 on an unconfigured module needs an Unconfirmed COV broadcast with Process ID 1, and that broadcast changes AV 412 on every MicroTech III WSHP module on the trunk.",
+    "BI 1 and BV 2 are bit-packed. Their Present_Value is only bit 0 (service test jumper and compressor 1). All bits are in the Description property, high bit on the left.",
+    "ReinitializeDevice needs a password, which ED 15103-9 gives (it changed with HP0 software v3.2). A cold start resets the communication module settings to factory defaults.",
+    "A Serial EEPROM Corrupted alarm can be caused by the BAS writing setpoints out of range. Daikin's SmartSource manual says to disconnect the BAS wiring and cycle power to check.",
+    "Contradiction: OM 931-7 says DIP switches set the MS/TP MAC from 0 to 127, while ED 15103-9 describes an S3 address switch with 255 meaning soft addressing and gives AV 411 a range of 1 to 127."
+  ],
+  "alarm_set": "microtech-iii-wshp-enfinity-alarm-codes",
+  "sources": [
+    {"title": "MicroTech III Water Source Heat Pump Unit Controller Protocol Information", "doc_number": "ED 15103-9", "url": "https://tahoeweb.daikinapplied.com/api/general/DownloadDocumentByName/media/MicroTech%20III%20WSHP%20Unit%20Controller%20Protocol%20Information%20Daikin%20ED%2015103.pdf", "pages": "3, 5-13, 47, 51, 53-57, 60"},
+    {"title": "MicroTech III Unit Controller for Water Source Heat Pump Units Used with Enfinity Models, Operation and Maintenance Manual", "doc_number": "OM 931-7", "url": "https://tahoeweb.daikinapplied.com/api/general/DownloadDocumentByName/media/OM_931-7_MTIII_Controller_for_Enfinity_WSHP_LR.pdf/", "pages": "7-12, 15, 20"},
+    {"title": "MicroTech III SmartSource Unit Controller with I/O Expansion Module, Installation and Maintenance Manual", "doc_number": "OM 1149-5", "url": "https://tahoeweb.daikinapplied.com/api/general/DownloadDocumentByName/media/OM_1149-5_WS_MTIIICntrl-IOExpModl_1-2Stage_LR.pdf/", "pages": "18"}
+  ]
+}

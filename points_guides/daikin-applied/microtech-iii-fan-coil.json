@@ -1,0 +1,104 @@
+{
+  "jobs": [
+    {
+      "job": "Occupancy and application mode",
+      "how": "Schedule, override and sensor inputs combine into the effective occupancy. All of them start at Null and return to Null when the unit controller reboots. When occupancy comes over the network the local occupied/unoccupied input is ignored.",
+      "points": [
+        {"ref": "MV 7", "use": "Write: schedule, 1 = Occupied, 2 = Unoccupied, 3 = Standby, 4 = Null (default)"},
+        {"ref": "MV 6", "use": "Write: override, 1 = Occupied, 2 = Unoccupied, 3 = Bypass, 4 = Standby, 5 = Null (default)"},
+        {"ref": "MV 8", "use": "Write: occupancy sensor, 1 = Occupied, 2 = Unoccupied, 3 = Null (default)"},
+        {"ref": "MV 5", "use": "Read: effective occupancy, 1 = Occupied, 2 = Unoccupied, 3 = Bypass, 4 = Standby, 5 = Null"},
+        {"ref": "MV 9", "use": "Write: 1 = Auto, 2 = Heat, 3 = Cool, 4 = Off, 5 = Fan Only, 6 = Economy, 7 = Dehumid, 8 = Null (default)"},
+        {"ref": "MV 11", "use": "Write: 1 = Normal, 2 = Energy Hold Off (standby setpoints), 3 = Null"},
+        {"ref": "MV 4", "use": "Read: 1 = Off Alarm, 2 = Off, 3 = Start, 4 = Fan Only, 5 = Heating, 6 = Economizer, 7 = Cooling, 8 = Dehumid, 9 = Null"}
+      ]
+    },
+    {
+      "job": "Setpoints",
+      "how": "Keep AV 6 <= AV 5 <= AV 4 <= AV 1 <= AV 2 <= AV 3. To own the setpoint from the BMS, set MV 12 to 1 and then write AV 37.",
+      "points": [
+        {"ref": "AV 1", "use": "Write: occupied cooling setpoint, default 75 °F"},
+        {"ref": "AV 4", "use": "Write: occupied heating setpoint, default 70 °F"},
+        {"ref": "AV 3", "use": "Write: unoccupied cooling setpoint, default 85 °F"},
+        {"ref": "AV 6", "use": "Write: unoccupied heating setpoint, default 60 °F"},
+        {"ref": "MV 12", "use": "Write: 1 = Disabled (network setpoint), 2 = Enabled (room sensor, default)"},
+        {"ref": "AV 37", "use": "Write: reference setpoint 50 to 95 °F; only used with MV 12 = 1"},
+        {"ref": "AV 38", "use": "Write: setpoint offset, -18 to +18 °F (occupied and standby only)"},
+        {"ref": "AV 21", "use": "Read: effective setpoint"}
+      ]
+    },
+    {
+      "job": "Network temperatures",
+      "how": "Writing a network space or water temperature does not change the local sensor objects; the effective objects show what the unit uses.",
+      "points": [
+        {"ref": "AV 36", "use": "Write: network space temperature, 14 to 122 °F; 621.806 °F (327.67 °C) = null"},
+        {"ref": "AV 22", "use": "Read: space temperature used for control"},
+        {"ref": "AV 35", "use": "Write: network entering water temperature, 32 to 212 °F"},
+        {"ref": "AV 20", "use": "Read: entering water temperature used for control"},
+        {"ref": "AV 34", "use": "Write: Receive Heartbeat, s, 0 = off (default); BACnet module v1.1 or newer"}
+      ]
+    },
+    {
+      "job": "Valves, fan and economizer",
+      "how": "On two-pipe units the valve only opens when the water is far enough above or below room temperature. The PI loop objects show commanded valve and damper positions.",
+      "points": [
+        {"ref": "LO 1", "use": "Read: heating valve commanded position, %"},
+        {"ref": "LO 2", "use": "Read: cooling valve commanded position, %"},
+        {"ref": "LO 4", "use": "Read: economizer commanded position, %"},
+        {"ref": "MV 3", "use": "Read: fan speed, 1 = Off, 2 = Low, 3 = Medium, 4 = High, 5 = On"},
+        {"ref": "AV 40", "use": "Read: terminal load, -100 to +100 %; positive = cooling needed, negative = heating needed"},
+        {"ref": "AV 27", "use": "Write: heating enable differential, EWT must be this much above room (default 5 °F, two-pipe)"},
+        {"ref": "AV 7", "use": "Write: cooling enable differential, room must be this much above EWT (default 5 °F, two-pipe)"},
+        {"ref": "MV 13", "use": "Write: economizer, 1 = Disabled, 2 = Enabled, 3 = Null (enabled)"},
+        {"ref": "MV 10", "use": "Write: auxiliary electric heat, 1 = Disabled, 2 = Enabled, 3 = Null (enabled)"}
+      ]
+    },
+    {
+      "job": "Alarms and filter",
+      "how": "MV 1 shows the top active alarm and BV 4 shows all faults at once as bits in its Description. Some alarms cannot be cleared from the BAS.",
+      "points": [
+        {"ref": "MV 1", "use": "Read: current alarm, 1 = No Alarms, 2 to 12 = alarm (see alarm page)"},
+        {"ref": "MV 2", "use": "Read: previous alarm"},
+        {"ref": "BV 1", "use": "Write 1 = Clear Alarm; returns to 0 by itself"},
+        {"ref": "BV 4", "use": "Read: all faults as bits in Description; Present_Value is bit 0 (Invalid Equipment Configuration)"},
+        {"ref": "AV 43", "use": "Write: filter alarm after this many fan hours, 0 or 360 to 4320 (default 1440; 0 = off)"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Choose an addressing method from IM 1013-1: set the 8-position S3 DIP switch to 0-127 (binary, switch 1 = bit 0) for a fixed MAC, or leave it at 255 (factory) for auto-addressing.",
+    "Auto-addressing: with S3 at 255, power the unit, wait at least 2 minutes while the module listens to the trunk, then hold the room sensor Timed Override button 11 s or more. It takes the highest free MAC counting down from 127.",
+    "Device instance = 3101000 + MAC by default (AV 412 + MAC when AV 412 is changed). Do not use instance 300; it marks the unconfigured state.",
+    "Baud (default 38400; 9600 to 76800) and equipment configuration can only be changed in the module's serial menu: DB-9 port, null modem cable, 19200 8-N-1, no flow control. Press S and check both flash writes report success.",
+    "Set Max_Master to the highest master MAC on the trunk (default 127).",
+    "Send ReinitializeDevice with the identify password from ED 15135-6: room sensor LED flashes and the fan cycles for about 15 s. It will not do this with an Invalid Equipment Configuration or Emergency Shutdown alarm, or during actuator calibration.",
+    "Read MV 4, AV 22, AV 20 and MV 1, and look at BV 5 Description to confirm the equipment configuration matches the unit.",
+    "Write MV 7 = 1 and check MV 5 = 1; write MV 12 = 1 and AV 37 and check AV 21.",
+    "If the BMS sends overrides, set AV 34 and confirm they fall back to Null when writes stop."
+  ],
+  "startup": [
+    "The unit will not run until all inputs and safeties read normal.",
+    "Confirm the equipment configuration (BV 5) matches the installed valves, electric heat, fan speeds and economizer. It is set in the serial menu with three hex bytes plus 80 as the fourth byte, then wait 10 s and restart the controller.",
+    "After a configuration change, check that Invalid Equipment Configuration is not shown on the room sensor LED or at the BAS.",
+    "Do not connect a wall room sensor and a return air sensor at the same time.",
+    "Heating and cooling are only enabled once the fan is running."
+  ],
+  "field_notes": [
+    "All commandable overrides go back to Null on a unit controller reboot. ED 15135-6 prints in the same AV 37 row that it keeps its last valid value after power-up, which conflicts with that.",
+    "Equipment configuration (BV 5, soft jumpers) cannot be written from the BAS. It is set in the serial menu and is locked unless bits 24-31 are set to 80 hex; Daikin asks you to call Controls Customer Support before changing it.",
+    "MV 9 text says the room sensor mode switch is used only when MV 9 = 7 (Null), but the state list (corrected in revision 6) has 7 = Dehumid and 8 = Null.",
+    "AV 42 (long range setpoint minimum) is printed as having to be greater than or equal to the maximum; AV 41 says the maximum must be greater than or equal to the minimum. The AV 42 wording looks like a typo.",
+    "Fan minimum on and off timers default to 180 s (120 to 1200 s), so a fan command may not act at once. Leaving dehumidification starts a fixed 180 s minimum off timer.",
+    "Two-pipe units sample entering water: the valve opens, the controller waits the flow timer (AV 23, default 120 s), then decides if hydronic heat or cool is allowed. AV 24 sets the sampling interval (default 120 min, 0 = off).",
+    "The filter alarm timer (AV 43) only works when the dirty filter binary input is disabled in the equipment configuration.",
+    "Configuration objects (cp names) and the loop Proportional_Constant and Integral_Constant properties are kept in non-volatile memory with limited write life. ED 15135-6 says to put PI settings back to the defaults if there is a field issue.",
+    "PI loops scan every 10 s. A 3 % deadband means the output must move more than 1.5 % before the actuator is driven.",
+    "Contradiction on addressing: IM 1013-1 and ED 15135-6 describe an S3 switch with 0-127 fixed and 255 auto; OM 1111-3 only says DIP switches set the MAC from 0 to 127. ED 15135-6 gives AV 411 a range of 1 to 127."
+  ],
+  "alarm_set": "microtech-iii-fan-coil-alarm-codes",
+  "sources": [
+    {"title": "MicroTech III Fan Coil Unit Controller Protocol Information", "doc_number": "ED 15135-6", "url": "https://tahoeweb.daikinapplied.com/api/general/DownloadDocumentByName/media/MicroTech%20III%20FCU%20Unit%20Controller%20Protocol%20Information%20Daikin%20ED%2015135-6.pdf", "pages": "3, 5-14, 25-28, 30, 35"},
+    {"title": "MicroTech III Unit Controller with I/O Expansion Module (fan coils), Operation and Maintenance Manual", "doc_number": "OM 1111-3", "url": "https://tahoeweb.daikinapplied.com/api/general/DownloadDocumentByName/media/OM1111-3.pdf/", "pages": "12-14, 17, 21"},
+    {"title": "MicroTech III Fan Coil BACnet MS/TP Communication Module, Installation and Maintenance Manual", "doc_number": "IM 1013-1", "url": "https://tahoeweb.daikinapplied.com/api/general/DownloadDocumentByName/media/Daikin_IM_1013-1_HR_MT-III_FCU-BACnet_Com_Manual.pdf/", "pages": "5, 9-10, 12"}
+  ]
+}

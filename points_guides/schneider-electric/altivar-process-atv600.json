@@ -1,0 +1,205 @@
+{
+  "jobs": [
+    {
+      "job": "Run, stop and direction",
+      "how": "BACnet goes through the VW3A3725 option module. Set [Ref Freq 1 Config] Fr1 = [Ref. Freq-Com. Module] nEt; its factory setting is [AI1]. Keep [Control Mode] CHCF on a CiA 402 mode: the factory setting [Not separ.] SIM is the one Schneider's example uses when command and reference both come from BACnet. The module maps BV 10 onto CiA 402 control word bits for you.",
+      "points": [
+        {
+          "ref": "BV 10",
+          "use": "Write: Active = START, Inactive = STOP"
+        },
+        {
+          "ref": "BV 11",
+          "use": "Write: Active = REV, Inactive = FWD"
+        },
+        {
+          "ref": "BV 0",
+          "use": "Read: Active = RUN, Inactive = READY"
+        },
+        {
+          "ref": "BV 7",
+          "use": "Read: Active = drive ready and waiting for a start"
+        },
+        {
+          "ref": "BV 4",
+          "use": "Read: Active = HAND (forced local), Inactive = AUTO"
+        },
+        {
+          "ref": "BV 8",
+          "use": "Read: Active = REACHED, the target speed"
+        }
+      ]
+    },
+    {
+      "job": "Speed reference",
+      "how": "AV 16 is a percent value. The drive only accepts a start once both the command and the reference have been written at least once on the BACnet channel.",
+      "points": [
+        {
+          "ref": "AV 16",
+          "use": "Write: speed reference, %"
+        },
+        {
+          "ref": "AV 1",
+          "use": "Read: output frequency, Hz"
+        },
+        {
+          "ref": "AV 0",
+          "use": "Read: output speed, rpm"
+        },
+        {
+          "ref": "AV 23",
+          "use": "Write: acceleration time, s"
+        }
+      ]
+    },
+    {
+      "job": "Monitoring",
+      "how": "Several values are in percent, not engineering units: power, torque and the thermal states.",
+      "points": [
+        {
+          "ref": "AV 4",
+          "use": "Read: motor current, A"
+        },
+        {
+          "ref": "AV 6",
+          "use": "Read: motor power, %"
+        },
+        {
+          "ref": "AV 2",
+          "use": "Read: DC bus voltage, V"
+        },
+        {
+          "ref": "AV 7",
+          "use": "Read: drive thermal state, %"
+        },
+        {
+          "ref": "AV 15",
+          "use": "Read: motor thermal state, %"
+        },
+        {
+          "ref": "AV 14",
+          "use": "Read: operating time, h"
+        },
+        {
+          "ref": "AV 8",
+          "use": "Read: energy counter, resettable, kWh"
+        }
+      ]
+    },
+    {
+      "job": "PID setpoint",
+      "how": "The BMS can supply the process PID setpoint (drive register PISP). There is no dedicated BACnet object for writing PID feedback; AV 10 only reads it.",
+      "points": [
+        {
+          "ref": "AV 27",
+          "use": "Write: PID setpoint from BACnet"
+        },
+        {
+          "ref": "AV 10",
+          "use": "Read: PID feedback, %"
+        },
+        {
+          "ref": "AV 11",
+          "use": "Read: PID error, %"
+        }
+      ]
+    },
+    {
+      "job": "Faults and reset",
+      "how": "BV 2 flags the fault state. AV 18 to AV 20 hold the current and two previous error codes. BV 14 resets on a rising edge.",
+      "points": [
+        {
+          "ref": "BV 2",
+          "use": "Read: Active = FAULTED"
+        },
+        {
+          "ref": "AV 18",
+          "use": "Read: current error code"
+        },
+        {
+          "ref": "AV 19",
+          "use": "Read: previous error, n-1"
+        },
+        {
+          "ref": "AV 20",
+          "use": "Read: previous error, n-2"
+        },
+        {
+          "ref": "BV 14",
+          "use": "Write: Inactive then Active, reset acts on the rising edge"
+        }
+      ]
+    },
+    {
+      "job": "Any other drive parameter",
+      "how": "The mailbox reads or writes any drive parameter by its logical address. BV 15 and BV 16 fall back to inactive by themselves and always read 0.",
+      "points": [
+        {
+          "ref": "AV 25",
+          "use": "Write: logical address of the parameter"
+        },
+        {
+          "ref": "BV 15",
+          "use": "Write: Active = READ; the value then shows in AV 26"
+        },
+        {
+          "ref": "AV 26",
+          "use": "Read or write: parameter value"
+        },
+        {
+          "ref": "BV 16",
+          "use": "Write: Active = WRITE the value in AV 26"
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    "Check the drive software is V1.7 or later; the VW3A3725 module needs it. Fit the module in slot A with power off.",
+    "Wire the 5-pin plug: Data+, Data-, signal common and shield. Fit 120 ohm terminators at the two ends of the daisy chain only; the module has no bias resistors and is a 0.5 unit load.",
+    "In [Communication] > [Comm parameters] > [BACnet MS/TP] set [Address] AdrC. Factory setting is 0.",
+    "Set [Max master address] MMn. The factory setting is 1, which is too low for most trunks; Schneider's own example sets 127.",
+    "Leave [Bit rate] bdr on Automatic (factory) or fix it at 9600, 19200, 38400 or 76800. [Data rate used] bdru shows what it locked onto. Frame format is fixed at 8-N-1.",
+    "Set [Instance nb] INXP (0-4194303, factory 1) and check [Max info frames] MiF (factory 10).",
+    "Set [Ref Freq 1 Config] Fr1 = [Ref. Freq-Com. Module] nEt (factory setting AI1) and leave [Control Mode] CHCF on a CiA 402 mode (factory setting [Not separ.] SIM). An I/O profile setting gives an EPF2 fieldbus error.",
+    "Set [Fieldbus timeout] tLP and [Fieldbus Interrupt Resp] CLL for the job.",
+    "Prove it: watch the MS LED blink green, check [Rx frame count] tFCr rising and [Incorrect frame count] EFC flat, write AV 16 then BV 10 Active, and read BV 0 and AV 1."
+  ],
+  "startup": [
+    "Reset the drive to factory settings: [File management] > [Factory settings], group list [All], then [Go to Factory Settings].",
+    "Set [Ref Freq 1 Config] Fr1 to [Ref. Freq-Com. Module] nEt under [Complete Settings] > [Command and Reference].",
+    "Set the BACnet address, max master and fieldbus timeout (the example uses address 2, MMn 127, tLP 5.0 s) and leave bit rate, instance and max info frames at factory values if they suit.",
+    "Discover the drive from the controller and refresh its object list."
+  ],
+  "field_notes": [
+    "Max master is 1 from the factory, while Schneider's own setup example changes it to 127. Leaving it at 1 means the module will not pass the token to masters at higher addresses.",
+    "Fieldbus timeout tLP (0.1-60.0 s, factory 1.0 s): if no BACnet message addressed to the drive arrives in that time it raises CnF [Fieldbus Com Interrupt]. The default reaction CLL is freewheel stop and fault. Other choices are ramp, fast stop or DC injection (all fault), or ignore, stop per Stt, fallback speed LFF, or hold speed, which do not fault.",
+    "Monitoring only starts once the command or reference has been written on the BACnet channel, and the drive will not start until both have been written at least once.",
+    "Writes to commandable objects always succeed, even if the drive is not ready or refuses the value; no error comes back. Reading a commandable object returns the priority array result, not what the drive actually did, so check the status objects instead.",
+    "The module needs a CiA 402 control mode; with the I/O profile configured it raises EPF2 [Fieldbus Error]. In CiA 402 the drive only starts after the state sequence, which BV 10 handles.",
+    "MBOX writes go to RAM only. Saving them needs CMI bit 1 = 1, which only works with the drive stopped. BV 23 STORE CONFIG saves the module's own non-volatile data and takes effect after a restart.",
+    "BO 0 to BO 2 and the AO objects only work for outputs that have no function assigned in the drive.",
+    "On exiting forced local (BV 4 = HAND) the drive copies the local run, direction and reference into the active channel and only resumes channel monitoring after [Time-out forc. local] FLOt.",
+    "The 2020 manual lists more objects than the 2018 PICS this points list was built from (extra digital inputs and relays for extension modules, AI 3/AI 4, and a non-resettable kWh AV 9). Some unit columns are clearly misprinted, for example DECEL1 TIME shown in %. The PICS gives BV 23 STORE CONFIG as read-only, while the manual lists it as writable.",
+    "The PICS names AV 6 POWER and the thermal states in %, and the manual gives the same; neither gives kW. Neither document says how the error values in AV 18 to AV 20 (drive registers DP0 to DP2) are coded."
+  ],
+  "sources": [
+    {
+      "title": "Altivar Process ATV600 BACnet MS/TP Manual - VW3A3725",
+      "doc_number": "QGH66984.02",
+      "url": "https://download.schneider-electric.com/files?p_Doc_Ref=QGH66984&p_enDocType=User+guide&p_File_Name=ATV600_BACnet_Manual_EN_QGH66984_02.pdf",
+      "pages": "28-32, 35-38, 43, 46-49, 61, 70, 72, 74, 77-79, 83-92"
+    },
+    {
+      "title": "BACnet PICS, Altivar Process ATV630/ATV650/ATV660/ATV690 (BACnet International listing)",
+      "doc_number": "PICS 2018-03-07",
+      "url": "https://www.bacnetinternational.net/catalog/manu/schneider%20electric/pics_atv6x.pdf",
+      "pages": "1-6"
+    },
+    {
+      "title": "Altivar Process ATV600 Programming Manual ([Control Mode] CHCF and [Ref Freq 1 Config] Fr1 factory settings)",
+      "doc_number": "EAV64318.14",
+      "url": "https://download.schneider-electric.com/files?p_Doc_Ref=EAV64318&p_enDocType=User+guide&p_File_Name=ATV600-Programming-Manual-EN-EAV64318-14.pdf",
+      "pages": "239-242"
+    }
+  ]
+}

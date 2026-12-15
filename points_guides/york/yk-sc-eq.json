@@ -1,0 +1,109 @@
+{
+  "jobs": [
+    {
+      "job": "Hand control to the BAS",
+      "how": "The SC-EQ only passes your writes through when the chiller panel has the matching control source set to BAS. That choice is made at the OptiView panel (Standard access or higher), not over BACnet. Read the source objects to prove it.",
+      "points": [
+        {"ref": "MV 10", "use": "Read: run/stop source, printed 0 = Local, 1 = BAS, 2 = Hardwire (multistate may read printed value + 1)"},
+        {"ref": "MV 11", "use": "Read: cooling setpoint source, printed 0 = Local, 1 = BAS, 2 = 0-10 V, 3 = 4-20 mA, 4 = PWM"},
+        {"ref": "MV 13", "use": "Read: current limit source, same codes as MV 11"},
+        {"ref": "MV 12", "use": "Read: heating setpoint source (the panel offers it when heat pump is enabled), same codes as MV 11"},
+        {"ref": "MV 5", "use": "Read: overall unit control source, printed 0 = Local, 1 = ISN (BAS), 2 = Analog, 3 = Digital, 4 = Modem, 5 = Remote"},
+        {"ref": "BV 8", "use": "Read: panel stop switch state"}
+      ]
+    },
+    {
+      "job": "Start and stop",
+      "how": "Write the remote run/stop. With the run/stop source in BAS, the panel's Local Run must also be set or the remote run is not permitted. Read the operation code and motor status to see what the chiller is actually doing.",
+      "points": [
+        {"ref": "BV 1", "use": "Write: 1 = Run, 0 = Stop"},
+        {"ref": "MV 1", "use": "Read: operation code + 1, e.g. 1 = stopped ready to start, 9 = running normal, 7 = start inhibit"},
+        {"ref": "AV 401", "use": "Read: same operation code, raw printed number (0 = stopped, ready to start)"},
+        {"ref": "BV 5", "use": "Read: compressor motor, 1 = On"},
+        {"ref": "MV 7", "use": "Read: start inhibit code + 1, 2 = anti-recycle"},
+        {"ref": "AV 32", "use": "Read: anti-recycle time remaining, minutes"},
+        {"ref": "BV 7", "use": "Read: chilled liquid pump command, 1 = On"},
+        {"ref": "BV 9", "use": "Read: chilled liquid flow switch, 1 = Closed"}
+      ]
+    },
+    {
+      "job": "Setpoints and demand limit",
+      "how": "Write the remote leaving chilled liquid setpoint and current limit, then read the selected values the chiller is really using. The active setpoint ramps toward a new value instead of jumping.",
+      "points": [
+        {"ref": "AV 1", "use": "Write: remote leaving chilled liquid setpoint, °F (water 36-86 °F per the OptiView guide)"},
+        {"ref": "AV 19", "use": "Read: leaving chilled liquid setpoint in use, °F"},
+        {"ref": "AV 2", "use": "Write: remote current limit, % of FLA"},
+        {"ref": "AV 20", "use": "Read: current limit in use, %"},
+        {"ref": "AV 3", "use": "Write: remote heating setpoint, °F (heat pump jobs, 65-122 °F)"},
+        {"ref": "AV 117", "use": "Read: active heating setpoint, °F"},
+        {"ref": "MV 6", "use": "Read: modified run code + 1, e.g. 6 = motor high current limit"}
+      ]
+    },
+    {
+      "job": "Monitoring",
+      "how": "Trend the water temperatures, pressures and load. Totals for hours and kWh are split into two AVs on this card.",
+      "points": [
+        {"ref": "AV 5", "use": "Read: leaving chilled liquid temperature, °F"},
+        {"ref": "AV 6", "use": "Read: entering chilled liquid temperature, °F"},
+        {"ref": "AV 10", "use": "Read: entering condenser liquid temperature, °F"},
+        {"ref": "AV 11", "use": "Read: leaving condenser liquid temperature, °F"},
+        {"ref": "AV 7", "use": "Read: evaporator pressure, PSIG"},
+        {"ref": "AV 8", "use": "Read: condenser pressure, PSIG"},
+        {"ref": "AV 12", "use": "Read: motor current, % FLA"},
+        {"ref": "AV 123", "use": "Read: operating hours, low part (total = AV 124 x 10,000 + this)"},
+        {"ref": "AV 124", "use": "Read: operating hours, offset part"}
+      ]
+    },
+    {
+      "job": "Faults and warnings",
+      "how": "Each code object reads 1 when nothing is active. Any other value is the printed code plus 1; the AV copies carry the printed code with no offset. Faults cannot be cleared over BACnet.",
+      "points": [
+        {"ref": "MV 2", "use": "Read: safety fault code + 1 (1 = none); needs a manual Clear at the panel"},
+        {"ref": "AV 402", "use": "Read: safety fault code as printed (0 = none)"},
+        {"ref": "MV 3", "use": "Read: cycling fault code + 1 (1 = none); clears and restarts by itself"},
+        {"ref": "AV 403", "use": "Read: cycling fault code as printed"},
+        {"ref": "MV 4", "use": "Read: warning code + 1 (1 = none)"},
+        {"ref": "AV 404", "use": "Read: warning code as printed"},
+        {"ref": "MV 8", "use": "Read: internal fault code + 1 (1 = none)"}
+      ]
+    },
+    {
+      "job": "SC-EQ card settings",
+      "how": "A few objects configure the card itself rather than the chiller.",
+      "points": [
+        {"ref": "MV 65001", "use": "Write: units sent to the BAS, printed 0 = IP, 1 = SI; set it to match the chiller display"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Check the SC-EQ is wired to the OptiView: J7 (RS-232) to micro panel J2, J9 power harness to J21. On a replaced E-Link the BAS plug terminals are in different places, so rewire J12 (+ white, - blue, REF black).",
+    "Wire the trunk to J12 (+, -, COM/REF, SHLD). For a two-wire BAS, fit the 100 ohm 1 W resistor between J12 COM and J10 COM to panel ground. Turn the BAS EOL switch S2 on only if the card is at the end of the trunk.",
+    "Set the MAC on DIP switch SW1, switches 1-7 binary weighted for 1-127 (switch 8 unused), then cycle the card's power.",
+    "Wait up to 120 s. The card finds the BAS protocol, the baud rate and the chiller model on its own.",
+    "Discover the device. The instance is 5000 + MAC (MAC 6 gives 5006). To change it, write BV 65000 = Manual and AV 65000 = the new instance (1 to 4914302), or use an SC-AP.",
+    "At the panel, set the Run/Stop, Cooling Setpoint and Current Limit sources to BAS, then read MV 10, MV 11 and MV 13 to confirm.",
+    "Write AV 1 and AV 2 and confirm AV 19 and AV 20 follow. Until the BAS writes them, the remote setpoints show as unreliable.",
+    "Write BV 1 = 1 with Local Run set at the panel and watch MV 1 move from ready to starting to running and BV 5 go to On.",
+    "Read MV 2, MV 3 and MV 4 and confirm each reads 1 (no code).",
+    "Confirm MV 65001 matches the chiller's IP/SI display setting so temperatures are not misread."
+  ],
+  "field_notes": [
+    "Code objects use an offset: the points list says to add 1 to the printed code for the BACnet multistate values (MV 1-8). The AV copies (AV 401-408) carry the printed number. Mixing the two gives a code one off.",
+    "The BAS run command alone does not start the chiller. The OptiView guide says the panel's Local Run must be set to permit a run when the run/stop source is remote, and that switching the source back to Local keeps the chiller in whatever run or stop state it was in.",
+    "If nothing has been written to the remote cooling setpoint, the OptiView guide gives 45 °F as the default it uses (95 °F for the remote heating setpoint).",
+    "With the current limit source in BAS, the chiller uses the remote current limit alone; the local limit and the pulldown demand limit are not applied. In the other sources the active limit is the lowest of the limits that apply.",
+    "Anti-recycle (when enabled at the panel) blocks a restart for 30 minutes on solid-state and electromechanical starters. On VSD starters the timer is 10 minutes and the inhibit only sets after five run events inside it. Watch AV 32 and MV 7 before chasing a failed start.",
+    "A low evaporator pressure cycling shutdown turns into a safety shutdown if it happens three times. Safety shutdowns need the Clear button at the panel, and some critical ones need a higher access code; nothing in the points list resets them.",
+    "AV 13-18 and AV 121-122 mean different things on VSD and solid-state starter chillers. The SC-EQ only exposes the points that apply to the connected chiller, unlike the E-Link, which served every possible point.",
+    "After swapping an E-Link for an SC-EQ, points that no longer apply show offline in the BAS. JCI says to delete the E-Link device and rediscover, or delete the offline points one by one.",
+    "Neither the SC-EQ guide nor the points list describes a BAS communication-loss timeout or heartbeat, and the code tables have no BAS comms fault.",
+    "Before a firmware update over USB, the SC-EQ guide says to put a running chiller in local mode. The update takes 15-20 minutes and is done when the Fault LED stays off for 30 s.",
+    "Panel behaviour on this page (setpoint ranges and defaults, Local Run permissive, anti-recycle times, current limit rules) comes from the OptiView touchscreen guide for YK Style H and Style J (160.95-O2). Earlier YK styles were not checked against their own operation manual, so ranges, defaults and timers may differ on those panels."
+  ],
+  "alarm_set": "yk-sc-eq-alarm-codes",
+  "sources": [
+    {"title": "YK SC-EQ BAS Points List, Rev 2.9, SC-EQ software 4.2.0.20", "doc_number": null, "url": "https://docs.johnsoncontrols.com/chillers/api/khub/documents/9LF9qQ7NhF9Hi4mdLkiTHg/content", "pages": "1-7"},
+    {"title": "SC-EQ Communication Card Installation Instructions", "doc_number": "450.50-N1 (222)", "url": "https://docs.johnsoncontrols.com/chillers/api/khub/documents/2P~o78Hw6Zd~F~_z12AEMg/content", "pages": "9, 11-15, 37-39, 44-46, 49, 59"},
+    {"title": "OptiView Touchscreen Control Center for YK Style H and Style J, Operation Guide", "doc_number": "160.95-O2 (1025)", "url": "https://docs.johnsoncontrols.com/chillers/api/khub/documents/W12LlXYYtn18syUGIVoNsQ/content", "pages": "16, 18, 28, 49, 59, 137, 175-176, 181, 185"}
+  ]
+}

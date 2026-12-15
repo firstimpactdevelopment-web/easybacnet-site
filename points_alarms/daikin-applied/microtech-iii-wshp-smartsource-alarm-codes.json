@@ -1,0 +1,86 @@
+{
+  "slug": "microtech-iii-wshp-smartsource-alarm-codes",
+  "title": "Daikin MicroTech III WSHP (SmartSource and Enfinity Large) alarm codes",
+  "controller": "MicroTech III WSHP unit controller with I/O expansion module: SmartSource Series2 (HP2) and Enfinity Large two-compressor SS2C (HP3)",
+  "applies_to": ["microtech-iii-wshp-smartsource"],
+  "summary": "These heat pumps report the highest-priority active alarm in Current Alarm (MV 2) and the last cleared one in Previous Alarm (MV 5). The state numbers are not the same on both unit types: SmartSource uses 1 to 16, Enfinity Large two-compressor units use 1 to 20 with separate compressor 1 and 2 alarms. Codes below are the MV 2 state number; Enfinity Large codes carry an SS2C prefix to keep them apart.",
+  "reading": [
+    "Read MV 2; state 1 is No Alarms. Check the unit type before decoding, since the same number means a different alarm on each type.",
+    "Write BV 1 = 1 to clear the current alarm. It moves to MV 5 and BV 1 returns to 0.",
+    "The network reset only works for faults marked as network-resettable in OM 1149-5 Table 7 and OM 1239-1 Table 8. Low EWT, IO expansion failure, EEPROM, invalid configuration and waterside economizer cutout cannot be cleared from the BAS.",
+    "Low suction and freeze faults in heating use Intelligent Reset: two auto recoveries in 24 hours, lockout on the third. OM 1239-1 says the counts are kept in memory that clears on a power cycle.",
+    "On thermostat-controlled units, cycling the thermostat from heat or cool to off and back twice within 30 s acts like a tenant override reset (OM 1149-5).",
+    "Board LEDs are also in BV 2 Description bits 5-7 (circuit 1) and 13-15 (circuit 2)."
+  ],
+  "bacnet_points": [
+    {"model": "microtech-iii-wshp-smartsource", "ref": "MV 2", "use": "Read: current alarm"},
+    {"model": "microtech-iii-wshp-smartsource", "ref": "MV 5", "use": "Read: previous alarm"},
+    {"model": "microtech-iii-wshp-smartsource", "ref": "BV 1", "use": "Write 1 = Clear Alarm"},
+    {"model": "microtech-iii-wshp-smartsource", "ref": "MV 4", "use": "Read: 1 = Off Alarm"},
+    {"model": "microtech-iii-wshp-smartsource", "ref": "AV 29", "use": "Write: low LWT differential used for the freeze fault point (default 7 °F)"},
+    {"model": "microtech-iii-wshp-smartsource", "ref": "AV 31", "use": "Write: low EWT setpoint, water loop (default 55 °F)"},
+    {"model": "microtech-iii-wshp-smartsource", "ref": "AV 30", "use": "Write: low EWT setpoint, glycol loop (default 28 °F)"},
+    {"model": "microtech-iii-wshp-smartsource", "ref": "AV 34", "use": "Write: low pressure alarm delay (default 30 s)"}
+  ],
+  "groups": [
+    {
+      "name": "SmartSource (Series2) MV 2 states",
+      "codes": [
+        {"code": "2", "name": "IO Exp Communication Fail", "action": "LEDs per Table 10: yellow on, green and red flashing.", "reset": "Auto; no button or network reset", "causes": "12-wire cable H5 to H1 not seated, run jumper on the I/O board missing, or failed I/O board."},
+        {"code": "3", "name": "Invalid Configuration", "action": "LEDs: yellow and green flashing.", "reset": "No auto, button or network reset", "causes": "Jumper settings on main or I/O board, or incompatible software."},
+        {"code": "4", "name": "Low Voltage Brownout", "action": "Compressor and fan stop. LEDs: green flashing.", "reset": "Auto at about 90 % voltage; network reset yes", "causes": "Control voltage outside 19 to 32 VAC at H1."},
+        {"code": "5", "name": "Comp High Pressure", "action": "Compressor and fan stop, locked out. LEDs: red flashing.", "reset": "Override button over 10 s or network reset", "causes": "Water flow in cooling, airflow in heating, switch wiring at H3."},
+        {"code": "6", "name": "Comp Low Pressure", "action": "Locked out after the low pressure delay. LEDs: red on.", "reset": "Override button or network reset", "causes": "Loose wiring, failed switch, low charge."},
+        {"code": "7", "name": "Comp Suction Temp Snsr Fail", "action": "LEDs: yellow and green flashing, red on.", "reset": "Network reset only (all sensor failures)", "causes": "Sensor at H6 pins 2-3; sensors are 10 kohm at 77 °F."},
+        {"code": "8", "name": "Comp Low Suction Temp", "action": "Heating: 60 s defrost, then lockout if still low. LEDs: yellow flashing.", "reset": "Heating: auto with Intelligent Reset; dehumidification: auto. Button and network reset yes", "causes": "Water flow in heating, airflow in cooling."},
+        {"code": "9", "name": "Freeze Fault Detect", "action": "LEDs: yellow and red flashing.", "reset": "Same row as low suction in OM 1149-5 Table 7; ED 15103-9 says it must be reset manually once LWT is above the lockout point", "causes": "Low entering water, below 35 °F standard or 13.5 °F extended range."},
+        {"code": "10", "name": "Room Temp Sensor Fail", "reset": "Network reset only"},
+        {"code": "11", "name": "Enter Water Temp Snsr Fail", "action": "LEDs: yellow on, red flashing (boilerless, hydronic heat or WSE units).", "reset": "Network reset only"},
+        {"code": "12", "name": "Leaving Water Temp Snsr Fail", "action": "LEDs: yellow and green flashing, red on.", "reset": "Network reset only"},
+        {"code": "13", "name": "Condensate Overflow", "action": "Compressor stops in cooling or dehumidification; heating continues. LEDs: yellow on.", "reset": "Auto; network reset yes; button no", "causes": "Poor condensate drain."},
+        {"code": "14", "name": "Low Entering Water Temp", "action": "Compressor heating blocked (no display on boilerless electric heat).", "reset": "Auto only"},
+        {"code": "15", "name": "Serial EEPROM Corrupted", "action": "LEDs: all on.", "reset": "No auto, button or network reset", "causes": "Can be the BAS writing out-of-range setpoints; otherwise replace the controller."},
+        {"code": "16", "name": "Wtrside Econ Low Temp Cutout", "action": "Waterside economizer disabled. LEDs: yellow flashing, green on, red flashing.", "reset": "Auto only", "causes": "Water below 35 °F."}
+      ]
+    },
+    {
+      "name": "Enfinity Large two-compressor (SS2C) MV 2 states",
+      "codes": [
+        {"code": "SS2C 2", "name": "IO Exp Communication Fail", "reset": "Auto; no button or network reset"},
+        {"code": "SS2C 3", "name": "Invalid Configuration", "reset": "No auto, button or network reset"},
+        {"code": "SS2C 4", "name": "Low Voltage Brownout", "reset": "Auto; network reset yes"},
+        {"code": "SS2C 5", "name": "Comp #1 High Pressure", "reset": "Override button or network reset"},
+        {"code": "SS2C 6", "name": "Comp #2 High Pressure", "reset": "Override button or network reset"},
+        {"code": "SS2C 7", "name": "Comp #1 Low Pressure", "reset": "Override button or network reset"},
+        {"code": "SS2C 8", "name": "Comp #2 Low Pressure", "reset": "Override button or network reset"},
+        {"code": "SS2C 9", "name": "Comp #1 Suctn Temp Snsr Fail", "reset": "Network reset only"},
+        {"code": "SS2C 10", "name": "Comp #2 Suctn Temp Snsr Fail", "reset": "Network reset only"},
+        {"code": "SS2C 11", "name": "Comp #1 Low Suction Temp", "reset": "Heating: auto with Intelligent Reset; cooling and dehumidification: auto. Button and network reset yes"},
+        {"code": "SS2C 12", "name": "Comp #2 Low Suction Temp", "reset": "As for Comp #1"},
+        {"code": "SS2C 13", "name": "Freeze Fault Detect", "reset": "As for low suction temp per OM 1239-1 Table 8"},
+        {"code": "SS2C 14", "name": "Room Temp Sensor Fail", "reset": "Network reset only"},
+        {"code": "SS2C 15", "name": "Entering Water Temp Sensor Fail", "reset": "Network reset only"},
+        {"code": "SS2C 16", "name": "Leaving Water Temp Snsr Fail", "reset": "Network reset only"},
+        {"code": "SS2C 17", "name": "Condensate Overflow", "reset": "Auto; network reset yes"},
+        {"code": "SS2C 18", "name": "Low Entering Water Temp", "reset": "Auto only"},
+        {"code": "SS2C 19", "name": "Serial EEPROM Corrupted", "reset": "No auto, button or network reset"},
+        {"code": "SS2C 20", "name": "Wtrside Econ Low Temp Cutout", "reset": "Auto only"}
+      ]
+    }
+  ],
+  "notes": [
+    "MV 2 state 1 is No Alarms on both unit types and is not listed.",
+    "OM 1149-5 Table 9 priority order: I/O expansion fail, invalid configuration, brownout, emergency shutdown, high pressure, low pressure, suction sensor, freeze fault, low suction, room sensor, EWT sensor, LWT sensor, condensate, low EWT, EEPROM, WSE cutout, service test. This differs from the single-stage Enfinity order in OM 931-7, where emergency shutdown comes first.",
+    "Freeze fault reset: OM 1149-5 and OM 1239-1 put it in the same reset row as low suction temperature (auto with Intelligent Reset in heating), while ED 15103-9 (AV 29 row) says the freeze fault must be reset manually. The documents disagree.",
+    "Alarm output polarity: OM 1149-5 and the SmartSource BV 2 bit table (ED 15103-9 page 52, bit 4) both say terminal A is energized on a fault. The single-stage BV 2 table says the opposite (energized with no fault), and OM 931-7 makes it depend on jumper JP4.",
+    "IO Expansion Communication Fail LEDs are printed two ways in OM 1149-5: yellow on, green and red flashing in Table 10 (page 16), but yellow on, green flashing, red off in the troubleshooting section (page 17).",
+    "In OM 1149-5 the Baseboard Communication Fail LED pattern (yellow and red flashing) is the same as Freeze Fault Detect in Table 10, and the troubleshooting text for EWT sensor fail repeats the JP8 and H5 to H1 cable checks. Printed as found.",
+    "Reset columns for SS2C codes come from OM 1239-1 Table 8; LED patterns are only given here for SmartSource from OM 1149-5."
+  ],
+  "source": {"title": "MicroTech III SmartSource Unit Controller with I/O Expansion Module, Installation and Maintenance Manual", "doc_number": "OM 1149-5", "url": "https://tahoeweb.daikinapplied.com/api/general/DownloadDocumentByName/media/OM_1149-5_WS_MTIIICntrl-IOExpModl_1-2Stage_LR.pdf/", "pages": "14-18"},
+  "extra_sources": [
+    {"title": "MicroTech III Water Source Heat Pump Unit Controller Protocol Information", "doc_number": "ED 15103-9", "url": "https://tahoeweb.daikinapplied.com/api/general/DownloadDocumentByName/media/MicroTech%20III%20WSHP%20Unit%20Controller%20Protocol%20Information%20Daikin%20ED%2015103.pdf", "pages": "17, 19-21, 52"},
+
+    {"title": "MicroTech III Unit Controller with I/O Expansion Module for two-compressor LVC/LVW and CCH/CCW units, Operation and Maintenance Manual", "doc_number": "OM 1239-1", "url": "https://tahoeweb.daikinapplied.com/api/general/DownloadDocumentByName/media/OM_1239-1_MTIIICntrl_w-IOExpMod_for2Cmprs_LVC-LVW_CCH-CCW_LR.pdf/", "pages": "17"}
+  ]
+}

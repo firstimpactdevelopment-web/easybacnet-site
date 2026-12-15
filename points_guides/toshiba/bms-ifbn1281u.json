@@ -1,0 +1,100 @@
+{
+  "jobs": [
+    {
+      "job": "Start/stop, mode and fan",
+      "how": "Each indoor unit has its own block. Instance = air conditioner number (1-128) x 256 + object code, so unit 1 is 257-511. Write the output object and read the matching input object back.",
+      "points": [
+        {"ref": "BO 386", "use": "Write: Active = Start, Inactive = Stop"},
+        {"ref": "BI 258", "use": "Read: Active = running, Inactive = stopped"},
+        {"ref": "MO 387", "use": "Write: 1 Heating, 2 Cooling, 3 Fan, 4 Dry, 5 Auto"},
+        {"ref": "MI 259", "use": "Read: same numbering, 1 Heating to 5 Auto"},
+        {"ref": "MO 389", "use": "Write: 2 Auto, 3 HH, 4 H, 5 L, 6 LL, 7 H+, 8 L+ (not usable on units with fixed fan speed; RAC residential units allow only Auto in Dry)"},
+        {"ref": "MI 261", "use": "Read: fan speed, same numbering"},
+        {"ref": "BI 340", "use": "Read: thermo on/off, shows whether the unit is actually calling"}
+      ]
+    },
+    {
+      "job": "Setpoints and room temperature",
+      "how": "Units follow the gateway's Celsius/Fahrenheit setting. The allowed range depends on the indoor unit type.",
+      "points": [
+        {"ref": "AO 388", "use": "Write: setpoint; standard FCU 18-29 °C (64-84 °F), fresh air intake unit 16-27 °C (60-80 °F)"},
+        {"ref": "AI 260", "use": "Read: setpoint in use"},
+        {"ref": "AI 264", "use": "Read: room temperature, -39 to 150 °C"},
+        {"ref": "AO 494", "use": "Write: Auto mode cooling setpoint; must stay >= the Auto heating setpoint or nothing is sent"},
+        {"ref": "AO 495", "use": "Write: Auto mode heating setpoint; wait 10 s between Auto setpoint changes"},
+        {"ref": "AI 366", "use": "Read: Auto mode cooling setpoint"},
+        {"ref": "AI 367", "use": "Read: Auto mode heating setpoint"}
+      ]
+    },
+    {
+      "job": "Local remote lockout and filter",
+      "how": "The inhibit object is one multistate that covers start/stop, mode and setpoint at the wired remote.",
+      "points": [
+        {"ref": "MO 393", "use": "Write: per the printed table (columns Mode, Temp, ON/OFF): 1 nothing prohibited, 2 mode, 3 setpoint, 4 start/stop, 5 mode + setpoint, 6 mode + start/stop, 7 setpoint + start/stop, 8 all three. See the field note on how this object is printed"},
+        {"ref": "MI 265", "use": "Read: current permit/prohibit state, same numbering"},
+        {"ref": "BI 276", "use": "Read: filter sign, Active = Filter Sign"},
+        {"ref": "BO 405", "use": "Write: Active = reset the filter sign"}
+      ]
+    },
+    {
+      "job": "Faults",
+      "how": "The alarm flag says something is wrong; the check code object gives the code. Communication failure is a separate flag.",
+      "points": [
+        {"ref": "BI 320", "use": "Read: Inactive = Normal, Active = Alarm"},
+        {"ref": "MI 257", "use": "Read: check code, 1 = no active error; other values are bit-packed, and pages 54 and 108 print different bit maps, see the alarm page"},
+        {"ref": "BI 321", "use": "Read: lost communication with this indoor unit, Active = Alarm"},
+        {"ref": "MI 355", "use": "Read: notice code 1 (TU2C-LINK units only, notice must be registered at the unit)"}
+      ]
+    },
+    {
+      "job": "Air to water heat pump (ATW) zones and hot water",
+      "how": "Only when an ATW hydro unit is on the line. Several writes are refused while Floor Dry, Frost protection, Auto Temp or external thermostat control is active.",
+      "points": [
+        {"ref": "BO 470", "use": "Write: Zone1/2 Active = Start, Inactive = Stop"},
+        {"ref": "BO 471", "use": "Write: hot water Active = Start, Inactive = Stop"},
+        {"ref": "AO 472", "use": "Write: Zone1 setpoint; water control heat 20-55 °C, cool 7-25 °C, room control 18-29 °C"},
+        {"ref": "AO 473", "use": "Write: Zone2 setpoint; same ranges; if it is above Zone1 the gateway sends it as equal to Zone1"},
+        {"ref": "AO 474", "use": "Write: hot water setpoint, 40-75 °C at factory limits"},
+        {"ref": "AI 349", "use": "Read: hot water control temperature"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Set a central control address on every indoor unit (factory setting 99/Un). Without it the unit cannot be found.",
+    "Power all indoor and outdoor units and wait at least 10 minutes before searching.",
+    "Set the BN interface IP and subnet in Setting File Creation Software2 and upload the DEF file (over the network or by USB flash drive). Factory IP is 192.168.1.100, UDP port 47808.",
+    "The device instance defaults to the last byte of the IP (100). It changes when the IP changes unless 'User Setting' is chosen in the tool's System tab.",
+    "Give each BN interface on the network its own IP address and device instance.",
+    "Hold the Shutdown button 4 s or more to run air conditioner search mode. Pressing it twice shuts the gateway down instead.",
+    "Download SearchObjectLog.tsv with the engineering tool and check that the number of units found matches the site and that there are no duplicate address errors.",
+    "Read BI 258 and AI 264 for unit 1, write BO 386 and AO 388, and check the remote controller follows.",
+    "Watch BI 321 and BI 320; a unit that reads 0 or default values with FAULT set in Status_Flags has lost power."
+  ],
+  "startup": [
+    "The gateway has no power switch; it starts when the adapter is powered.",
+    "LED-L1 steps through start-up: preparing, reading setting files, BACnet settings including time sync, then normal operation (blinking).",
+    "If L1 stays lit at the reading stage, startup stopped on a settings file error, such as zero indoor units or a duplicated indoor address.",
+    "For a shutdown, press the Shutdown button twice and wait 1 minute before removing power, because files are written while shutting down."
+  ],
+  "field_notes": [
+    "Out of the box the gateway holds a placeholder configuration of 10 VRF indoor units at central addresses 1-10. Objects for those appear even if the site is different, until air conditioner search mode is run.",
+    "Run the search again after any change to central control, line or unit addresses, after changing SW61-SW64 on a RAC interface, or after replacing the microSD card. If addresses change after commissioning, commands can start the wrong unit.",
+    "While indoor units are unpowered, inputs show placeholder values (Off, Cooling, setpoint 25 °C, room 18 °C, fan H, louver Stop, Permit) with FAULT and IN_ALARM set and Reliability = unreliable-other. If only indoor or only outdoor units are powered, VRF initialisation is not finished and the gateway stops talking to them.",
+    "Auto cool and heat setpoints are only sent when cool >= heat. Change them while the unit is in Auto, wait 10 s between changes, and never write both in one WritePropertyMultiple. Breaking the rule gives a High_Limit or Low_Limit error.",
+    "Out_Of_Service is writable on the input objects and decouples Present_Value from the unit. Check it is FALSE if a value looks frozen.",
+    "When used with a central remote controller that is not TU2C-LINK compatible, unit status refreshes only every 4 minutes. When it is set up to run alongside an air conditioning management controller, unit status can differ from the remote while that controller is powered off; the manual's fix is to power it back on.",
+    "The gateway clock can drift slow; the manual's fix is a BACnet TimeSynchronization from the BMS. Its own PICS lists COV-Unsolicited-B and TimeSynchronization-B, but the device's services-supported table marks unconfirmedCOVNotification and timeSynchronization as N/A* without explaining the asterisk.",
+    "Printing quirks: fan speed objects list 7 states (2 Auto to 8 L+) but Number_Of_States = 5; notice code rows 2-5 all show 0x63 in the instance column while their object IDs run 0x63-0x67. The permit/prohibit control is listed as a multi-state output (pages 48-49, ID 0x0380xx89) but the summary table on page 19 gives ID 0x0100xx89, which is the binary output pattern, and page 48 types its Present_Value as BACnetBinaryPV. The three detailed inhibit tables (pages 46, 48, 49) agree on the Mode/Temp/ON-OFF column order, while page 19 names the functions in a different order (Start/Stop, Mode, Temp).",
+    "TU2C-LINK units with central addresses 65-128 cannot be reached if the gateway's central controller ID is set to Old controller. The factory central controller ID is 20 and must not clash with another central device on the Uh line.",
+    "A RAC interface in the Light commercial AC type setting needs the central controller ID set to Old controller in the setting tool, limits the gateway to 64 units, and cannot share a gateway with ATW. RAC setpoint range is 17-30 °C and louvres accept only Swing or Stop. Page 25 says the Residential AC type cannot be used, yet pages 17, 23 and 26 list Residential AC type support and objects (up to 128 units)."
+  ],
+  "alarm_set": "bn-interface-check-codes-alarm-codes",
+  "sources": [
+    {
+      "title": "BN interface Service Manual, BMS-IFBN1281U-E / BMS-IFBN1281U-TR",
+      "doc_number": "A10-2301-3",
+      "url": "https://www.toshiba-airconditioning.eu/@@download-proxy?uid=bfc26091451b41b1814e41f0d95432ab",
+      "pages": "10-11, 14, 17-26, 29, 32-37, 46-49, 53-54, 108-114, 121, 126-142"
+    }
+  ]
+}

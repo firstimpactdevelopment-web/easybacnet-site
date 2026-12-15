@@ -1,0 +1,112 @@
+{
+  "jobs": [
+    {
+      "job": "Run, stop and speed from the BMS",
+      "how": "The network only gets control once P1-12 = 6 (BACnet MS/TP mode) and the keypad is in Auto. The hardware enable input (DI 1 on most P1-13 settings) and the STO inputs must also be made, or the run command does nothing.",
+      "points": [
+        {"ref": "BV 25", "use": "Write 1 = RUN, 0 = STOP"},
+        {"ref": "AV 15", "use": "Write: speed reference in Hz (not %)"},
+        {"ref": "BV 0", "use": "Read: 1 = RUN, 0 = STOP"},
+        {"ref": "BV 2", "use": "Read: 1 = HAND, 0 = AUTO. In Hand the keypad has control"},
+        {"ref": "BV 6", "use": "Read: 1 = YES, the drive sees its enable signal"},
+        {"ref": "BV 3", "use": "Read: 1 = INHIBIT, the STO inputs are open"},
+        {"ref": "BV 10", "use": "Read: 1 = ON, drive is in terminal control mode"}
+      ]
+    },
+    {
+      "job": "Stopping options",
+      "how": "Besides plain stop there are two network stop types. The BACnet table says coast stop overrides fast stop.",
+      "points": [
+        {"ref": "BV 26", "use": "Write 1 = ON for fast stop"},
+        {"ref": "BV 28", "use": "Write 1 = ON for coast stop; overrides fast stop"},
+        {"ref": "AV 16", "use": "Write: ramp time, s; only used when P5-07 = 1"}
+      ]
+    },
+    {
+      "job": "Monitoring and energy",
+      "how": "Read the output values and meters. Speed in rpm reads 0 unless the motor rated speed P1-10 has been entered.",
+      "points": [
+        {"ref": "AV 0", "use": "Read: output frequency, Hz"},
+        {"ref": "AV 1", "use": "Read: motor speed, rpm; 0 if P1-10 = 0"},
+        {"ref": "AV 2", "use": "Read: motor current, A"},
+        {"ref": "AV 3", "use": "Read: motor power, kW"},
+        {"ref": "AV 5", "use": "Read: DC bus voltage, V"},
+        {"ref": "AV 6", "use": "Read: drive temperature, °C"},
+        {"ref": "AV 19", "use": "Read: kWh, user resettable"},
+        {"ref": "AV 21", "use": "Read: kWh meter, cannot be reset"},
+        {"ref": "AV 23", "use": "Read: total run hours since manufacture"},
+        {"ref": "BV 8", "use": "Read: 1 = YES, maintenance is due"}
+      ]
+    },
+    {
+      "job": "PID from the BMS",
+      "how": "When the drive's own PID loop runs the pump or fan, the BMS can supply the setpoint and feedback in percent instead of wiring them to analog inputs.",
+      "points": [
+        {"ref": "AV 17", "use": "Write: PID user reference, %"},
+        {"ref": "AV 18", "use": "Write: PID user feedback, %"},
+        {"ref": "AV 13", "use": "Read: PID reference in use, %"},
+        {"ref": "AV 14", "use": "Read: PID feedback in use, %"}
+      ]
+    },
+    {
+      "job": "Trips and reset",
+      "how": "BV 1 shows a trip and AV 8 holds the drive trip code. The BACnet table does not say how that code is encoded, so compare one known trip with the trip code page. Reset with a rising edge on BV 27, so write 0 then 1. Some overcurrent and overload trips refuse a reset until a delay has passed.",
+      "points": [
+        {"ref": "BV 1", "use": "Read: 1 = TRIP, 0 = OK"},
+        {"ref": "AV 8", "use": "Read: drive trip code"},
+        {"ref": "BV 27", "use": "Write 0 then 1: trip reset acts on the rising edge"},
+        {"ref": "BV 4", "use": "Read: 1 = YES, mains loss happened"},
+        {"ref": "BV 5", "use": "Read: 1 = ON, drive is in fire mode"}
+      ]
+    },
+    {
+      "job": "Relays the BMS can drive",
+      "how": "The relay command objects only move a relay whose function is set to user value in the drive parameters. Read the matching relay status object to confirm.",
+      "points": [
+        {"ref": "BV 29", "use": "Write 1 = CLOSED, 0 = OPEN (relay 1 set to user value)"},
+        {"ref": "BV 20", "use": "Read: relay 1, 1 = CLOSED"},
+        {"ref": "BV 12", "use": "Read: digital input 1, 1 = ON"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Set P1-14 = 101 so the extended parameters (groups 0-5) are visible.",
+    "Set a unique MAC in P5-01 (1-63, default 1).",
+    "Set P5-03 to the trunk baud (9.6, 19.2, 38.4 or 76.8 kbps). The default 115.2 kbps is not one of the BACnet rates the guide lists, and auto baud is not supported.",
+    "Set P5-04 data format to match the trunk (default n-1, no parity, 1 stop bit).",
+    "Set the device instance: instance = P5-10 x 65536 + P5-09 (defaults 0 and 1, so instance 1). Set P5-11 max master if the trunk uses fewer than 127 addresses.",
+    "Wire RJ45 pin 8 (RS485+), pin 7 (RS485-) and pin 3 (0 V common). The 0 V must be carried to every drive and the controller. Ground the shield at the controller only and fit 120 ohm at the line end.",
+    "Set P1-12 = 6 for BACnet MS/TP control, then check BV 2 reads AUTO.",
+    "Set P5-05 (comms loss time) and P5-06 (comms loss action) for the job before handing over.",
+    "Prove it: close the enable input, check BV 6 = YES and BV 3 = OK, write AV 15 then BV 25 = 1 and watch BV 0 and AV 0. Then write BV 25 = 0."
+  ],
+  "startup": [
+    "Check the drive voltage and current rating against the supply and the motor full load current.",
+    "On IT or ungrounded supplies, disconnect the internal EMC filter before connecting power.",
+    "Check motor star or delta wiring, fit the supply protection, connect power, earth and control wiring.",
+    "Enter the motor nameplate values: P1-07 voltage, P1-08 current, P1-09 frequency, and optionally P1-10 rpm.",
+    "Set maximum and minimum frequency (P1-01, P1-02) and the ramp times P1-03 and P1-04 (factory 30 s).",
+    "Then set up the BACnet parameters and P1-12 as in the checklist."
+  ],
+  "field_notes": [
+    "Comms loss watchdog: if no valid BACnet message arrives within P5-05 (0.0-5.0 s, default 1.0 s) the drive applies P5-06. The default 0 trips and coasts to stop, giving trip 54 (BACnet comms loss) that then needs a reset. 1 ramps then trips, 2 ramps to stop with no trip, 3 runs at preset speed 4.",
+    "The guide says a BACnet trip reset works only when P1-12 = 6. The keypad Stop key, a power cycle (wait 30 s) or toggling DI 1 (when P1-13 > 0) also reset.",
+    "Trips O-I, hO-I and I.t-trp cannot be reset straight away. The wait doubles each time: 2 s, 4, 8, 16, 32 s, then 64 s for every later trip.",
+    "Trip 29 (Sto-F, a fault in the STO circuit) can only be cleared by cycling power. Opening STO while stopped just shows InHibit (BV 3).",
+    "AV 16 ramp time is only used when P5-07 = 1. The guide advises leaving ramps on P1-03 and P1-04. The Modbus section of the same guide names P5-08 = 1 for fieldbus ramp control, which contradicts P5-07 in the parameter list and BACnet section.",
+    "The BACnet section gives the instance range as 0 to 4194304, but BACnet stops at 4194303 and P5-10 maxes at 63, so the real top is 4194303.",
+    "P1-12 option 6 is described as the drive acting as a slave on the BACnet network, but the PICS in the same guide lists it as an MS/TP master only.",
+    "The P5-05 text says the drive reacts as set in P5-07, and the P5-06 text points back at P5-06. Both are typos; P5-06 is the comms loss action.",
+    "The PICS lists only ReadProperty and WriteProperty (no ReadPropertyMultiple, no COV), so poll each object on its own.",
+    "The 0 V common (RJ45 pin 3) must be used; the guide warns that leaving it off causes comms errors and damaging common mode voltages. The RJ45 is RS-485, not Ethernet."
+  ],
+  "alarm_set": "optidrive-eco-alarm-codes",
+  "sources": [
+    {
+      "title": "Optidrive Eco User Guide",
+      "doc_number": "82-HEMAN-IN Version 3.13",
+      "url": "https://admin.invertekdrives.com/assets/56AFAD3C-CE1A-4D9D-A91D-F893F86B59D2/82-HEMAN-IN_V3.13%20Optidrive%20Eco%20User%20Guide.pdf",
+      "pages": "5, 28, 34, 39, 41, 43-45, 59, 69-77, 86-88"
+    }
+  ]
+}

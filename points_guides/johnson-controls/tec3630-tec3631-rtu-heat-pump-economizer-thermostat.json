@@ -1,0 +1,104 @@
+{
+  "jobs": [
+    {
+      "job": "Enable and occupancy",
+      "how": "NET-OCC does nothing until OCC-CONFIG is set to External. Manual overrides, an occupancy input or the motion sensor can still change the result, so read the effective occupancy and its source.",
+      "points": [
+        {"ref": "MV 29501", "use": "Write: 1 = Shutdown, 2 = Enable (default Enable)"},
+        {"ref": "MV 29520", "use": "Write: 1 = Schedule (internal), 2 = External (BAS); default is the local schedule"},
+        {"ref": "MV 29519", "use": "Write: 1 = Occupied, 2 = Unoccupied, 3 = Standby, 4 = Not Set"},
+        {"ref": "MV 29708", "use": "Read: effective occupancy, 1 = Occupied, 3 = Unoccupied, 4 = Standby, 5/6 = override"},
+        {"ref": "MV 29709", "use": "Read: occupancy source, 6 = BAS Schedule, 5 = Local Schedule, 4 = Occ Override"},
+        {"ref": "MV 29518", "use": "Write: manual override, 1 = No Override, 2 = Occupied, 3 = Unoccupied"}
+      ]
+    },
+    {
+      "job": "Mode and setpoints",
+      "how": "Control Mode does not override the outdoor lockouts. The operating setpoints show what the TEC is really using after occupancy, offsets and limits.",
+      "points": [
+        {"ref": "MV 29500", "use": "Write: 1 = Auto, 2 = Cooling, 3 = Heating (default Auto)"},
+        {"ref": "MV 29524", "use": "Write: 1 = On, 2 = Auto, 3 = Smart (default Smart)"},
+        {"ref": "AV 29502", "use": "Write: occupied cooling setpoint, °F"},
+        {"ref": "AV 29503", "use": "Write: occupied heating setpoint, °F"},
+        {"ref": "AV 29504", "use": "Write: unoccupied cooling setpoint, °F"},
+        {"ref": "AV 29505", "use": "Write: unoccupied heating setpoint, °F"},
+        {"ref": "AV 29506", "use": "Write: standby cooling setpoint, °F"},
+        {"ref": "AV 29507", "use": "Write: standby heating setpoint, °F"},
+        {"ref": "AV 29706", "use": "Read: cooling setpoint in use, °F"},
+        {"ref": "AV 29707", "use": "Read: heating setpoint in use, °F"}
+      ]
+    },
+    {
+      "job": "Values the BAS can supply",
+      "how": "Writing a network override replaces the local sensor. Each one must be rewritten within 15 minutes or the TEC drops it. OAT is what the economizer and the OA lockouts need.",
+      "points": [
+        {"ref": "AV 29513", "use": "Write: outdoor air temperature, °F; refresh within 15 min"},
+        {"ref": "AV 29514", "use": "Write: outdoor air humidity, %RH; with NET-OAT gives single-enthalpy economizer"},
+        {"ref": "AV 29516", "use": "Write: zone humidity, %RH; with OAT and OAH gives dual-enthalpy economizer"},
+        {"ref": "AV 29515", "use": "Write: supply air temperature, °F"},
+        {"ref": "AV 29704", "use": "Read: outdoor air temperature the TEC is using, °F"}
+      ]
+    },
+    {
+      "job": "Monitoring",
+      "how": "Read the unit status, zone temperature and stage outputs to see what the RTU is being told to do.",
+      "points": [
+        {"ref": "MV 29700", "use": "Read: unit status, e.g. 7 = Idle, 8 = Cooling, 9 = Heating, 1 = System Fault, 2 = Airflow Fault"},
+        {"ref": "AV 29701", "use": "Read: zone temperature used for control"},
+        {"ref": "BO 86911", "use": "Read: cooling stage 1 (Y1), Active = on"},
+        {"ref": "BO 86910", "use": "Read: cooling stage 2 (Y2)"},
+        {"ref": "BO 86912", "use": "Read: heat stage 1, or the O/B valve in heat pump mode"},
+        {"ref": "BO 86908", "use": "Read: heat stage 2, or supplemental heat in heat pump mode"},
+        {"ref": "BO 86909", "use": "Read: fan output"},
+        {"ref": "AV 86905", "use": "Read: economizer damper command"}
+      ]
+    },
+    {
+      "job": "Faults",
+      "how": "Faults are grouped into three priority levels. Each level has an Active and an Inactive multistate object tied to its own notification class, preset to report to the MS/TP supervisor.",
+      "points": [
+        {"ref": "MV 30000", "use": "Read: critical faults active (fan lock, open window, supply fan fault, zone too hot or cold...)"},
+        {"ref": "MV 29998", "use": "Read: service-priority faults active (heating or cooling ineffective, fan runtime)"},
+        {"ref": "MV 29996", "use": "Read: service faults active (sensor failures, econ unavailable, dirty filter...)"},
+        {"ref": "MV 29999", "use": "Read: critical faults returned to normal"},
+        {"ref": "NC 10", "use": "Read: notification class for critical active events"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Wire NET+, NET- and NET COM daisy-chained with no T taps, observing polarity. Turn the EOL switch on the I/O board on only for the last device. (No EOL switch means a stand-alone model with no network.)",
+    "The TEC ships in BACnet MS/TP mode; N2 is chosen under Network Setup > FC Comm Mode and reboots the unit.",
+    "Set the BACnet Device Address (4-127, default 4) and the BACnet Instance ID (1-4,194,302, default 1) under Network Setup. Every TEC ships with instance 1, so change it on each unit before it joins the trunk.",
+    "Leave MSTP Baud Rate on Auto unless the site says otherwise; a wrong fixed rate can take the trunk down.",
+    "Set the BACnet encoding type to suit the BAS; the default UCS-2 is the Metasys setting.",
+    "Configure the equipment (rooftop or heat pump, stages, economizer) before mapping points. JCI says to remap all points if configuration changes afterward, because objects can appear or disappear.",
+    "Write MV 29520 = 2 External, then MV 29519 = 1 Occupied, and confirm MV 29708 = 1 and MV 29709 = 6 BAS Schedule.",
+    "Write AV 29502 / AV 29503 and confirm AV 29706 / AV 29707 follow.",
+    "If the BAS supplies outdoor air temperature, write AV 29513 and confirm AV 29704 shows it; then keep refreshing it inside 15 minutes.",
+    "Read MV 30000, MV 29998 and MV 29996 and confirm no faults are active."
+  ],
+  "startup": [
+    "Mount the base, wire the equipment and the bus, set the EOL switch, and refit the cover that belongs to that base (CPU and base board numbers must match).",
+    "Under Equipment Setup choose rooftop or heat pump mode. Heat pumps that take plain W and Y commands stay in rooftop mode.",
+    "Set the number of compressor and heating stages; the TEC turns on no outputs until it is configured for the equipment.",
+    "If an economizer is fitted, set Economizer Installed, minimum position and the closed and open voltages.",
+    "Set the Control Mode (default Auto), Fan Mode (default Smart) and setpoints, and the network parameters under Network Setup.",
+    "Build a local schedule with an event at 12:00 AM if needed, since the factory default occupancy is Occupied."
+  ],
+  "field_notes": [
+    "Network overrides (NET-OAT, NET-OAH, NET-ZNH, NET-SAT) only stay active while the BAS rewrites them within 15 minutes. After that the TEC stops using the network value. When a network OAT times out, the OA Lockouts Disabled fault comes up and the outdoor lockouts stop working. The technical bulletin's point table does not mention this timeout; the installation guide does.",
+    "If the supervisor drops offline, the TEC falls back to its local schedule. With no local schedule set it runs continuously occupied.",
+    "The internal BACnet schedule treats each day on its own and the factory default is Occupied, so without an event at 12:00 AM the unit goes occupied at midnight.",
+    "The technical bulletin says AV and MV objects are commanded with the Metasys Change Default command and that the last write without a priority is the one executed.",
+    "Factory equipment timers: compressor minimum on and off 180 s; heating and supplemental minimum on and off 120 s (each 0-360 s). Cooling locks out below 40 °F OA and heating above 80 °F OA by default; heat pump compressor low lockout 32 °F and supplemental high OA lockout 50 °F.",
+    "Fan Lock shuts control down when no airflow is proven within 10 s of starting the fan, and it must be reset from the Faults menu at the thermostat. Open Window disables control 60 s after the window opens.",
+    "With Fan Alarm Action = Shutdown, a Supply Fan Fault stops the fan, heating and cooling; with Enable they keep running during the fault.",
+    "The passcode cannot be changed from the BAS (MV 29531 lockout level can still hide display functions).",
+    "Name differences between the documents: the bulletin's event table lists Display Failure, Changeover Fail and Supply Fan Runtime Exceeded, while the installation guide's fault list has Touchscreen Unavailable and Supply Fan Runtime Limit Extended and no Changeover Fail."
+  ],
+  "alarm_set": "tec3000-economizer-alarm-codes",
+  "sources": [
+    {"title": "TEC3000 Series Field-Selectable BACnet MS/TP or N2 Networked and Wireless Thermostat Controllers Technical Bulletin", "doc_number": "LIT-12011956", "url": "https://docs.johnsoncontrols.com/bas/api/khub/documents/of4XABY6Cun_CHQyMfnYOw/content", "pages": "8-10, 22-30"},
+    {"title": "TEC3000 Series Single- or Two-Stage Economizer Thermostat Controllers Installation Instructions", "doc_number": "24-10789-5", "url": "https://docs.johnsoncontrols.com/bas/api/khub/documents/e92Z9sJeI9UupxOBMpFMSg/content", "pages": "5, 15-16, 20-22, 25, 29, 33, 36-38"}
+  ]
+}

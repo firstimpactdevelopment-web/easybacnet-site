@@ -1,0 +1,107 @@
+{
+  "jobs": [
+    {
+      "job": "Hand control to the BAS",
+      "how": "Writes only take effect when the panel's control sources are set to BAS (the YMC2 manual calls it ISN or BAS remote mode). The source is chosen on the OptiView Setpoints > Setup > Operations screen, not over BACnet. Read the source objects to prove it.",
+      "points": [
+        {"ref": "MV 5", "use": "Read: unit control source, printed 0 = Local, 1 = ISN (BAS), 2 = Analog, 3 = Digital, 4 = Modem (multistate may read printed value + 1)"},
+        {"ref": "MV 10", "use": "Read: run/stop source, printed 0 = Local, 1 = BAS, 2 = Hardwire"},
+        {"ref": "MV 11", "use": "Read: cooling setpoint source, printed 0 = Local, 1 = BAS"},
+        {"ref": "MV 13", "use": "Read: current limit source, printed 0 = Local, 1 = BAS"},
+        {"ref": "BV 8", "use": "Read: run permissive, 1 = On (set by pressing Start at the panel)"}
+      ]
+    },
+    {
+      "job": "Start and stop",
+      "how": "Write the remote run/stop. The panel Start must have been pressed once to give the run permissive. On a start the pump contacts close, the VSD pre-charges and the MBC levitates the rotor before the motor turns.",
+      "points": [
+        {"ref": "BV 1", "use": "Write: 1 = Run, 0 = Stop (a stop is a soft shutdown)"},
+        {"ref": "MV 1", "use": "Read: operation code + 1, e.g. 1 = stopped ready to start, 9 = running normal"},
+        {"ref": "AV 401", "use": "Read: same operation code, printed number"},
+        {"ref": "BV 5", "use": "Read: compressor motor, 1 = On"},
+        {"ref": "BV 26", "use": "Read: MBC levitation mode, 1 = On"},
+        {"ref": "BV 27", "use": "Read: MBC rotation mode, 1 = On"},
+        {"ref": "MV 7", "use": "Read: start inhibit code + 1, 2 = anti-recycle"},
+        {"ref": "BV 9", "use": "Read: chilled liquid flow switch, 1 = Closed"},
+        {"ref": "BV 10", "use": "Read: condenser liquid flow switch, 1 = Closed"}
+      ]
+    },
+    {
+      "job": "Setpoints and demand limit",
+      "how": "In BAS mode the remote setpoint replaces the panel setpoint completely, and the remote input current limit replaces the local and pulldown limits. Read back the selected values.",
+      "points": [
+        {"ref": "AV 1", "use": "Write: remote leaving chilled liquid setpoint, °F (45 °F is used until written)"},
+        {"ref": "AV 20", "use": "Read: leaving chilled liquid setpoint in use, °F"},
+        {"ref": "AV 2", "use": "Write: remote input current limit, % of input job FLA"},
+        {"ref": "AV 21", "use": "Read: input current limit in use, %"},
+        {"ref": "AV 3", "use": "Write: remote heating setpoint, °F (heat pump jobs only)"},
+        {"ref": "MV 6", "use": "Read: modified run code + 1 (1 = none)"}
+      ]
+    },
+    {
+      "job": "Monitoring",
+      "how": "Trend water temperatures, pressures, load and the drive. Hours and kWh totals are split across two AVs.",
+      "points": [
+        {"ref": "AV 5", "use": "Read: leaving chilled liquid temperature, °F"},
+        {"ref": "AV 6", "use": "Read: entering chilled liquid temperature, °F"},
+        {"ref": "AV 8", "use": "Read: entering condenser liquid temperature, °F"},
+        {"ref": "AV 7", "use": "Read: leaving condenser liquid temperature, °F"},
+        {"ref": "AV 9", "use": "Read: evaporator pressure, PSIG"},
+        {"ref": "AV 10", "use": "Read: condenser pressure, PSIG"},
+        {"ref": "AV 24", "use": "Read: input current, % FLA"},
+        {"ref": "AV 35", "use": "Read: VSD input power, kW"},
+        {"ref": "AV 125", "use": "Read: MBC motor speed, Hz"},
+        {"ref": "AV 137", "use": "Read: UPS battery voltage (Mod B only), V"}
+      ]
+    },
+    {
+      "job": "Faults and warnings",
+      "how": "Each MV reads 1 when nothing is active; other values are the printed code plus 1. The AV copies carry the printed code. Faults cannot be cleared over BACnet.",
+      "points": [
+        {"ref": "MV 2", "use": "Read: safety fault code + 1 (1 = none); needs the clear fault button at the panel"},
+        {"ref": "AV 402", "use": "Read: safety fault code as printed (0 = none)"},
+        {"ref": "MV 3", "use": "Read: cycling fault code + 1 (1 = none); restarts by itself when clear"},
+        {"ref": "AV 403", "use": "Read: cycling fault code as printed"},
+        {"ref": "MV 4", "use": "Read: warning code + 1 (1 = none)"},
+        {"ref": "MV 8", "use": "Read: internal fault code + 1 (1 = none)"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Mount the SC-EQ in the YMC2 OptiView panel with the OptiView kit, J7 (RS-232) to micro panel J2 and J9 power to J21. The YMC2 uses its own mounting position in the panel.",
+    "Wire the trunk to J12 (+, -, COM/REF, SHLD). On a two-wire BAS fit the 100 ohm 1 W resistor between J12 COM and J10 COM to ground. EOL switch S2 on only at the end of the trunk.",
+    "Set the MAC on DIP switch SW1 (switches 1-7, address 1-127, switch 8 unused) and cycle the card's power. Allow up to 120 s for it to find the protocol, baud and chiller.",
+    "Discover the device at instance 5000 + MAC, or set BV 65000 = Manual and write AV 65000 if the site needs another instance.",
+    "At the panel set the control source to BAS (ISN) and press Start once so BV 8 Run Permissive reads On.",
+    "Read MV 5, MV 10, MV 11 and MV 13 and confirm they show BAS.",
+    "Write AV 1 and AV 2, then confirm AV 20 and AV 21 follow. The remote setpoints show unreliable until first written.",
+    "Write BV 1 = 1 with flow proven (BV 9 and BV 10 Closed) and watch BV 26 levitation, then BV 5 motor, then MV 1 running.",
+    "Check MV 2, MV 3 and MV 4 read 1, and that MV 65001 units match the chiller display."
+  ],
+  "startup": [
+    "Confirm the display reads System Ready To Start. The panel only boots with line power at the VSD transformers and the UPS battery connected with its disconnect closed.",
+    "Vent air from the water boxes after maintenance or a long shutdown before starting the pumps.",
+    "Start the pumps (or let the panel's pump contacts do it); the chiller will not start without chilled liquid flow.",
+    "Give a start: the Start button in local, or with the control source in BAS, press Start once for the permissive and send the remote run.",
+    "On the start request the pump contacts close, the VSD pre-charges for about 12 s and pre-regulates for about 3 s, then the motor runs.",
+    "To stop, use the soft Stop or a remote stop. For a long shutdown the guide says to keep power on and the power panel disconnect closed so the UPS keeps the battery charged."
+  ],
+  "field_notes": [
+    "The YMC2 manual says the chiller only starts when the leaving chilled liquid is above setpoint, both flows are proven and no fault or start inhibit is uncleared. A BAS run command with any of these missing just sits.",
+    "If someone presses the local soft Stop while the chiller is in a remote source, the panel Start has to be pressed again before remote starts are allowed. If a stopped chiller ignores BV 1, check BV 8 Run Permissive.",
+    "In BAS (ISN) mode the panel setpoint is ignored, and if the BAS has never written AV 1 the chiller uses 45 °F. In analog or digital remote mode the remote signal is an offset above the panel setpoint instead.",
+    "The panel's local setpoint range is 38-80 °F for water (36 °F with Smart Freeze). The YK touchscreen guide gives 36-86 °F for the YK, so do not reuse YK limits on a YMC2.",
+    "BAS input current limit is used as is; the local limit and the pulldown limit are not applied on top of it.",
+    "Code MVs use the points list's add-1 rule. AV 401-408 carry the printed codes. Many code numbers are printed N/A in the tables, with no meaning given.",
+    "A low evaporator pressure cycling shutdown becomes a safety shutdown after three trips in 90 minutes. Any MBC fault makes the chiller do a soft shutdown.",
+    "Points marked Mod A or Mod B in the list only exist on that chiller generation (for example AV 137 UPS battery voltage is Mod B only).",
+    "The documents give no BAS communication-loss timeout or heartbeat for the SC-EQ."
+  ],
+  "alarm_set": "ymc2-sc-eq-alarm-codes",
+  "sources": [
+    {"title": "YMC2 SC-EQ BAS Points List, Rev 2.11, SC-EQ software 4.2.0.20", "doc_number": null, "url": "https://docs.johnsoncontrols.com/chillers/api/khub/documents/5I6BffzkZybYzhNWLkSq1w/content", "pages": "1-7"},
+    {"title": "SC-EQ Communication Card Installation Instructions", "doc_number": "450.50-N1 (222)", "url": "https://docs.johnsoncontrols.com/chillers/api/khub/documents/2P~o78Hw6Zd~F~_z12AEMg/content", "pages": "9, 12-15, 44-46, 59"},
+    {"title": "YMC2 Mod B with OptiView Control Center, Operation and Maintenance Guide", "doc_number": "160.84-OM1 (425)", "url": "https://docs.johnsoncontrols.com/chillers/api/khub/documents/bQNEOacPUr_2XWBVbh3NtA/content", "pages": "21-24, 26, 92, 98, 110"},
+    {"title": "OptiView Touchscreen Control Center for YK Style H and Style J, Operation Guide (YK setpoint range only)", "doc_number": "160.95-O2 (1025)", "url": "https://docs.johnsoncontrols.com/chillers/api/khub/documents/W12LlXYYtn18syUGIVoNsQ/content", "pages": "16"}
+  ]
+}

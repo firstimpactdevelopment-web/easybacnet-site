@@ -1,0 +1,58 @@
+{
+  "slug": "microtech-iii-wshp-enfinity-alarm-codes",
+  "title": "Daikin MicroTech III WSHP (Enfinity single stage) alarm codes",
+  "controller": "MicroTech III WSHP unit controller, Enfinity single stage compressor (HP0)",
+  "applies_to": ["microtech-iii-wshp-enfinity-single-stage"],
+  "summary": "The Enfinity single-stage MicroTech III controller reports one alarm at a time over BACnet: Current Alarm (MV 2) holds the highest-priority active alarm as a state number from 1 to 16, and Previous Alarm (MV 5) holds the last one cleared. On the unit the same faults show on the board's yellow, green and red LEDs. The code column below is the MV 2 state number.",
+  "reading": [
+    "Read MV 2. State 1 means no alarm; states 2 to 16 are the alarms below.",
+    "Write BV 1 = 1 (Clear Alarm) to clear the current alarm. It moves to MV 5 and BV 1 returns to 0 by itself.",
+    "Not every fault can be cleared from the network. OM 931-7 Table 3 lists which ones auto-recover, which clear with the tenant override button (held over 10 s) and which clear from the network. Cycling unit power clears any fault.",
+    "Low suction temperature faults in heating and cooling use Intelligent Reset: they clear on their own the first two times in 24 hours and lock out on the third.",
+    "The board LEDs (yellow, green, red) are also in BV 2's Description bits 5 to 7, so a BMS can read the LED pattern."
+  ],
+  "bacnet_points": [
+    {"model": "microtech-iii-wshp-enfinity-single-stage", "ref": "MV 2", "use": "Read: current alarm, 1 = No Alarms, 2 to 16 = alarm"},
+    {"model": "microtech-iii-wshp-enfinity-single-stage", "ref": "MV 5", "use": "Read: previous alarm, same states"},
+    {"model": "microtech-iii-wshp-enfinity-single-stage", "ref": "BV 1", "use": "Write 1 = Clear Alarm (returns to 0 by itself)"},
+    {"model": "microtech-iii-wshp-enfinity-single-stage", "ref": "MV 4", "use": "Read: 1 = Off Alarm when an alarm has stopped the unit"},
+    {"model": "microtech-iii-wshp-enfinity-single-stage", "ref": "BV 2", "use": "Read: output bits in Description; bit 4 alarm output, bits 5-7 the board LEDs"},
+    {"model": "microtech-iii-wshp-enfinity-single-stage", "ref": "AV 34", "use": "Write: low pressure alarm delay, default 30 s"},
+    {"model": "microtech-iii-wshp-enfinity-single-stage", "ref": "AV 12", "use": "Write: low suction alarm point for water loops, default 28 °F"},
+    {"model": "microtech-iii-wshp-enfinity-single-stage", "ref": "AV 11", "use": "Write: low suction alarm point for glycol loops (JP3 shorted), heating only on v3.1 and newer"},
+    {"model": "microtech-iii-wshp-enfinity-single-stage", "ref": "AV 13", "use": "Write: low suction clear differential, default 8 °F"}
+  ],
+  "groups": [
+    {
+      "name": "Current Alarm (MV 2) states",
+      "codes": [
+        {"code": "2", "name": "Low Voltage Brownout", "action": "Compressor, pump and fan stop; inputs are ignored. Starts below about 80 % of nameplate voltage. LEDs: green flashing.", "reset": "Auto when voltage is back to about 90 %; network reset yes; override button no", "causes": "Low supply voltage to the unit."},
+        {"code": "3", "name": "Comp #1 High Pressure", "action": "Compressor stops and the unit locks out. LEDs: red flashing.", "reset": "Not automatic; override button held over 10 s, network reset or power cycle"},
+        {"code": "4", "name": "Comp #2 High Pressure", "action": "Second compressor locks out.", "reset": "As for Comp #1 High Pressure"},
+        {"code": "5", "name": "Comp #1 Low Pressure", "action": "Compressor stops after the low pressure delay (AV 34) and the unit locks out. LEDs: red on.", "reset": "Not automatic; override button held over 10 s, network reset or power cycle"},
+        {"code": "6", "name": "Comp #2 Low Pressure", "action": "Second compressor locks out.", "reset": "As for Comp #1 Low Pressure"},
+        {"code": "7", "name": "Comp #1 Suctn Temp Snsr Fail", "action": "LEDs: yellow and green flashing, red on.", "reset": "Network reset or power cycle only (all sensor failures)"},
+        {"code": "8", "name": "Comp #2 Suctn Temp Snsr Fail", "reset": "Network reset or power cycle only"},
+        {"code": "9", "name": "Comp #1 Low Suction Temp", "action": "Heating: reversing valve drops and the unit runs 60 s in cooling to defrost the water coil. Cooling: compressor stops, fan runs 60 s. LEDs: yellow flashing.", "reset": "Heating and cooling: auto with Intelligent Reset (lockout on the 3rd in 24 h); dehumidification: auto. Override button and network reset also work.", "causes": "Suction line below 28 °F (6.5 °F geothermal/glycol); clears at 36 °F (14.5 °F) per OM 931-7."},
+        {"code": "10", "name": "Comp #2 Low Suction Temp", "reset": "As for Comp #1 Low Suction Temp"},
+        {"code": "11", "name": "Room Temp Sensor Fail", "action": "Only with room sensor control. LEDs: yellow and green flashing, red on.", "reset": "Network reset or power cycle only"},
+        {"code": "12", "name": "Entering Water Temp Sensor Fail", "reset": "Network reset or power cycle only"},
+        {"code": "13", "name": "Condensate Overflow", "action": "In cooling or dehumidification the compressor stops; fan runs normally. LEDs: yellow on.", "reset": "Auto when the pan drains; network reset yes; override button no"},
+        {"code": "14", "name": "Serial EEPROM Corrupted", "action": "LEDs: all three on.", "reset": "No auto, button or network reset listed; power cycle"},
+        {"code": "15", "name": "Invalid Configuration", "action": "Raised when software incompatibility is found or the jumpers do not select a valid model.", "reset": "No auto, button or network reset listed; fix the jumpers and cycle power"},
+        {"code": "16", "name": "Low Entering Water Temp", "action": "Heating compressor is inhibited (no display with boilerless electric heat). LEDs: yellow and red flashing.", "reset": "Auto only; no button or network reset"}
+      ]
+    }
+  ],
+  "notes": [
+    "State 1 of MV 2 is No Alarms and is not listed as a code.",
+    "OM 931-7 Table 4 gives a priority order (emergency shutdown, brownout, high pressure, low pressure, suction sensor, low suction, room sensor, EWT sensor, condensate, EEPROM, invalid jumpers, low EWT). This is why MV 2 can show a different alarm than the one that tripped first.",
+    "Table 3 in OM 931-7 lists the fault as Invalid Jumper Configuration; ED 15103-9 calls MV 2 state 15 Invalid Configuration.",
+    "The revision history in ED 15103-9 (page 3) says setpoints AV 1-8 and AV 31-33 were changed so they no longer raise the EEPROM nuisance alarm.",
+    "Alarm output polarity depends on jumper JP4. OM 931-7 says JP4 open energizes terminal A when there is no fault, while the BV 2 bit table in ED 15103-9 describes the output as energized with no fault without naming JP4."
+  ],
+  "source": {"title": "MicroTech III Unit Controller for Water Source Heat Pump Units Used with Enfinity Models, Operation and Maintenance Manual", "doc_number": "OM 931-7", "url": "https://tahoeweb.daikinapplied.com/api/general/DownloadDocumentByName/media/OM_931-7_MTIII_Controller_for_Enfinity_WSHP_LR.pdf/", "pages": "9-12, 17-18"},
+  "extra_sources": [
+    {"title": "MicroTech III Water Source Heat Pump Unit Controller Protocol Information", "doc_number": "ED 15103-9", "url": "https://tahoeweb.daikinapplied.com/api/general/DownloadDocumentByName/media/MicroTech%20III%20WSHP%20Unit%20Controller%20Protocol%20Information%20Daikin%20ED%2015103.pdf", "pages": "3, 7-11, 13, 47, 51"}
+  ]
+}

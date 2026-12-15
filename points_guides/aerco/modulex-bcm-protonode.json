@@ -1,0 +1,111 @@
+{
+  "jobs": [
+    {
+      "job": "Plant setpoint through the ACS / BMS II",
+      "how": "The ACS or BMS II only uses AV 33 when its Header Set Mode is Remote Setpt and Remote Signal is Network. AERCO says the BAS must write the setpoint at least three times inside the sequencer's Network Timeout (default 30 s).",
+      "points": [
+        {"ref": "AV 33", "use": "Write: network header setpoint, °F, 40-220"},
+        {"ref": "AV 32", "use": "Read: header setpoint in use, °F, 40-220"},
+        {"ref": "AV 34", "use": "Read: header temperature, °F, 40-220"},
+        {"ref": "AV 31", "use": "Read: plant fire rate output, %, 0-100"},
+        {"ref": "AV 35", "use": "Read: outdoor air temperature, °F, -60 to 120"},
+        {"ref": "AV 173", "use": "Read: return temperature, °F"}
+      ]
+    },
+    {
+      "job": "Sequencer status",
+      "how": "The ACS / BMS II reports how many boilers are on line and fired, and a status number per network boiler.",
+      "points": [
+        {"ref": "AV 37", "use": "Read: number of boilers fired"},
+        {"ref": "AV 38", "use": "Read: number of boilers on line"},
+        {"ref": "AV 39", "use": "Read: last boiler fired"},
+        {"ref": "AV 26", "use": "Read: net boiler 1 status, 1-40 = fired (sequence number), 119 = not on line, 120 = on line not fired, 121 = on line disabled, 122 = on line faulted"},
+        {"ref": "AV 27", "use": "Read: net boiler 2 status, same values"},
+        {"ref": "AV 47", "use": "Read: net boiler 3 status, same values"},
+        {"ref": "AV 49", "use": "Read: net boiler 4 status, same values"},
+        {"ref": "AV 36", "use": "Read: fault bit field, bit 0 = outside air sensor, 1 = header sensor, 2 = interlock 1, 3 = interlock 2, 4 = indoor air/return sensor, 5 = 4-20 mA input error"}
+      ]
+    },
+    {
+      "job": "Direct control of each Modulex (BCM)",
+      "how": "Each BCM has a requested outlet temperature and a direct-drive modulation value. Boiler 1 is shown; boilers 2-4 have the same points (AV 146/147, AV 20/21, AV 30/42). See the field notes: the BCM manual needs settings that the ProtoNode profile does not expose.",
+      "points": [
+        {"ref": "AV 136", "use": "Write: Modulex 1 requested outlet temperature, °F, 32-185"},
+        {"ref": "AV 137", "use": "Write: Modulex 1 direct-drive modulation, %, 0-100"},
+        {"ref": "AV 135", "use": "Read: Modulex 1 target setpoint, °F"},
+        {"ref": "AV 138", "use": "Read: Modulex 1 modulation level from the cascade manager, %"},
+        {"ref": "AV 146", "use": "Write: Modulex 2 requested outlet temperature, °F"},
+        {"ref": "AV 20", "use": "Write: Modulex 3 requested outlet temperature, °F"},
+        {"ref": "AV 30", "use": "Write: Modulex 4 requested outlet temperature, °F"}
+      ]
+    },
+    {
+      "job": "Modulex monitoring",
+      "how": "Read per boiler. Note that object numbers are not in order: Modulex 1 and 2 use the 134-151 range plus AV 1-5, Modulex 3 and 4 use AV 7-46.",
+      "points": [
+        {"ref": "AV 141", "use": "Read: Modulex 1 unit status, 1 = standby, 3 = fired, 5 = fault"},
+        {"ref": "AV 134", "use": "Read: Modulex 1 actual modulation, %"},
+        {"ref": "AV 139", "use": "Read: Modulex 1 flow (outlet) sensor temperature, °F, 14-212"},
+        {"ref": "AV 2", "use": "Read: Modulex 1 return flow temperature, °F, 32-212"},
+        {"ref": "AV 151", "use": "Read: Modulex 2 unit status, same values"},
+        {"ref": "AV 25", "use": "Read: Modulex 3 unit status, same values"},
+        {"ref": "AV 46", "use": "Read: Modulex 4 unit status, same values"}
+      ]
+    },
+    {
+      "job": "Faults",
+      "how": "Two fault values per Modulex: a C-More style display code and a raw error code that names the module at fault. Decode the error code with the BMM and BCM tables.",
+      "points": [
+        {"ref": "AV 140", "use": "Read: Modulex 1 display code, 2 = standby, 8 = high temp switch open, 10 = low gas pressure switch open, 18 = air flow switch open in ignition, 23 = flame loss in run, 32 = residual flame, 38 = other, 42 = outlet sensor fault"},
+        {"ref": "AV 1", "use": "Read: Modulex 1 error code, low byte = fault code, high byte = device (0-7 = BMM 0-7, 255 = BCM)"},
+        {"ref": "AV 4", "use": "Read: Modulex 2 error code"},
+        {"ref": "AV 7", "use": "Read: Modulex 3 error code"},
+        {"ref": "AV 10", "use": "Read: Modulex 4 error code"}
+      ]
+    }
+  ],
+  "checklist": [
+    "With power off, set the ProtoNode RER S bank to S0 On, S1 On, S2 Off, S3 Off and mini switch A1 Off for the BACnet profile with 1 ACS/BMS II and 4 Modulex. Restart the ProtoNode after any DIP change.",
+    "Set the MS/TP MAC on DIP bank A0-A7 (1-127 only; 128-255 are slave addresses and must not be used), and baud on B0-B3: 9600 On/On/On/Off, 19200 Off/Off/Off/On, 38400 On/On/Off/On, 57600 Off/Off/On/On, 76800 On/Off/On/On.",
+    "Device instance = Node_Offset + A bank value, set in the ProtoNode web configurator. For BACnet IP, change the default IP 192.168.1.24 / 255.255.255.0 in the web GUI.",
+    "Host side: every AERCO device at 9600 baud, 8 data bits, 1 stop bit, no parity. ACS/BMS II at Modbus address 128 through an RS-232 to RS-485 converter (ProtoNode termination jumper On). BCMs at addresses 1-4.",
+    "Wire BAS MS/TP to the RER 3-pin connector (pin 1 +, pin 2 -, pin 3 ground). Turn on the EOL switch if the ProtoNode ends the trunk.",
+    "Watch the LEDs: RUN starts flashing about 20 s after power up. A Node Offline LED that stays lit means a unit the profile expects is missing, off or not talking (for example only 3 Modulex on a 4-Modulex profile).",
+    "Read AV 34, AV 38 and AV 141 to prove monitoring through both the ACS and a BCM.",
+    "On the ACS/BMS II set Header Set Mode = Remote Setpt and Remote Signal = Network, then write AV 33 repeatedly and confirm AV 32 follows."
+  ],
+  "startup": [
+    "Set the A, B and S DIP banks with the ProtoNode unpowered.",
+    "Connect the field port to the BAS.",
+    "Connect the host port to the AERCO equipment (ACS/BMS II through an RS-232 to RS-485 converter, BCMs on RS-485).",
+    "Power the ProtoNode (9-30 VDC or 12-24 VAC) and ground the Frame-GND terminal.",
+    "For BACnet IP, set the IP address in the web GUI. For an instance above the A bank range, change Node_Offset there too."
+  ],
+  "field_notes": [
+    "Write timing: the BAS must write AV 33 at least three times within the ACS/BMS II Network Timeout. Defaults are 30 s on both; the range is 5-240 s, set in the RS-232 menu. If writes are lost now and then, compare the timeouts of the AERCO devices and the BAS.",
+    "The ProtoNode manual lists the BCM control setup as the same as monitor-only. The Modulex E8/BCM manual says more is needed: for control from an external Modbus master, the 3-position switch above the BCM (fitted when the BCM was factory-installed) goes to Position O. Position II, the factory default, leaves the E8 in control and the BCM for monitoring only. In Position O the BCM's ENABLE/DISABLE switch decides the backup: ENABLE lets the BCM take over the boiler if the Modbus signal fails, DISABLE does not. A BCM retrofitted in the field has no 3-position switch; the manual points to Technical Service Bulletin 2007-07 for that case.",
+    "For remote setpoint the BCM manual adjusts three registers: Requested Setpoint (register 1004, the register AV 136 maps to), a Heat Request command of 0xEE (238) in register 1021, and, only if modulation may go above 50 %, the Maximum Modulation Level in register 1017 (default 50 %). The ProtoNode profile has no BACnet objects for registers 1021 or 1017, so writing AV 136 alone may not fire the boiler.",
+    "The BCM's control registers go back to defaults on power loss; settings registers are kept. The BCM manual says to read and refresh them regularly.",
+    "When the network signal is lost and backup is enabled, the BCM holds a fixed setpoint set by a resistor on Y2 terminals 6-7, energizes its fault relay and lights the red fault LED DL2. The E8 shows E200 whenever the BCM is the primary controller.",
+    "BCM timeout: register 3011, default 30 s. The E8/BCM manual gives it as 0 or 10-240 s in 10 s steps in the register table, but as 0 or 1-240 s under Modbus support requirements.",
+    "Range mismatch: the ProtoNode tables give Requested Outlet Temp as 32-185 °F; the BCM register table gives 32-212 °F, with a default maximum setpoint limit of 180 °F (register 3015) that AERCO advises not to raise.",
+    "The BCM register map lists its temperature registers as value x 10, and the BCM can be set to °C (register 3012, default °F). The ProtoNode manual shows that x 10 only for the Modbus side and does not say how the gateway presents these values on BACnet, so compare one reading with the boiler display before trusting the scale.",
+    "Node_Offset contradiction: section 2.4.2 says the default Node Offset is 0, but its own example gives instance 50011 for A bank 11 and says the offset can be changed from 50000.",
+    "Net boiler status: Table B-3 heads the range as Enum (1 to 40, 119, 120) but then also lists 121 (on line but disabled) and 122 (on line but faulted). Section 7.6 points to section 4.5 for timeout values, which is actually the LonWorks XIF section; the timeouts are in section 7.3."
+  ],
+  "alarm_set": "modulex-bcm-alarm-codes",
+  "sources": [
+    {
+      "title": "AERCO ProtoNode Gateway User Manual (ProtoNode RER / LER), GF-129",
+      "doc_number": "OMM-0080_0H",
+      "url": "https://www.aerco.com/dfsmedia/0533dbba17714b1ab581ab07a4cbb521/58249-source/637395359810000000/omm-0080-0h-gf-129-protonode-ler-rer-11-06-14.pdf",
+      "pages": "7-12, 18-19, 23-24, 35, 38-44, 58-59, 85-88, 121-125"
+    },
+    {
+      "title": "E8 Controller and BCM for Modulex MLX User Manual, GF-115-C",
+      "doc_number": "OMM-0084_0E",
+      "url": "https://www.aerco.com/dfsmedia/0533dbba17714b1ab581ab07a4cbb521/58248-source/omm-0084-0e-gf-115-c-modulex-e8-controller-11-22-17.pdf",
+      "pages": "63-67, 71-72, 91, 93, 97"
+    }
+  ]
+}

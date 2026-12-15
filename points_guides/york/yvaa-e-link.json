@@ -1,0 +1,88 @@
+{
+  "jobs": [
+    {
+      "job": "Remote mode and start/stop",
+      "how": "The chiller only takes BAS commands in Remote Control Mode, which is picked under the OPTIONS key at the chiller keypad (default Local). Read BV 20 to check it, then use the remote start/stop.",
+      "points": [
+        {"ref": "BV 20", "use": "Read: 0 = Local, 1 = Remote; must read Remote before BAS writes count"},
+        {"ref": "BV 1", "use": "Write: 1 = Run, 0 = Stop"},
+        {"ref": "BV 5", "use": "Read: chiller run"},
+        {"ref": "MV 1", "use": "Read: system 1 operational code, printed e.g. 66 = remote controlled shutdown, 75 = anti-recycle timer active, 78 = system running (BACnet may show printed + 1, unconfirmed)"},
+        {"ref": "MV 104", "use": "Read: system 1 state, printed 0 = Stopped, 1 = Running, 2 = Faulted, 4 = Locked Out, 5 = Pre-Run (BACnet may show printed + 1, unconfirmed)"},
+        {"ref": "MV 105", "use": "Read: system 2 state, same values"},
+        {"ref": "BV 27", "use": "Read: flow switch status"}
+      ]
+    },
+    {
+      "job": "Setpoints and limits",
+      "how": "Write the remote leaving chilled liquid setpoint and the current and sound limits, then read the remote setpoint the panel accepted next to the local one.",
+      "points": [
+        {"ref": "AV 1", "use": "Write: remote leaving chilled liquid setpoint, °F"},
+        {"ref": "AV 36", "use": "Read: remote leaving chilled liquid setpoint as held by the chiller, °F"},
+        {"ref": "AV 30", "use": "Read: local (keypad) leaving chilled liquid setpoint, °F"},
+        {"ref": "AV 2", "use": "Write: remote current limit, %"},
+        {"ref": "AV 3", "use": "Write: remote sound limit, % (see BV 118 for the sound limit option)"},
+        {"ref": "BV 118", "use": "Read: sound limit option, 1 = Enabled"},
+        {"ref": "AV 38", "use": "Read: cooling range, °F"}
+      ]
+    },
+    {
+      "job": "Monitoring",
+      "how": "Trend the water temperatures, ambient, per-system pressures and load. Check BV 4 is at live data first.",
+      "points": [
+        {"ref": "BV 4", "use": "Write: 0 = live data, 1 = history buffer 1; leave at 0"},
+        {"ref": "AV 5", "use": "Read: leaving chilled liquid temperature, °F"},
+        {"ref": "AV 6", "use": "Read: entering chilled liquid temperature, °F"},
+        {"ref": "AV 10", "use": "Read: outside ambient air temperature, °F"},
+        {"ref": "AV 13", "use": "Read: system 1 suction pressure, PSI"},
+        {"ref": "AV 14", "use": "Read: system 1 discharge pressure, PSI"},
+        {"ref": "AV 15", "use": "Read: system 1 compressor % FLA"},
+        {"ref": "AV 24", "use": "Read: system 2 compressor % FLA"},
+        {"ref": "AV 27", "use": "Read: VSD output frequency, Hz"}
+      ]
+    },
+    {
+      "job": "Alarms and faults",
+      "how": "BV 6 is the single chiller alarm. The per-system fault code objects say which fault; the operational codes say why a system is not running. None of them reset over BACnet.",
+      "points": [
+        {"ref": "BV 6", "use": "Read: 0 = No Alarm, 1 = Alarm"},
+        {"ref": "MV 2", "use": "Read: system 1 fault code, printed 0 = no fault (see the code table; BACnet may show printed + 1, unconfirmed)"},
+        {"ref": "MV 4", "use": "Read: system 2 fault code (the sheet labels this row Sys 1)"},
+        {"ref": "MV 3", "use": "Read: system 2 operational code"},
+        {"ref": "BV 25", "use": "Read: system 1 lockout"},
+        {"ref": "BV 26", "use": "Read: system 2 lockout"},
+        {"ref": "MV 106", "use": "Read: system 1 warning code, printed 0 = none, 1-5 = service due or replace oil filter"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Check the chiller panel's YorkTalk 2 setup per the YVAA IOM table for E-Link or SC-EQ: DE modifier address -1 and chiller ID 0, then cycle microboard power.",
+    "Set the E-Link APP Group A switches to a YorkTalk II 4800 baud quick start: 12 is 1 section, 13 is 2 sections. The install guide does not name the YVAA; it says two sections are needed for equipment with two systems or three or more compressors. The YVAA has a system 1 and system 2 and its points list is split into Section 1 and Section 2, which points to 13, but that choice is our inference.",
+    "Set APP Group B for the BAS protocol: quick starts 0-3 put BACnet MS/TP on Port 1 with auto baud.",
+    "With switch T (MAC switch 8) off, set the MAC on switches 1-7 (1-127). Press and hold the push button for a few seconds to load the quick start; the status LED flashes quickly while it reinitialises.",
+    "Wire the BAS to Port 1 (+ white, - blue, REF black). For a two-wire bus fit the 100 ohm 1 W resistor from COM to TB5 COM. Set the EOL switch only at the end of the trunk.",
+    "Check the status LED flashes steadily (1/2 s on, 1/2 s off) and the Port 2 TX/RX LEDs flash, which shows the chiller is answering.",
+    "Discover the device. The automatic instance is 5000 + MAC (the bulletin's formula is DE Modifier x 100 + MAC). User Report 1, P01, can switch it to manual and take any instance from 0 to 4,194,303.",
+    "Put the chiller in Remote Control Mode at the keypad and confirm BV 20 reads Remote.",
+    "Write AV 1 and confirm AV 36 follows. Write BV 1 = 1 and check BV 5 and MV 104 / MV 105."
+  ],
+  "field_notes": [
+    "In Local Control Mode a BAS can still read everything but cannot change operating values. Remote Control Mode is set at the chiller keypad; the E-Link sheet has no object to change it.",
+    "The YVAA IOM says the remote stop/start input J13-5 must be closed for BAS remote commands to work; an open input shuts the unit down with REMOTE STOP - NO RUN PERMISSIVE (stated in the native Modbus section).",
+    "Anti-recycle is 120 s per system: on power-up, after any system starts (for all systems) and after a system stops. Operational code 75 shows it.",
+    "System faults restart on their own once the 120 s anti-recycle times out, except that three faults on one system within 90 minutes lock that system out. The IOM's rule says the lockout is reset by cycling that system switch off and on, while its individual fault messages say the operator clears a lockout at the keypad. Three VSD unit faults in 90 minutes lock out the whole unit and need both system switches cycled.",
+    "Low ambient, high ambient and low chilled liquid temperature faults never cause a lockout.",
+    "Operational code 67 is Loss of External Communications, but neither the sheet nor the IOM gives a timeout or a heartbeat object.",
+    "Per the E-Link bulletin, writes to objects whose source is R-Setpoint or R-Setup Flag go into the priority array at the priority written and are saved to flash after a timeout. Writes to objects whose source is Network are placed at level 16, the last write wins, and the value is not kept over a power cycle.",
+    "Multistate code tables are printed from 0 and the sheet does not mention a +1 offset, so whether BACnet shows the printed number or the number + 1 is not confirmed. The E-Link also has a MicroGateway backward-compatible setting for multistate objects (User Report 1, P07, default NO), so read the state text on site before trusting a number.",
+    "The fault code table skips 22-26, prints 32 with no name, and the sheet labels the system 2 fault code row as Sys 1. The fault list is printed in sideways text on the last page of the sheet.",
+    "Many section-2 objects (instances 101 and up) exist only on newer chiller programs or with options such as free cooling or Aggreko; check the S/O/N column for the program version on the panel."
+  ],
+  "alarm_set": "yvaa-e-link-alarm-codes",
+  "sources": [
+    {"title": "YVAA, YVFA, YAGK BAS E-Link points list (YorkTalk 2, boards 031-02478 / 031-03478)", "doc_number": null, "url": "https://docs.johnsoncontrols.com/chillers/api/khub/documents/HryI9wyjlbuFpbuVIk9XrA/content", "pages": "1-5"},
+    {"title": "E-Link Gateway Installation Instructions", "doc_number": "24-10404-9 Rev. D", "url": "https://docs.johnsoncontrols.com/bas/api/khub/documents/vC0hNQkfAGGA1NsHTqQUMg/content", "pages": "3, 7-10, 12-13"},
+    {"title": "E-Link Gateway Commissioning and Troubleshooting Technical Bulletin", "doc_number": "LIT-12011238", "url": "https://docs.johnsoncontrols.com/bas/api/khub/documents/y~eRZW3Fo401jIXzgilr9g/content", "pages": "4, 16-17, 23"},
+    {"title": "YVAA Style A Air-Cooled Screw Chillers with VSD, Installation, Operation, Maintenance", "doc_number": "201.28-NM1.1 (1225)", "url": "https://docs.johnsoncontrols.com/chillers/api/khub/documents/uZd57ilTfZXabY5MIu6lEw/content", "pages": "119, 125-127, 139-141, 148, 151, 170"}
+  ]
+}

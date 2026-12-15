@@ -1,0 +1,136 @@
+{
+  "jobs": [
+    {
+      "job": "Start/stop and mode",
+      "how": "Each indoor unit gets a block of 16 objects at instance VA x 256 + index. The examples here are for VA 1 (256-261); add 256 for every further VA.",
+      "points": [
+        {
+          "ref": "BV 256",
+          "use": "Write: 1 = On, 0 = Off"
+        },
+        {
+          "ref": "MV 257",
+          "use": "Write: 1 = Cool, 2 = Heat, 3 = Auto, 4 = Dry, 5 = HAUX, 6 = Fan, 7 = Heat+HAUX, 9-12 = HRV Auto, Bypass, Heat Exchange, Normal"
+        },
+        {
+          "ref": "BI 257",
+          "use": "Read: demand state (thermostat on)"
+        },
+        {
+          "ref": "BI 258",
+          "use": "Read: state of the unit's external terminals input"
+        }
+      ]
+    },
+    {
+      "job": "Setpoint and room temperature",
+      "how": "Write the set temperature and read the room temperature the indoor unit reports. The two positive-integer values hold the setpoint limits.",
+      "points": [
+        {
+          "ref": "AV 256",
+          "use": "Write: set temperature"
+        },
+        {
+          "ref": "AI 256",
+          "use": "Read: room temperature reported by the indoor unit"
+        },
+        {
+          "ref": "PIV 256",
+          "use": "Write: set temperature low limit"
+        },
+        {
+          "ref": "PIV 257",
+          "use": "Write: set temperature high limit"
+        }
+      ]
+    },
+    {
+      "job": "Fan and louvre",
+      "how": "Fan speed is MV index 00 and the louvre is MV index 02 of each VA block (VA 1 shown).",
+      "points": [
+        {
+          "ref": "MV 256",
+          "use": "Write: 1 = Low, 2 = Medium, 3 = High, 4 = Auto, 5 = Top, 6 = Very Low, 7 = Super High, 8-10 = HRV speeds"
+        },
+        {
+          "ref": "MV 258",
+          "use": "Write: 1 = Vertical, 2 = 30 deg, 3 = 45 deg, 4 = 60 deg, 5 = Horizontal, 6 = Auto (swing), 7 = Off, 8 = No Louver Control"
+        }
+      ]
+    },
+    {
+      "job": "Wired remote locks",
+      "how": "Block changes from the wired remote controller (WRC) one function at a time or all at once. Support for each lock depends on the HVAC brand.",
+      "points": [
+        {
+          "ref": "BV 258",
+          "use": "Write: lock on/off changes from the WRC"
+        },
+        {
+          "ref": "BV 259",
+          "use": "Write: lock mode changes from the WRC"
+        },
+        {
+          "ref": "BV 260",
+          "use": "Write: lock set temperature changes from the WRC"
+        },
+        {
+          "ref": "BV 261",
+          "use": "Write: global lock of the WRC"
+        }
+      ]
+    },
+    {
+      "job": "Failures and filter",
+      "how": "The failure object only says whether there is a fault. The fault code itself is in that object's Active_Text property, so read that property too.",
+      "points": [
+        {
+          "ref": "BI 256",
+          "use": "Read: 0 = No Failure, 1 = Failure; Active_Text carries the failure code"
+        },
+        {
+          "ref": "BV 257",
+          "use": "Read: filter sign"
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    "Connect a terminal to the ASCII interface (RS232 port, default 9600 8N1, or the TCP server, default port 10102) and run 'ls' to check that every indoor unit is visible.",
+    "Turn on MS/TP with 'line type L3 BAC'. L3 is recommended on CoolMasterNet (L4-L7 also allowed); CooLinkNet, CooLinkHub and CooLinkBridge must use L3.",
+    "Set the MS/TP MAC (TS) with 'line myid L3 <hex>'; the value is typed in hexadecimal without 0x. Default is 0x40 = 64.",
+    "Set the frame with 'line baud L3 <baud>_8N1'; default is 9600 8N1. The guide lists 1200, 2400, 4800, 9600, 19200, 38400, 57600 and 115200 bps.",
+    "For BACnet IP use 'bacnet IP enable'; UDP port 47808 by default ('bacnet port <n>' to change). The PRM says the Ethernet port is a DHCP client by default; set a fixed address with ifconfig.",
+    "Set a unique device instance with 'bacnet instance <n>'; the default is 64.",
+    "Run 'va auto' once all indoor units are connected, then 'va' to list the UID to VA table.",
+    "Reboot after each change (the reply says 'OK, Boot Required!'), then type 'bacnet' to check instance, IP state, UDP port, MS/TP line and TS.",
+    "Map each unit at VA x 256 + index and prove it: write BV (VA x 256) = 1, check the unit starts, read AI (VA x 256) and BI (VA x 256)."
+  ],
+  "field_notes": [
+    "Instance numbers come from the virtual address: the instance field holds the VA in bits 21-8 and the object index in bits 7-0, so VA 1 is 256-261, VA 2 is 512-517, and so on.",
+    "'va auto' deletes every existing VA before handing out new ones. Running it again after adding units can renumber objects the BMS has already mapped. Use 'va + <UID> <VA>' to add a single unit.",
+    "The VA table holds 170 entries by default; 'va ram <N>' resizes it and needs a power reset.",
+    "In the PRM, 'boot' with no number puts the unit into Boot Mode (firmware loading), while 'boot 2' resets it. Use 'boot 2' after a 'Boot Required' reply.",
+    "Only one MS/TP and one BACnet IP connection can run at the same time, even when more RS-485 lines are free. The PRM also says L3 is the Modbus RTU line by default, and L1/L5 and L2/L6 share hardware and cannot run together.",
+    "The numbers in square brackets in the 'va' output are Modbus addresses; they do not apply to BACnet.",
+    "The failure code is only in the Active_Text property of the HVAC failure BI. The BACnet guide gives no code table for it.",
+    "The PRM 'temp' command rounds the setpoint to what the brand supports (0.1 °C for Daikin, Mitsubishi Electric and Samsung, 0.3 °C Fujitsu, 0.5 °C LG, Toshiba, Panasonic and others, 1 °C Hitachi, Gree, Midea). The BACnet guide does not say how AV writes are rounded.",
+    "The PRM lock table shows that lock options differ by brand, and some brands only support a full lock or full unlock. Test each lock BV on the actual system.",
+    "No BACnet object for an outside room temperature is listed. The PRM 'feed' command does this on the ASCII interface for some brands only, and the fed value is lost after a power reset.",
+    "Document note: the BACnet guide uses VAs for BACnet, while PRM Rev 0.9 says the VA concept applies to CoolGate 5 and Modbus IP. The BACnet guide also does not print Operation Mode state 8."
+  ],
+  "sources": [
+    {
+      "title": "BACnet Integration Guidelines, CoolMasterNet / CooLinkNet / CooLinkHub / CooLinkBridge, Rev 0.5 (2019-04-29)",
+      "doc_number": "",
+      "url": "https://coolautomation.com/Lib/doc/CoolMasterNet/manual/CoolMasterNet-BACnet-guidelines.pdf",
+      "pages": "3-9, 41-42"
+    },
+    {
+      "title": "CoolMasterNet PRM (Programmer Reference Manual) Rev 0.9, 2019 (distributor copy)",
+      "doc_number": "",
+      "url": "https://www.SnapAV.com/wcsstore/ExtendedSitesCatalogAssetStore/attachments/documents/SmartHome/ManualsAndGuides/CMN-ProgrammerReferenceManual-_PRM_r8k1rj.pdf",
+      "pages": "8-10, 15, 19-23, 37-43, 48-51"
+    }
+  ]
+}

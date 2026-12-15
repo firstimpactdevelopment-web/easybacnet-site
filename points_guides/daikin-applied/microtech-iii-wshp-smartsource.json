@@ -1,0 +1,111 @@
+{
+  "jobs": [
+    {
+      "job": "Occupancy, mode and fan",
+      "how": "The commandable inputs start at Null and return to Null after a controller reboot. Application Mode only blocks modes; it does not force the unit on. The remote fan and humidistat inputs override the local switches only while they are not Null.",
+      "points": [
+        {"ref": "MV 8", "use": "Write: occupancy schedule, 1 = Occupied, 2 = Unoccupied, 3 = Standby, 4 = Null (default)"},
+        {"ref": "MV 7", "use": "Write: occupancy override, 1 = Occupied, 2 = Unoccupied, 3 = Bypass, 4 = Standby, 5 = Null (default)"},
+        {"ref": "MV 6", "use": "Read: effective occupancy, 1 = Occupied, 2 = Unoccupied, 3 = Bypass, 4 = Standby, 5 = Null"},
+        {"ref": "MV 10", "use": "Write: 1 = Auto, 2 = Heat, 3 = Cool, 4 = Off, 5 = Fan Only, 6 = Dehumid, 7 = Null (default)"},
+        {"ref": "MV 3", "use": "Write: 1 = Fan Auto, 2 = Fan On, 3 = Null (default). Overrides the room sensor switch, thermostat and JP2 jumper"},
+        {"ref": "MV 16", "use": "Write: 1 = No Dehumid Request, 2 = Request Dehumidification, 3 = Null (default)"},
+        {"ref": "MV 4", "use": "Read: 1 = Off Alarm, 2 = Off, 3 = Start, 4 = Fan Only, 5 = Prepare to Heat, 6 = Heating, 7 = Prepare to Cool, 8 = Cooling, 9 = Prepare to Dehumidify, 10 = Dehumidification"}
+      ]
+    },
+    {
+      "job": "Setpoints and staging",
+      "how": "Keep the occupancy setpoints in the order AV 6 <= AV 5 <= AV 4 <= AV 1 <= AV 2 <= AV 3. Set MV 14 = 1 before writing AV 19. With a room sensor, AV 33 sets how far from stage 1 the second stage of heating and cooling comes on; AV 36 and AV 37 set the third and fourth heating stages.",
+      "points": [
+        {"ref": "AV 1", "use": "Write: occupied cooling setpoint, default 75 °F"},
+        {"ref": "AV 4", "use": "Write: occupied heating setpoint, default 70 °F"},
+        {"ref": "MV 14", "use": "Write: 1 = Disabled (network setpoint), 2 = Enabled (room sensor, default)"},
+        {"ref": "AV 19", "use": "Write: reference setpoint, 50 to 95 °F; used only when MV 14 = 1"},
+        {"ref": "AV 23", "use": "Read: effective setpoint in use"},
+        {"ref": "AV 33", "use": "Write: second stage differential, 1 to 5 °F (default 2 °F)"},
+        {"ref": "AV 36", "use": "Write: third stage heating differential, default 6 °F"},
+        {"ref": "AV 37", "use": "Write: fourth stage heating differential, default 6 °F (SmartSource only)"},
+        {"ref": "AV 14", "use": "Write: interstage on timer, s (default 300 s)"}
+      ]
+    },
+    {
+      "job": "Space temperature from the BMS",
+      "how": "AV 22 is the temperature the unit controls on. It follows AV 18 when AV 18 holds a valid value; the local sensor AI 1 is not changed by the write.",
+      "points": [
+        {"ref": "AV 18", "use": "Write: network space temperature, 14 to 122 °F; 621.806 °F (327.67 °C) = null"},
+        {"ref": "AV 22", "use": "Read: space temperature used for control"},
+        {"ref": "AI 1", "use": "Read: hardwired room or return air sensor"},
+        {"ref": "AV 20", "use": "Write: Receive Heartbeat, s, 0 = off (default); BACnet module v6.2 or newer"}
+      ]
+    },
+    {
+      "job": "Water loop, economizer and freeze protection",
+      "how": "Compressor heating is blocked below the low EWT setpoint for the loop fluid set by jumper JP3. The waterside economizer runs when EWT is below its setpoint and above a fixed 35 °F.",
+      "points": [
+        {"ref": "MV 13", "use": "Read: 1 = No request for flow, 2 = Request for flow, 3 = Null"},
+        {"ref": "MV 1", "use": "Write: 1 = Disabled, 2 = Enabled, 3 = Null (default, compressors allowed)"},
+        {"ref": "AI 3", "use": "Read: entering water temperature"},
+        {"ref": "AI 2", "use": "Read: leaving water temperature (used for freeze fault)"},
+        {"ref": "AV 31", "use": "Write: low EWT for water loops, 40 to 65 °F (default 55 °F), fixed 2 °F hysteresis"},
+        {"ref": "AV 30", "use": "Write: low EWT for glycol loops, 15 to 40 °F (default 28 °F)"},
+        {"ref": "AV 27", "use": "Write: waterside economizer cooling on setpoint, 50 to 70 °F (default 55 °F)"},
+        {"ref": "AV 29", "use": "Write: low LWT differential, added to AV 11 or AV 12 to give the freeze fault point (default 7 °F)"}
+      ]
+    },
+    {
+      "job": "Fan and runtime",
+      "how": "Fan speed and run status are read together. The totalizers count up to 65535 and then wait for the BAS to write a reset value. They are saved to memory once every 24 hours, so a power loss drops that day's count.",
+      "points": [
+        {"ref": "AV 38", "use": "Read: commanded fan speed, %"},
+        {"ref": "MI 5", "use": "Read: 1 = Fan is off, 2 = Fan is running"},
+        {"ref": "AV 39", "use": "Read or write: fan run hours, 0 to 65535"},
+        {"ref": "AV 40", "use": "Read or write: compressor (1) run hours"},
+        {"ref": "AV 41", "use": "Read or write: compressor (1) starts"}
+      ]
+    },
+    {
+      "job": "Alarms and reset",
+      "how": "MV 2 shows the highest-priority active alarm. Its state numbers differ between SmartSource (1 to 16) and Enfinity Large two-compressor units (1 to 20).",
+      "points": [
+        {"ref": "MV 2", "use": "Read: current alarm, 1 = No Alarms (see alarm page for the rest)"},
+        {"ref": "MV 5", "use": "Read: previous alarm"},
+        {"ref": "BV 1", "use": "Write 1 = Clear Alarm; returns to 0 by itself"},
+        {"ref": "MI 1", "use": "Read: condensate, 1 = Dry, 2 = Wet, 3 = Null"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Confirm whether the unit is SmartSource (GSH/GSV, GTH/GTV, GCV/GCH) or Enfinity Large two-compressor (CCH/CCW 6 ton and up, LVC/LVW): several object names and the alarm numbering differ.",
+    "Set the MAC: with the S3 address switch at 255 (factory) write AV 411 from the BAS or serial menu; with any other S3 value AV 411 is read-only and shows the switch.",
+    "Device instance = AV 412 (default 3101000) + MAC.",
+    "Set baud in the module's serial menu (DB-9, null modem cable, terminal at 19200 8-N-1, no flow control). Choices 9600 to 76800, default 38400. Press S and confirm both flash writes succeed.",
+    "Set Max_Master to the highest master MAC on the trunk (default 127).",
+    "Send ReinitializeDevice with the identify password from ED 15103-9 to make the room sensor LED flash and the fan cycle for about 15 s and confirm the address.",
+    "Read MV 4, AV 22, AI 3, AI 2 and MV 2.",
+    "Write MV 8 = 1 and check MV 6 = 1; write MV 14 = 1 and AV 19, then check AV 23.",
+    "If the BMS sends overrides, set AV 20 and check they drop back to Null when writes stop."
+  ],
+  "startup": [
+    "Check jumpers on the main board and on the I/O expansion board (compressor count, hot gas reheat, secondary heat, fan speeds, lead compressor). A wrong combination raises Invalid Configuration.",
+    "Make sure the 12-wire cable between H5 on the main board and H1 on the I/O expansion board is fully seated.",
+    "Do not connect a return air sensor and a wall room sensor at the same time.",
+    "Confirm 19 to 32 VAC at H1 on the main board.",
+    "Remove the JP1 high-speed test jumper before leaving the unit."
+  ],
+  "field_notes": [
+    "All commandable overrides return to their defaults when the unit controller reboots. ED 15103-9 also prints, in the same row, that AV 19 keeps its last valid value after power-up. The two statements conflict.",
+    "Receive Heartbeat on these models needs BACnet software v6.2 or newer, not v3.3 as on the single-stage units. Send Heartbeat is not supported; use COV.",
+    "AI 7 is named CompDischTemp on SmartSource but described as compressor 2 suction temperature, and ED 15103-9 says SmartSource controllers do not support it. Only Enfinity Large units have a real value there.",
+    "Freeze Fault uses leaving water temperature (AV 11 or AV 12 plus AV 29). Once tripped it must be reset by hand after the LWT is above the lockout point.",
+    "Compressor timers: ED 15103-9 gives a 360 s minimum off (180 s on SmartSource v5.0 and Enfinity Large v1.0) and 180 s minimum on. OM 1149-5 says the minimum on/off default is 300 s plus a random 0 to 60 s restart. The documents disagree.",
+    "Setpoint Shift (AV 24) is printed as -5 to +5 °F on these models, and OM 1149-5 lists a ±5 °F room sensor. The single-stage table and OM 931-7 use ±3 °F.",
+    "Configuration objects (cp names) and the totalizers live in non-volatile memory with limited write life; do not write them cyclically.",
+    "OM 1149-5 says a Serial EEPROM Corrupted alarm can come from the BAS writing out-of-range setpoints: disconnect the BAS wiring and cycle power to test.",
+    "Hydronic heating (AV 32) never runs with compressor heating. Its default changed from 70 °F to 90 °F after SmartSource v6.1 and Enfinity Large v1.1."
+  ],
+  "alarm_set": "microtech-iii-wshp-smartsource-alarm-codes",
+  "sources": [
+    {"title": "MicroTech III Water Source Heat Pump Unit Controller Protocol Information", "doc_number": "ED 15103-9", "url": "https://tahoeweb.daikinapplied.com/api/general/DownloadDocumentByName/media/MicroTech%20III%20WSHP%20Unit%20Controller%20Protocol%20Information%20Daikin%20ED%2015103.pdf", "pages": "14-23, 53-54, 57-58, 60"},
+    {"title": "MicroTech III SmartSource Unit Controller with I/O Expansion Module, Installation and Maintenance Manual", "doc_number": "OM 1149-5", "url": "https://tahoeweb.daikinapplied.com/api/general/DownloadDocumentByName/media/OM_1149-5_WS_MTIIICntrl-IOExpModl_1-2Stage_LR.pdf/", "pages": "12, 14-18, 27"}
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "jobs": [
+    {
+      "job": "Gateway health and unit presence",
+      "how": "Check the gateway objects first, then confirm each indoor unit exists before trusting its other objects. Indoor instances are TTrruu: point code, refrigerant system address, indoor unit address.",
+      "points": [
+        {"ref": "BI 1", "use": "Read: gateway error, Inactive = Normal, Active = Abnormal"},
+        {"ref": "MI 0", "use": "Read: 1 = No Error, 2 = Hardware Error, 3 = No Configuration Present"},
+        {"ref": "BI 100101", "use": "Read: unit 01-01 present on the VRF network, Active = Exists"}
+      ]
+    },
+    {
+      "job": "Start/stop, mode and fan per indoor unit",
+      "how": "Write the Setting object and read the Status object back.",
+      "points": [
+        {"ref": "BO 100101", "use": "Write: Active = On, Inactive = Off"},
+        {"ref": "BI 110101", "use": "Read: run status, Active = On"},
+        {"ref": "MO 100101", "use": "Write: 1 Cool, 2 Heat, 3 Fan, 4 Dry, 5 Auto"},
+        {"ref": "MI 100101", "use": "Read: mode, same numbering"},
+        {"ref": "MO 110101", "use": "Write: 1 Low, 2 High, 3 Med, 4 Auto, 5 Quiet, 6 Med-Low, 7 Med-High (note 2 = High, not Medium)"},
+        {"ref": "MI 110101", "use": "Read: fan speed, same numbering"},
+        {"ref": "BO 110101", "use": "Write: Active = force thermostat off, Inactive = reset"},
+        {"ref": "BI 140101", "use": "Read: emergency stop, Active = Stop"}
+      ]
+    },
+    {
+      "job": "Setpoint, room temperature and limits",
+      "how": "Values follow the °C or °F choice made in the configuration tool. The per-mode limits only apply while the limit function is set to Valid.",
+      "points": [
+        {"ref": "AO 100101", "use": "Write: setpoint; object range 0.0-63.5 °C (30-148 °F) for V-II/J-II/VR-II"},
+        {"ref": "AI 100101", "use": "Read: setpoint in use"},
+        {"ref": "AI 110101", "use": "Read: room temperature"},
+        {"ref": "BO 130101", "use": "Write: Active = Valid turns the setpoint limits on, Inactive = Invalid"},
+        {"ref": "BI 160101", "use": "Read: limits Active = Valid"},
+        {"ref": "AO 130101", "use": "Write: cool mode lower setpoint limit"},
+        {"ref": "AO 160101", "use": "Write: heat mode upper setpoint limit"}
+      ]
+    },
+    {
+      "job": "Remote controller lockout and filter",
+      "how": "Prohibition is one multistate with 65 states. In the manual's table the value works out as 1 plus FL 1, ON 2, OP 4, MD 8, TP 16 and TR 32 for each item locked; 65 = All.",
+      "points": [
+        {"ref": "MO 140101", "use": "Write: 1 = nothing prohibited, 2 = filter reset, 5 = start/stop, 9 = mode, 17 = setpoint, 33 = timer, 65 = all"},
+        {"ref": "MI 140101", "use": "Read: prohibition state, same numbering"},
+        {"ref": "MO 2", "use": "Write: same 65-state prohibition to every indoor unit at once"},
+        {"ref": "BI 130101", "use": "Read: filter sign, Active = Signed"},
+        {"ref": "BO 120101", "use": "Write: Inactive = Reset the filter sign, Active = Not Reset"}
+      ]
+    },
+    {
+      "job": "Faults and outdoor unit",
+      "how": "Error code values are a table index, not the code on the remote. 1 means no error.",
+      "points": [
+        {"ref": "BI 150101", "use": "Read: indoor unit fault, Active = Fault"},
+        {"ref": "MI 150101", "use": "Read: error table index, e.g. 2 = code 12, 16 = code 41; see the alarm page"},
+        {"ref": "BI 300101", "use": "Read: outdoor unit fault, Active = Fault"},
+        {"ref": "MI 300101", "use": "Read: outdoor error, same table"},
+        {"ref": "BO 310101", "use": "Write: outdoor forced off, Active = Set. Instance as in the summary table (BO 31rruu); the detailed page 74 gives BO 30rruu, see field notes"},
+        {"ref": "MO 310101", "use": "Write: capacity save, 1 Not set, 2 100 % down to 8 40 %. Instance as in the summary table (MO 31rruu); the detailed page 73 gives MO 33rruu, see field notes"}
+      ]
+    },
+    {
+      "job": "Batch commands for all indoor units",
+      "how": "These go to every indoor unit on the gateway.",
+      "points": [
+        {"ref": "BO 1", "use": "Write: all units Active = On, Inactive = Off"},
+        {"ref": "MO 0", "use": "Write: all units 1 Cool, 2 Heat, 3 Fan, 4 Dry, 5 Auto"},
+        {"ref": "AO 0", "use": "Write: setpoint for all indoor units"},
+        {"ref": "MO 1", "use": "Write: fan speed for all units, same numbering as per unit"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Install the Fujitsu configuration tool and connect over USB (mini-B console port) or Ethernet.",
+    "Set IP, mask and gateway, or turn DHCP off. LED_8 shows when the gateway has an IP address. If more than one UTY-VBGX is installed without DHCP, connect and address them one at a time.",
+    "On the BACnet Server page set Device Name, a unique Device Instance, UDP port (47808 default) and the network role: disabled, foreign device or BBMD.",
+    "The access password set in the General and BACnet Server pages controls IP connection to the gateway; the configuration tool asks for it when it connects over Ethernet.",
+    "On the Fujitsu VRF page give the gateway a LON unit address of 92-95 that no other device on the VRF network uses, and pick °C or °F.",
+    "Run Scan Air Units (allow 5-6 minutes) or add units by hand, then send the configuration to the gateway.",
+    "Use the Diagnostic section (Console, BACnet Server Viewer, Fujitsu VRF Viewer) to check communication on both sides. LED_5/LED_6 show BACnet TX/RX and LED_3/LED_4 Fujitsu bus TX/RX.",
+    "Press PUSH_A to make the gateway send an I-Am if the BMS does not see it.",
+    "Read MI 0 (should be 1) and BI 100101 for a known unit, then write BO 100101 and AO 100101 and confirm BI 110101 and AI 100101."
+  ],
+  "startup": [
+    "Mount the gateway vertically with no cable openings facing down.",
+    "Wire Ethernet to the ETH port and the VRF LON bus to A3 (+), A4 (-) and A1/A2 (signal ground).",
+    "Power the gateway (100-240 VAC). The power LED lights.",
+    "Connect the configuration tool, create or load a project, set the parameters and download them.",
+    "Check communication on both sides in the Diagnostic viewers."
+  ],
+  "field_notes": [
+    "Outputs do not use the priority array as a normal command table. Slots 1-15 are always NULL and slot 16 and Relinquish_Default just mirror Present_Value, so priority-based release logic will not behave as expected.",
+    "State_Text cannot be read as a whole array. Read it one array index at a time, or the request fails.",
+    "The setpoint and room temperature objects list a default of 0.0, and inputs can report Reliability = UNRELIABLE_OTHER (the manual does not say when). A 0.0 reading is worth checking against the Exists object.",
+    "Error code objects hold a table index from 1 to 255, not the code on the remote. Value 2 is code 12, value 16 is code 41. The manual warns codes may be added without notice.",
+    "The device instance is printed as 144000 in the object table and device object page, but the configuration tool page says 144 is the default. Read it from the gateway.",
+    "The manual says DHCP is on by default (page 79) but also gives a fixed default IP of 192.168.100.144 (pages 83-84). Expect either.",
+    "Outdoor unit instances disagree inside the manual. The summary table gives ForcedOff Setting BO 31rruu, CapacitySave Status MI 31rruu and CapacitySave Setting MO 31rruu; the detailed pages give BO 30rruu, MI 32rruu (the same as LowNoiseOp Status) and MO 33rruu. Check the object list on site.",
+    "One gateway serves a single VRF system: up to 128 indoor units, 128 outdoor units, 32 refrigerant systems and 5000 objects. Units must be from after the VRF-II series.",
+    "Forcing a value in the Signals Viewer of the configuration tool sends a real command to the unit if the signal is writable.",
+    "COV_Increment is printed as 0 on the indoor unit analog objects and 1 on the batch setpoint (AO 0). It can be set per object in the configuration tool's COV column."
+  ],
+  "alarm_set": "uty-vbgx-error-codes-alarm-codes",
+  "sources": [
+    {
+      "title": "BACnet Gateway for VRF System UTY-VBGX Instruction Manual r1.3.2 (copy hosted by BACnet International)",
+      "doc_number": "r1.3.2",
+      "url": "https://www.bacnetinternational.net/catalog/manu/fujitsu%20general%20limited/UTY-VBGX%20PICS%20&%20User%20Manual%20eng%20r1.3.2.pdf",
+      "pages": "10, 19-21, 26, 32-33, 40, 47, 58-59, 63, 70-76, 78-91, 93-95"
+    }
+  ]
+}

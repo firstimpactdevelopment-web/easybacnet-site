@@ -1,0 +1,105 @@
+{
+  "jobs": [
+    {
+      "job": "Gateway and network health",
+      "how": "Check these first. While M-NET initialises, the units are offline to control and monitoring. G50 Comms State Inactive means the centralised controller is switched off or not on the network.",
+      "points": [
+        {"ref": "BI 100026", "use": "Read: link to the centralised controller, Active = OK, Inactive = Error (controller off or not on the network)"},
+        {"ref": "BI 100023", "use": "Read: M-NET state, Active = OK, Inactive = Init; units are offline to control and monitoring while it initialises"},
+        {"ref": "BV 100027", "use": "Write: Inactive = Write Always, Active = Write COV (repeat writes of the same value are ignored)"}
+      ]
+    },
+    {
+      "job": "Start/stop, mode and fan per group",
+      "how": "Each group block uses 1GGGPP, where GGG is the group number 001-050. Write the command object, then read the matching state object back. Only the master (lowest) address in a group accepts commands.",
+      "points": [
+        {"ref": "BO 100101", "use": "Write: Inactive = Off, Active = On"},
+        {"ref": "BI 100102", "use": "Read: Inactive = Off, Active = On (also reads On during a Test Run)"},
+        {"ref": "MO 100104", "use": "Write: 1 Cool, 2 Dry, 3 Fan, 4 Heat, 5 Auto, 6-8 Lossnay only, 11-15 heat pump boiler only, 16-18 Setback; 9 AutoHeat and 10 AutoCool cannot be written"},
+        {"ref": "MI 100105", "use": "Read: same numbering; 9 = AutoHeat, 10 = AutoCool"},
+        {"ref": "MO 100106", "use": "Write: 1 Low, 2 Mid2, 3 Mid1, 4 High, 5 Auto (some units have no fan speed control)"},
+        {"ref": "MI 100107", "use": "Read: fan speed, same numbering"},
+        {"ref": "MO 100115", "use": "Write: 1 Horizontal, 2-4 Diagonal, 5 Vertical, 6 Swing, 7 Auto (not all units have louvres)"},
+        {"ref": "MO 100117", "use": "Write: 1 Off, 2 Low, 3 High (Lossnay / OA units only)"}
+      ]
+    },
+    {
+      "job": "Setpoint and room temperature",
+      "how": "The setpoint range depends on the mode. Values are in degrees C.",
+      "points": [
+        {"ref": "AO 100109", "use": "Write: setpoint, °C; Cool/Dry 19-30, Heat 17-28, Auto 19-28"},
+        {"ref": "AI 100110", "use": "Read: setpoint in use, °C"},
+        {"ref": "AI 100108", "use": "Read: room (return air) temperature, °C"}
+      ]
+    },
+    {
+      "job": "Local lockout and filter",
+      "how": "Local Inhibit only locks the functions that were chosen for inhibit on the centralised controller itself.",
+      "points": [
+        {"ref": "BO 100113", "use": "Write: Active = Inhibit, Inactive = Off"},
+        {"ref": "BI 100114", "use": "Read: Active = Inhibited"},
+        {"ref": "BI 100111", "use": "Read: filter sign, Active = Sign On"},
+        {"ref": "BO 100112", "use": "Write: Inactive = Clear Sign, Active = No Action"}
+      ]
+    },
+    {
+      "job": "Faults and global stop",
+      "how": "Error code objects carry a 4-digit Mitsubishi code; 8000 means no error. The forced-off pair stops every unit on the centralised controller.",
+      "points": [
+        {"ref": "AI 100103", "use": "Read: 4-digit error code, 8000 = no error; the Description property shows the unit model"},
+        {"ref": "AI 105122", "use": "Read: outdoor / BC controller error code for unit address 051 (1YYY22, YYY = 051-100), 8000 = no error"},
+        {"ref": "BO 100024", "use": "Write: Active = global forced-off on, Inactive = off"},
+        {"ref": "BI 100025", "use": "Read: global forced-off state, Active = On"}
+      ]
+    },
+    {
+      "job": "Energy and run hours (EW-C50 only)",
+      "how": "These are previous-day and previous-month totals taken from the EW-C50. The manual says the MelcoBEMS2 does not log the energy data, so the BMS has to.",
+      "points": [
+        {"ref": "AI 100119", "use": "Read: previous day energy, kWh"},
+        {"ref": "AI 100120", "use": "Read: previous month energy, kWh"},
+        {"ref": "AI 100143", "use": "Read: unit on time, previous day"},
+        {"ref": "TL 100143", "use": "Read: trend log of the previous day on time, written at 01:30"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Give the MelcoBEMS2 an IP address on the same subnet as the centralised controller; both need their own address (factory address 192.168.1.11).",
+    "Log in to the web pages. The default password is refused until it is changed on first login.",
+    "In Comms settings set Protocol to BACnet Server and press Set and Reboot (up to 1 minute). Then enter Device Instance, BACnet IP port, Device name and Location.",
+    "Enter the centralised controller IP address and its username and password under Aircon comms settings, then Save.",
+    "Make sure the AG-150-Basic PIN code is registered on the centralised controller (EB50 or AG-150), or the gateway cannot talk to it.",
+    "Check the groups on the centralised controller: the group number must equal the lowest M-NET address in the group. Ask for a schedule of group number, indoor addresses and location.",
+    "Read BI 100026 (G50 Comms State) and BI 100023 (MNET Comms State); both must be Active before testing groups.",
+    "Pick Labels = Generic or Aircon. A change can take up to 10 minutes to relearn; Set and Reboot on the IP settings page speeds it up.",
+    "Write BO 100101 On for one group and confirm BI 100102 follows, then write AO 100109 and confirm AI 100110.",
+    "If the BMS rewrites commands on a cycle, set BV 100027 to Write COV."
+  ],
+  "startup": [
+    "Mount on DIN rail and connect a field-supplied regulated 12 or 24 VDC supply (9-40 VDC accepted).",
+    "Connect Ethernet to the centralised controller through a switch, and the red fire alarm link cable if it is used.",
+    "Check the group setup on the centralised controller and register the required PIN code.",
+    "Power up. The Power LED lights and the gateway reads the active groups from the centralised controller; Eth blinks while it communicates.",
+    "Set the protocol and BACnet settings on the web pages and reboot."
+  ],
+  "field_notes": [
+    "Only groups configured on the centralised controller appear as objects. Group settings are re-read at start-up and every 10 minutes, so new groups and renamed groups can take that long to show.",
+    "Writes to a slave unit's address do nothing. Commands go to the group number, which is the lowest indoor address in the group. The location name on the centralised controller is not the group number.",
+    "Status of slave units in a group copies the master. Only the error code is per unit.",
+    "During a Test Run started by a Mitsubishi engineer, BACnet control is disabled and the group On/Off state reads On.",
+    "Local Inhibit does nothing on its own. The functions to lock (On/Off, Mode, Setpoint, Filter Reset) must first be chosen on the centralised controller.",
+    "The Fan Mode objects (BO/BI 1xxx39-40) are the Normal/Snow fan mode for HWHP and chiller units. The manual says these units are switched off when Snow Fan Mode is changed.",
+    "Energy values are previous-day and previous-month totals from an EW-C50 with its energy PIN and at least one PAC-YG60MCA pulse input. The manual gives the daily and monthly fetch times as 00:05 and 00:15 on page 10 but 01:05 and 01:15 on pages 16, 34 and 37. The time comes from the centralised controller, so set its clock.",
+    "The fire alarm link is a normally closed volt-free input that drives Forced-Off on the centralised controller. The manual's wording of when Set and Reset are sent (closed versus open contact) is contradictory on page 16, so test it on site. The gateway sends Reset only once, so it does not override a BACnet forced-off.",
+    "The manual contradicts itself on dual setpoints: the web page section says the dual setpoint option works when the AE-C400 and indoor units support it, but Important Notes says the function is not available with the MelcoBEMS2.",
+    "Object list quirks as printed: Fan Mode Read 1xxx62 is shown as a Binary Output, and the dual setpoint write objects AO 1xxx66-70 are named Read. The Modbus mode numbers (Fan = 0, AutoCool 6, AutoHeat 7) differ from the BACnet multistate numbers."
+  ],
+  "sources": [
+    {
+      "title": "Procon MelcoBEMS2 Installation and Operation Manual, version 1.09",
+      "doc_number": "",
+      "url": "https://library.mitsubishielectric.co.uk/pdf/download_full/5540",
+      "pages": "7, 9-10, 12-19, 22-25, 27-37"
+    }
+  ]
+}

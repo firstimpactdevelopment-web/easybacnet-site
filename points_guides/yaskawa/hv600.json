@@ -1,0 +1,103 @@
+{
+  "jobs": [
+    {
+      "job": "Run, stop and speed from the BMS",
+      "how": "Set b1-02 = 2 (or 7, 8 or 9 for the AUTO + run source combinations) so BV 1 runs the drive, and b1-01 = 2 so AV 2 is the speed reference. With H5-12 = 0 (default) BV 1 runs forward and BV 2 runs reverse.",
+      "points": [
+        {"ref": "BV 1", "use": "Write: Active = RUN forward, Inactive = OFF"},
+        {"ref": "BV 2", "use": "Write: Active = run reverse"},
+        {"ref": "AV 2", "use": "Write: frequency reference, units set by o1-03 (Hz by default)"},
+        {"ref": "BV 13", "use": "Read: Active = RUN"},
+        {"ref": "BV 15", "use": "Read: Active = READY"},
+        {"ref": "BV 43", "use": "Read: run command source, Active = LOCAL, Inactive = COM"},
+        {"ref": "BV 42", "use": "Read: reference source, Active = LOCAL, Inactive = COM"},
+        {"ref": "AV 39", "use": "Read: Hand/Off/Auto status"}
+      ]
+    },
+    {
+      "job": "Monitoring",
+      "how": "Frequency objects follow the o1-03 display units, so check o1-03 before trusting the number as Hz.",
+      "points": [
+        {"ref": "AV 10", "use": "Read: output frequency, o1-03 units"},
+        {"ref": "AV 36", "use": "Read: output frequency, %"},
+        {"ref": "AV 12", "use": "Read: output current, A"},
+        {"ref": "AV 13", "use": "Read: output power, kW"},
+        {"ref": "AV 18", "use": "Read: DC bus voltage, V"},
+        {"ref": "AV 33", "use": "Read: kWh consumed"},
+        {"ref": "AV 35", "use": "Read: drive run time, h"}
+      ]
+    },
+    {
+      "job": "PID setpoint",
+      "how": "The BMS can send the PID setpoint, 0-100 %. It is only used when the reference select bit for PID setpoint is on. There is no writable PID feedback object.",
+      "points": [
+        {"ref": "AV 3", "use": "Write: PID setpoint, 0.00-100.00 %"},
+        {"ref": "BO 4", "use": "Write: Active = use the network PID setpoint"},
+        {"ref": "AV 19", "use": "Read: PID feedback, %"},
+        {"ref": "AV 21", "use": "Read: PID output, %"}
+      ]
+    },
+    {
+      "job": "Faults and reset",
+      "how": "BV 16 is the summary fault flag. AV 42 holds the current fault and AV 40 the most recent one, (registers 0080 and 0081 hex, monitors U2-01 and U2-02; see the fault code page). BV 4 resets, but only after the run command is removed.",
+      "points": [
+        {"ref": "BV 16", "use": "Read: Active = FAULTED"},
+        {"ref": "AV 42", "use": "Read: current fault code (U2-01)"},
+        {"ref": "AV 40", "use": "Read: most recent fault code (U2-02)"},
+        {"ref": "BI 29", "use": "Read: Active = drive alarm present"},
+        {"ref": "BV 31", "use": "Read: Active = CE communication error"},
+        {"ref": "BV 4", "use": "Write: Active = RESET; drop the run command first"}
+      ]
+    },
+    {
+      "job": "Other drive parameters",
+      "how": "AV 29 and AV 30 reach any parameter by its Modbus register, written in decimal. A write only lands when BV 55 (RAM) or BV 56 (RAM and EEPROM) is set on.",
+      "points": [
+        {"ref": "AV 29", "use": "Write: register number, decimal (d2-01 is 0289 hex = 649)"},
+        {"ref": "AV 30", "use": "Read or write: value at that register, decimal"},
+        {"ref": "BV 55", "use": "Write: Active = apply to RAM only, lost at power off"},
+        {"ref": "BV 56", "use": "Write: Active = apply and save to EEPROM"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Set H5-08 = 3 to select BACnet.",
+    "Set H5-01, the MS/TP MAC. It is entered in hex; the default 1FH is address 31. Every drive needs its own.",
+    "Set H5-02 baud. Only 9600, 19.2k, 38.4k and 76.8k are BACnet rates (settings 3, 4, 5, 7; default 3 = 9600). Set H5-03 parity to match (default 0 = none).",
+    "Set the device instance in H5-14 (low word) and H5-15 (high word), both in hex. Example from the manual: 1234 = H5-14 04D2, H5-15 0000. Default instance is 1.",
+    "Check H5-23 max master (default 7F) and H5-24 max info frames (default 3).",
+    "Set H5-05, H5-09 and H5-04 for the comm loss behaviour the job needs.",
+    "Wire TB6 D+, D- and AC. Set DIP S2 ON only on the drives at the two ends of the trunk.",
+    "Power cycle, or set H5-20 = 1, so the H5 settings load.",
+    "Set b1-01 = 2 and b1-02 = 2, then check BV 42 and BV 43 read COM.",
+    "Prove it: write AV 2, then BV 1 = Active, watch BV 13 and AV 10, then write BV 1 Inactive."
+  ],
+  "startup": [
+    "De-energize the drive and connect the network cable to TB6.",
+    "Turn on DIP switch S2 on the end-of-line drive.",
+    "Energize the drive and set H5-01, H5-02, H5-04, H5-05, H5-08, H5-09 and H5-12 = 0 on the keypad.",
+    "De-energize until the keypad goes dark, or set H5-20 = 1 to reload the settings.",
+    "Energize again; the drive is ready to talk to the controller."
+  ],
+  "field_notes": [
+    "H5-04 defaults to 3 Alarm Only. When BACnet traffic stops for H5-09 (default 2.0 s, with H5-05 = 1) the keypad shows CE and the drive keeps running on its last command. Other choices: 0 ramp to stop, 1 coast, 2 fast stop on C1-09, 4 run at the H5-34 speed.",
+    "With H5-04 = 4 the drive runs at H5-34 during a CE; if H5-35 is above 0 it coasts to a CE fault after that time. A drive in PID sleep or feedback drop wakes up and runs at H5-34; a stopped drive only shows the CE alarm.",
+    "A fault reset is refused while a run command is present; the keypad then shows CrST. Drop BV 1 first, then write BV 4.",
+    "Multi-function input commands from the network and from terminals S1-S7 are combined with a logical OR, so a closed terminal input stays on even if the BMS writes that input bit off.",
+    "Do not mix the packed command words with their single-bit objects: the manual forbids AV 1 with BV 1-BV 11 or AV 5, AV 4 with BO 1-BO 3 or BV 12, and AV 5 with AV 1, BO 4 or BV 9-BV 11.",
+    "BV 56 writes EEPROM, which Yaskawa rates for 100,000 writes; do not trigger it on a schedule. BV 55 keeps the change only until power off. Table 6.7 prints the same 'until you de-energize' wording for BV 56 too, which contradicts the EEPROM save described in the same row.",
+    "A new device object name or instance does not take effect until the drive is powered down.",
+    "BV 63 and BV 60 are named Emergency Override Drive Forward and Reverse in the object table, with an internal address. The BACnet section does not say what they do or how they relate to the S6 Emergency Override parameters, so test them before relying on them.",
+    "The manual gives the device instance range as 0 to 4,194,302 (Table 6.6), while H5-15 allows up to 003F hex, which reaches 4,194,303.",
+    "The communication error detail (AV 24, BV 49-BV 54) is held until the fault is reset, so it may show an old error."
+  ],
+  "alarm_set": "hv600-alarm-codes",
+  "sources": [
+    {
+      "title": "YASKAWA HV600 Drive Technical Reference (6.3 BACnet Communications, 6.6 Modbus fault code tables, H5 and S6 parameters, fault reset)",
+      "doc_number": "SIEPC71061732F",
+      "url": "https://www.yaskawa.com/delegate/getAttachment?documentId=SIEPC71061732&cmd=documents&documentName=SIEPC71061732.pdf",
+      "pages": "260-276, 317-318, 326, 387, 559-560, 601, 832-838, 945-949"
+    }
+  ]
+}

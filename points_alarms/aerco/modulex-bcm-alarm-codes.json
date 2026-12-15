@@ -1,0 +1,379 @@
+{
+  "slug": "modulex-bcm-alarm-codes",
+  "title": "AERCO Modulex BCM / BMM fault codes and status codes via ProtoNode",
+  "controller": "Modulex E8 with BCM, plus ACS / BMS II, through the ProtoNode RER",
+  "applies_to": [
+    "modulex-bcm-protonode"
+  ],
+  "summary": "Each Modulex on the ProtoNode profile gives two fault values: 11-Error Code, a raw 16-bit code whose high byte names the faulted module (a BMM burner module 0-7 or the BCM), and 07-Display Code, a short C-More style status number. The ACS / BMS II adds a bit field of its own sensor and interlock errors. The tables below are AERCO's BMM and BCM fault lists from the ProtoNode manual, plus the two status lists.",
+  "reading": [
+    "Error code (AV 1, 4, 7, 10 for Modulex 1-4): 0 = no fault. 1-255 = BMM 0, 256-511 = BMM 1 and so on up to 1792-2047 = BMM 7; subtract 256 x module number to get the BMM code. 2048-65279 are invalid. Above 65280 is a BCM fault: subtract 65280. Example from the manual: 261 = BMM 1, code 5, flame loss during run.",
+    "The same split as bytes: low byte = fault code, high byte = device (0-7 = BMM 0-7, 255 = BCM).",
+    "Display code (AV 140, 150, 24, 45) and unit status (AV 141, 151, 25, 46: 1 = standby, 3 = fired, 5 = fault) give a quick view without decoding.",
+    "The ACS / BMS II display code (AV 36) is a bit field; each set bit is one error.",
+    "There is no reset object on the ProtoNode profile. Manual resets are done at the boiler with the reset switch or by cycling power. The BCM register map lists an Error/Reset control register, but the ProtoNode does not expose it."
+  ],
+  "bacnet_points": [
+    {
+      "model": "modulex-bcm-protonode",
+      "ref": "AV 1",
+      "use": "Read: Modulex 1 error code (low byte code, high byte device)"
+    },
+    {
+      "model": "modulex-bcm-protonode",
+      "ref": "AV 4",
+      "use": "Read: Modulex 2 error code"
+    },
+    {
+      "model": "modulex-bcm-protonode",
+      "ref": "AV 7",
+      "use": "Read: Modulex 3 error code"
+    },
+    {
+      "model": "modulex-bcm-protonode",
+      "ref": "AV 10",
+      "use": "Read: Modulex 4 error code"
+    },
+    {
+      "model": "modulex-bcm-protonode",
+      "ref": "AV 140",
+      "use": "Read: Modulex 1 display code"
+    },
+    {
+      "model": "modulex-bcm-protonode",
+      "ref": "AV 141",
+      "use": "Read: Modulex 1 unit status, 5 = fault"
+    },
+    {
+      "model": "modulex-bcm-protonode",
+      "ref": "AV 36",
+      "use": "Read: ACS / BMS II error bit field"
+    },
+    {
+      "model": "modulex-bcm-protonode",
+      "ref": "AV 26",
+      "use": "Read: net boiler 1 status, 122 = on line but faulted"
+    }
+  ],
+  "groups": [
+    {
+      "name": "BMM fault codes (error code below 2048, after subtracting the module offset)",
+      "codes": [
+        {
+          "code": "1",
+          "name": "High limit (STB) thermostat activated",
+          "action": "All burners off, pump on at maximum speed.",
+          "reset": "Manual: push reset switch once temperature is below the limit",
+          "causes": "Check the flow sensor's thermal contact with the boiler"
+        },
+        {
+          "code": "2",
+          "name": "Low gas pressure",
+          "action": "All burners off.",
+          "reset": "Automatic when the gas pressure switch closes",
+          "causes": "Check gas pressure or the gas pressure switch"
+        },
+        {
+          "code": "4",
+          "name": "No flame detected at burner start",
+          "action": "Burner control lockout.",
+          "reset": "Manual: push reset switch or cycle power",
+          "causes": "Check flame rod or combustion"
+        },
+        {
+          "code": "5",
+          "name": "Flame loss during run",
+          "action": "Ignition retry.",
+          "reset": "Manual: push reset switch or cycle power",
+          "causes": "Check combustion and wiring"
+        },
+        {
+          "code": "6",
+          "name": "High outlet temperature (flow sensor above 203 °F)",
+          "action": "All burners off, pump on at maximum speed.",
+          "reset": "Automatic when flow sensor is below 176 °F",
+          "causes": "Check flow sensor or system pump"
+        },
+        {
+          "code": "10",
+          "name": "Internal failure",
+          "action": "Ignition inhibited.",
+          "reset": "Manual: cycle power",
+          "causes": "Contact the factory (the table says for a new BCM)"
+        },
+        {
+          "code": "11",
+          "name": "Flame signal before ignition",
+          "action": "Ignition inhibited.",
+          "reset": "Manual: push reset switch or cycle power",
+          "causes": "Disconnect the flame rod wire; if it clears, replace flame rod or wire, otherwise the BMM"
+        },
+        {
+          "code": "12",
+          "name": "Flow sensor fault",
+          "action": "All burners off.",
+          "reset": "Automatic",
+          "causes": "Check flow sensor or wiring"
+        },
+        {
+          "code": "13",
+          "name": "Aux sensor fault",
+          "action": "Boiler runs on the flow sensor without the aux sensor.",
+          "reset": "Automatic",
+          "causes": "Check aux sensor or wiring"
+        },
+        {
+          "code": "14",
+          "name": "Return sensor fault",
+          "action": "All burners off.",
+          "reset": "Automatic",
+          "causes": "Check return sensor or wiring"
+        },
+        {
+          "code": "15",
+          "name": "Maximum delta-T protection (flow minus return above water delta-T protection + 50 °F)",
+          "action": "All burners off, pump on at maximum speed.",
+          "reset": "Automatic when delta-T drops below the protection value",
+          "causes": "Check the system installation"
+        },
+        {
+          "code": "16",
+          "name": "Boiler pipe frozen (flow sensor 36 °F or less)",
+          "action": "Ignition inhibited; pump runs 5 min at maximum speed.",
+          "reset": "Automatic when flow sensor is above 41 °F",
+          "causes": "Defrost the boiler carefully"
+        },
+        {
+          "code": "20",
+          "name": "Flame signal after burner is off",
+          "action": "Ignition inhibited.",
+          "reset": "Manual: push reset switch or cycle power",
+          "causes": "Disconnect the gas valve wire; if it clears, check wiring or the BMM, otherwise the gas valve"
+        },
+        {
+          "code": "22",
+          "name": "No air flow at burner 30 s after fan start",
+          "action": "Ignition retry after 60 s; fault stays until a successful burner run.",
+          "reset": "Automatic/manual",
+          "causes": "Fan stopped: supply voltage, fan wiring, fan, BMM. Fan running: exhaust blockage, air pressure switch wiring, the switch, BMM"
+        },
+        {
+          "code": "23",
+          "name": "Air pressure switch does not switch off",
+          "action": "Ignition inhibited.",
+          "reset": "Automatic",
+          "causes": "Disconnect the air proving switch; if it clears, replace it, otherwise check wiring, then the BMM"
+        },
+        {
+          "code": "24",
+          "name": "Fan does not reach pre-purge speed within 30 s",
+          "action": "Ignition retry after 60 s; fault stays until a successful burner run.",
+          "reset": "Automatic/manual",
+          "causes": "Check fan wiring"
+        },
+        {
+          "code": "26",
+          "name": "Fan does not stop within 30 s after turned off",
+          "action": "Ignition inhibited.",
+          "reset": "Automatic",
+          "causes": "Check fan wiring"
+        },
+        {
+          "code": "27",
+          "name": "Air flow failure during ignition",
+          "action": "Pre-purge timer restarts; fault stays until a successful burner run.",
+          "reset": "Automatic",
+          "causes": "Check fan, air proving switch and wiring"
+        },
+        {
+          "code": "28",
+          "name": "Flue / chimney obstruction",
+          "action": "Ignition inhibited.",
+          "causes": "Check flue / chimney"
+        },
+        {
+          "code": "29",
+          "name": "Water inside the combustion chamber",
+          "action": "Ignition inhibited.",
+          "causes": "Check for water in the exhaust manifold"
+        },
+        {
+          "code": "30",
+          "name": "Settings corrupted",
+          "action": "Ignition inhibited; pump runs 5 min at maximum speed.",
+          "reset": "Manual: cycle power or send reset message",
+          "causes": "Re-program the settings; contact the factory"
+        },
+        {
+          "code": "32",
+          "name": "Line voltage too low (below 96 VAC)",
+          "action": "Waits for proper line voltage (above 102 VAC).",
+          "reset": "Automatic",
+          "causes": "Check input voltage, else try another BMM"
+        },
+        {
+          "code": "40",
+          "name": "Low water flow (low flow switch activated)",
+          "action": "Burners off.",
+          "reset": "Automatic",
+          "causes": "Check water flow or the switch"
+        }
+      ]
+    },
+    {
+      "name": "BCM fault codes (error code above 65280, minus 65280)",
+      "codes": [
+        {
+          "code": "17",
+          "name": "Boiler pipe frozen (flow sensor 36 °F or less)",
+          "action": "Ignition inhibited; pump runs 5 min at maximum speed.",
+          "reset": "Automatic when flow sensor is above 41 °F",
+          "causes": "Defrost the boiler carefully"
+        },
+        {
+          "code": "18",
+          "name": "Maximum delta-T protection (flow minus return above water delta-T protection + 50 °F)",
+          "action": "All burners off, pump on at maximum speed.",
+          "reset": "Automatic when delta-T drops below the protection value",
+          "causes": "Check the system installation"
+        },
+        {
+          "code": "19",
+          "name": "High outlet temperature (flow sensor above 203 °F)",
+          "action": "All burners off, pump on at maximum speed.",
+          "reset": "Automatic when flow sensor is below 176 °F",
+          "causes": "Check flow sensor or system pump"
+        },
+        {
+          "code": "37",
+          "name": "Crash",
+          "action": "Ignition inhibited.",
+          "reset": "Manual: push reset switch to cycle power",
+          "causes": "Change the BCM"
+        },
+        {
+          "code": "38",
+          "name": "Settings corrupted",
+          "action": "Ignition inhibited; pump runs 5 min at maximum speed.",
+          "reset": "Manual: push reset switch or cycle power",
+          "causes": "Re-program the settings; contact the factory"
+        },
+        {
+          "code": "50",
+          "name": "Internal failure",
+          "action": "Ignition inhibited.",
+          "reset": "Manual: cycle power",
+          "causes": "Contact the factory for a new BCM"
+        },
+        {
+          "code": "56",
+          "name": "Standby: no remote control detected and Request input open",
+          "action": "Ignition inhibited.",
+          "reset": "Manual: push reset switch or cycle power",
+          "causes": "Close the Request input for manual operation"
+        },
+        {
+          "code": "57",
+          "name": "No BMM detected",
+          "action": "Ignition not possible.",
+          "reset": "Manual: push reset switch or cycle power",
+          "causes": "Check the BMM eBus wiring"
+        },
+        {
+          "code": "58",
+          "name": "Flow sensor fault",
+          "action": "All burners off.",
+          "reset": "Automatic",
+          "causes": "Check flow sensor or wiring"
+        }
+      ]
+    },
+    {
+      "name": "Modulex 07-Display Code values",
+      "codes": [
+        {
+          "code": "D2",
+          "name": "Standby"
+        },
+        {
+          "code": "D8",
+          "name": "High temp switch open"
+        },
+        {
+          "code": "D10",
+          "name": "Low gas pressure switch open"
+        },
+        {
+          "code": "D18",
+          "name": "Air flow switch open during ignition"
+        },
+        {
+          "code": "D23",
+          "name": "Flame loss during run"
+        },
+        {
+          "code": "D32",
+          "name": "Residual flame"
+        },
+        {
+          "code": "D38",
+          "name": "Other conditions not listed"
+        },
+        {
+          "code": "D42",
+          "name": "Outlet (flow) temp sensor fault"
+        }
+      ]
+    },
+    {
+      "name": "ACS / BMS II 06-Display Code bits (AV 36)",
+      "codes": [
+        {
+          "code": "Bit 0",
+          "name": "Outside air sensor error"
+        },
+        {
+          "code": "Bit 1",
+          "name": "Header sensor error"
+        },
+        {
+          "code": "Bit 2",
+          "name": "Interlock 1 error"
+        },
+        {
+          "code": "Bit 3",
+          "name": "Interlock 2 error"
+        },
+        {
+          "code": "Bit 4",
+          "name": "Indoor air / return sensor error"
+        },
+        {
+          "code": "Bit 5",
+          "name": "4-20 mA input error"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Display code values carry a D prefix here because the same numbers (2, 10, 18, 23, 32) are also BMM or BCM fault codes with different meanings.",
+    "Table F-1 sends BCM faults (above 65280) to table F-2, the BMM table; the BCM codes are actually in table F-3.",
+    "BMM code 10 (Internal Failure) says to contact the factory for a new BCM, although it is a BMM fault. Kept as printed.",
+    "BMM codes 28 and 29 have no reset method printed.",
+    "The E8/BCM manual's own BCM fault table (Table 10-3) numbers the Standby (no remote control, Request input open) fault as 97 and No BMM detected as 98, where the ProtoNode manual uses 56 and 57. It also has no code 37 (Crash). Its BMM table (Table 10-4) has no codes 28 or 29. The codes above follow the ProtoNode manual."
+  ],
+  "source": {
+    "title": "AERCO ProtoNode Gateway User Manual (ProtoNode RER / LER), GF-129",
+    "doc_number": "OMM-0080_0H",
+    "url": "https://www.aerco.com/dfsmedia/0533dbba17714b1ab581ab07a4cbb521/58249-source/637395359810000000/omm-0080-0h-gf-129-protonode-ler-rer-11-06-14.pdf",
+    "pages": "58-59, 121-125"
+  },
+  "extra_sources": [
+    {
+      "title": "E8 Controller and BCM for Modulex MLX User Manual, GF-115-C",
+      "doc_number": "OMM-0084_0E",
+      "url": "https://www.aerco.com/dfsmedia/0533dbba17714b1ab581ab07a4cbb521/58248-source/omm-0084-0e-gf-115-c-modulex-e8-controller-11-22-17.pdf",
+      "pages": "93, 105-108"
+    }
+  ]
+}

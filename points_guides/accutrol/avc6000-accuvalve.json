@@ -1,0 +1,99 @@
+{
+  "jobs": [
+    {
+      "job": "Check the operating mode first",
+      "how": "Many objects only mean something in one mode, and the controller does not flag the others as invalid. Read MSI 2 (listed here as MI 2) before you map anything. The mode is set in AccuValve Insight, not over BACnet.",
+      "points": [
+        {"ref": "MI 2", "use": "Read: 1 = analog input setpoint (AI-1), 2 = dry contact setpoints, 3 = BACnet setpoint (AV 1), 4 = Fume hood, 5 = Hibernate"},
+        {"ref": "MI 1", "use": "Read: dry contact state 1-4 that selects the setpoint in mode 2"},
+        {"ref": "MI 5", "use": "Read: 1 = AccuNet disabled, 2 = standard node, 3 = totalizer node healthy, 4 = totalizer node unhealthy"}
+      ]
+    },
+    {
+      "job": "Airflow setpoint over BACnet",
+      "how": "In BACnet setpoint mode (MI 2 = 3) write the airflow setpoint to AV 1, then read back the setpoint the loop is really using and the measured flow.",
+      "points": [
+        {"ref": "AV 1", "use": "Write: airflow setpoint, CFM or the MI 3 unit; not valid in analog setpoint or fume hood mode"},
+        {"ref": "AI 8", "use": "Read: setpoint handed to the control loop"},
+        {"ref": "AI 1", "use": "Read: measured airflow"},
+        {"ref": "AI 3", "use": "Read: valve position feedback, %"},
+        {"ref": "AV 3", "use": "Write: offset added to the setpoint, e.g. for tracking pairs; not valid in fume hood mode"},
+        {"ref": "AV 5", "use": "Write: minimum airflow limit"},
+        {"ref": "AV 6", "use": "Write: maximum airflow limit"},
+        {"ref": "AI 2", "use": "Read: setpoint from the hardware analog input; marked invalid in BACnet setpoint mode and in fume hood mode"}
+      ]
+    },
+    {
+      "job": "Fume hood monitoring and commands",
+      "how": "In fume hood mode (MI 2 = 4) read face velocity and sash, and use the BVs for purge, hibernate and network digital inputs. BV 3 and BV 4 only act if the hood's digital inputs are set to BACnet in Insight.",
+      "points": [
+        {"ref": "AI 4", "use": "Read: face velocity, FPM or the MI 4 unit"},
+        {"ref": "AI 5", "use": "Read: face velocity setpoint"},
+        {"ref": "AI 6", "use": "Read: sash opening, %"},
+        {"ref": "BV 1", "use": "Write 1 = purge request, 0 = normal (ignored if purge is disabled in Insight)"},
+        {"ref": "BI 5", "use": "Read: 1 = purge active"},
+        {"ref": "BV 3", "use": "Write: DI-1 state, 0 = Open, 1 = Closed (selects setpoint level)"},
+        {"ref": "BV 4", "use": "Write: DI-2 state, 0 = Open, 1 = Closed"},
+        {"ref": "BV 5", "use": "Write: enter hibernate (only if hibernate was enabled in Insight)"}
+      ]
+    },
+    {
+      "job": "Alarms",
+      "how": "Alarm thresholds, delays and the relay logic are set in Insight. Over BACnet you read the alarm states only.",
+      "points": [
+        {"ref": "BI 1", "use": "Read: 0 = normal, 1 = alarm (general alarm)"},
+        {"ref": "BI 2", "use": "Read: low face velocity alarm, 1 = alarm (fume hood mode)"},
+        {"ref": "BI 3", "use": "Read: low volume alarm, 1 = alarm (fume hood mode)"},
+        {"ref": "BI 4", "use": "Read: sash position alarm, 1 = alarm (fume hood mode)"}
+      ]
+    },
+    {
+      "job": "Units, saving and COV",
+      "how": "Units switch every analog object at once. Settings written over BACnet live in RAM until you save them to flash with BV 2.",
+      "points": [
+        {"ref": "MI 3", "use": "Write airflow unit: 1 = CFM, 2 = CMS, 3 = CMM, 4 = CMH, 5 = LPS, 6 = LPM"},
+        {"ref": "MI 4", "use": "Write face velocity unit: 1 = FPM, 2 = MPM, 3 = MPS"},
+        {"ref": "BV 2", "use": "Write 1: copy the active settings to flash (limited write cycles)"},
+        {"ref": "AI 7", "use": "Read: flash writes left out of 10,000"},
+        {"ref": "AV 2", "use": "Write: unsubscribed COV broadcast interval, s (0 = off)"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Set the MS/TP MAC, baud (9600 to 115200) and device instance in Insight under BACnet Communications. Accutrol can also preset them at the factory if they are given with the order.",
+    "The device instance can also be set by writing the Device object's Object_Identifier, using the wildcard instance 4194303 if the current one is unknown.",
+    "Bias and end-of-line termination are not built into the AVC; provide them on the trunk as the job requires.",
+    "Unplug the Insight USB cable and Bluetooth link before testing BACnet; the manual says they conflict with BACnet operation.",
+    "Read MI 2 and confirm the mode matches the sequence (3 for a BACnet setpoint, 4 for a fume hood).",
+    "In BACnet setpoint mode, write AV 1 and confirm AI 8 follows and AI 1 moves toward it.",
+    "Set MI 3 / MI 4 to the units the BMS expects and check AI 1 scaling against the Insight dashboard.",
+    "If you changed settings over BACnet that must survive a power cycle, write BV 2 = 1 once and check AI 7 dropped by one.",
+    "Note the per-unit Reinitialize Device password shown in Insight; it is needed for a ReinitializeDevice command."
+  ],
+  "startup": [
+    "Wire 24 V power and the EIA-485 bus (from the previous device to the next) as in the control module wiring diagram.",
+    "Connect Insight over USB-C or Bluetooth. The controller's Power Source Switch has a non-operational position so BACnet and output settings can be entered before 24 V is wired; return it to Operational for normal use.",
+    "Check the operating mode (setpoint or fume hood) and setpoint source on the Airflow Setpoint gauge; the mode is factory-configured.",
+    "Configure alarms, limits and units, then save to non-volatile memory.",
+    "Disconnect Insight before putting the unit on the BACnet trunk."
+  ],
+  "field_notes": [
+    "Accutrol itself says the most reliable way to send the airflow setpoint is an analog signal, not BACnet MS/TP, because trunk loading and wiring quality affect MS/TP performance.",
+    "Accutrol's manual states that its internal airflow loop commands the actuator (AO 1) at priority 10, and that devices outside the AVC that need to drive the actuator directly are to use higher priority levels (9, 8, 7 and so on). Insight also has a Relinquish box that releases the AVC's own priority level; Accutrol warns that with it checked the internal loop no longer controls the actuator and the highest AO 1 priority on the network takes over.",
+    "Objects that are invalid in the current mode are not flagged: Status_Flags are always all false, Event_State is always Normal and Out_Of_Service is always false. Use MI 2 to decide which values to trust.",
+    "Writing BV 2 = 1 copies RAM settings to flash. The controller allows 10,000 flash writes in its life and AI 7 counts down what is left. Accutrol warns that going past the flash write limit damages the device.",
+    "Values are stored internally in US units and converted on read or write. Changing MI 3 or MI 4 changes the Units property of every AI/AV/AO, so recheck the BMS scaling.",
+    "The Factory Default BACnet Airflow Setpoint set in Insight is used only until the first setpoint arrives over BACnet; after that it is ignored unless factory defaults are restored.",
+    "A Close Valve when Setpoint below value in Insight drives the valve fully shut when the setpoint drops below it, which can look like a fault during low-flow tests.",
+    "Up to 40 COV subscriptions are supported, for AI 1-7, AV 1 and AO 1. With AV 2 non-zero, unsubscribed COV broadcasts also go out when AI 1-3, AV 1 or AO 1 change by more than their COV increment.",
+    "Manual inconsistencies: Section 6 says the AVC6000 has two modes (Setpoint and Fume Hood) while the BACnet notes describe five MSI 2 values; Note 3 calls the BACnet setpoint object 'AVI' where AV 1 is meant. The BACnet PICS is dated November 2018 (firmware 9.0) inside the Rev M manual."
+  ],
+  "sources": [
+    {
+      "title": "Installation & Operation Manual, Model AVC6000 (Rev M)",
+      "doc_number": "AVC6000 Rev M",
+      "url": "https://accutrolllc.com/wp-content/uploads/2026/10/AVC6000-Manual-RevM.pdf",
+      "pages": "6, 15, 19, 23, 25, 29, 31, 36-38, 45-47, 50, 55-61"
+    }
+  ]
+}

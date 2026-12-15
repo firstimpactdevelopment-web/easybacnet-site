@@ -1,0 +1,147 @@
+{
+  "jobs": [
+    {
+      "job": "Start/stop and system forced off",
+      "how": "Instances are 1UUUPP: UUU is the unit address 001-050 and PP the point. The refs here are for unit 001. Only the group's master address (the lowest indoor unit address in the G-50 group) takes commands.",
+      "points": [
+        {
+          "ref": "BO 100101",
+          "use": "Write: Active = On, Inactive = Off"
+        },
+        {
+          "ref": "BI 100102",
+          "use": "Read: Active = On, Inactive = Off"
+        },
+        {
+          "ref": "BO 100024",
+          "use": "Write: system forced off (global on/off), Active = On, Inactive = Off"
+        },
+        {
+          "ref": "BI 100025",
+          "use": "Read: system forced off, Active = On, Inactive = Off"
+        }
+      ]
+    },
+    {
+      "job": "Mode, fan and setpoint",
+      "how": "Write the _w object, read the _r object. The allowed setpoint range depends on the mode.",
+      "points": [
+        {
+          "ref": "MO 100104",
+          "use": "Write: 1 = Cool, 2 = Dry, 3 = Fan, 4 = Heat, 5 = Auto; 6-8 Lossnay only; 11-15 heat pump boiler only; 9-10 cannot be set"
+        },
+        {
+          "ref": "MI 100105",
+          "use": "Read: mode; 9 = AutoHeat and 10 = AutoCool only show with DIP switch A-1 on"
+        },
+        {
+          "ref": "MO 100106",
+          "use": "Write: 1 = Low, 2 = Mid2, 3 = Mid1, 4 = High"
+        },
+        {
+          "ref": "MI 100107",
+          "use": "Read: fan speed, same states"
+        },
+        {
+          "ref": "AO 100109",
+          "use": "Write: setpoint, °C; Cool/Dry 19-30, Heat 17-28, Auto 19-28, boiler 10-70"
+        },
+        {
+          "ref": "AI 100110",
+          "use": "Read: setpoint in use, °C"
+        },
+        {
+          "ref": "AI 100108",
+          "use": "Read: room temperature (the manual gives no unit or range for it)"
+        }
+      ]
+    },
+    {
+      "job": "Filter, local lockout, air direction and ventilation",
+      "how": "The filter clear object is inverted: Inactive clears the sign. Ventilation objects apply to Lossnay/OA units only.",
+      "points": [
+        {
+          "ref": "BI 100111",
+          "use": "Read: Active = filter sign on, Inactive = off"
+        },
+        {
+          "ref": "BO 100112",
+          "use": "Write: Inactive = clear filter sign, Active = no action"
+        },
+        {
+          "ref": "BO 100113",
+          "use": "Write: Active = inhibit local remote, Inactive = off"
+        },
+        {
+          "ref": "BI 100114",
+          "use": "Read: Active = local remote inhibited"
+        },
+        {
+          "ref": "MO 100115",
+          "use": "Write: 1 = Horizontal, 2 = Mid1, 3 = Mid2, 4 = Vertical, 5 = Swing"
+        },
+        {
+          "ref": "MO 100117",
+          "use": "Write: 1 = Off, 2 = Low, 3 = High (Lossnay/OA only)"
+        }
+      ]
+    },
+    {
+      "job": "Errors and communication health",
+      "how": "Each unit has its own 4-digit error code, slaves included. Outdoor (OC/BC) codes use addresses 051-100. Watch the two system BIs: when either is inactive the gateway cannot reach the units.",
+      "points": [
+        {
+          "ref": "AI 100103",
+          "use": "Read: unit error code, 8000 = no error"
+        },
+        {
+          "ref": "AI 105122",
+          "use": "Read: OC/BC error code for address 051, 8000 = no error"
+        },
+        {
+          "ref": "BI 100026",
+          "use": "Read: Active = G-50 comms OK, Inactive = G-50 not responding"
+        },
+        {
+          "ref": "BI 100023",
+          "use": "Read: Active = M-Net OK, Inactive = M-Net initialising"
+        },
+        {
+          "ref": "BV 100027",
+          "use": "Write: Active = only send changed values to the G-50, Inactive = send every write"
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    "Check the supply setting first: the unit takes 12 or 24 VAC (8 VA) and ships set for 24 VAC; changing it means moving two shorting links and the fuse with the supply off and the cover removed. The unit must be earthed.",
+    "Give the BAC-IP/50 and its G-50 their own IP addresses on the same subnet. Level-2 reset defaults are BAC-IP/50 192.168.1.10, mask 255.255.255.0, G-50 at 192.168.1.1.",
+    "Connect the 10BASE-T port; the unit is half duplex only and does not auto-negotiate.",
+    "With the PC configuration program on the configuration port (RS232 or RS485), set the device ID (1-4194302, default 10), the device name and the unit names (nnn) used in object names. These cannot be changed over BACnet.",
+    "Check the Enable Link terminals are closed (the unit ships with a wire link). An open contact forces every unit off.",
+    "Set DIP switch A-1 if the BMS needs AutoHeat/AutoCool shown, and A-2 if commanded values should survive a power cycle (power off before opening the cover).",
+    "Discover the device and confirm BI 100026 and BI 100023 read Active.",
+    "From the G-50 grouping, list the master address of each group and map the command objects of those addresses only.",
+    "Prove control on one master: write BO 100101 Active and AO 100109, then read BI 100102, AI 100110 and AI 100103 = 8000.",
+    "Keep ReadPropertyMultiple requests small: no segmentation and a 206-octet maximum APDU."
+  ],
+  "field_notes": [
+    "Writes to a slave address in a G-50 group do nothing. The group number is the lowest indoor unit address in the group, and only that master address accepts commands. Slaves report the master's status except for their own error code.",
+    "Enable Link: when the contact opens the gateway sends Forced-Off to the G-50 and repeats it every 5 seconds; every unit stops and the remotes are disabled. On closing it sends one reset, so a later Forced-Off from the BMS is not cancelled by the contact.",
+    "BO 100112 (filter clear) works backwards from most binary outputs: Inactive clears the filter sign and Active does nothing.",
+    "Set BV 100027 Active if the BMS writes its commands over and over; then only changed values are sent to the G-50.",
+    "With DIP A-2 (Preserve-Settings) off, every object property is reset at power-up. With it on, Present_Value and Priority_Array are kept, and input values are copied into the matching output objects.",
+    "While M-Net is initialising (BI 100023 Inactive) the units do not answer control or monitoring. BI 100026 Inactive means the G-50 is off or not on the network.",
+    "Device ID, device name and object names can only be changed with the PC configuration program, not over BACnet. A level-2 reset returns the device ID to 10 and the foreign device registration TTL to 1800 s; a level-1 reset only re-enables configuration over the network.",
+    "Document contradiction: the product overview says the gateway works with a G-50A, GB-50A or AG-150 central controller, but the PICS only names the G-50A and GB-50A. The PICS is dated 2007 for version 1.24; the manual itself is v1.05 for firmware v1.34.",
+    "The manual has no error code table. It only says the code has 4 digits and that 8000 means no error."
+  ],
+  "sources": [
+    {
+      "title": "Procon BAC-IP/50 Installation and User Guide, v1.05 (firmware v1.34), 2009-07-20",
+      "doc_number": "",
+      "url": "https://library.mitsubishielectric.co.uk/pdf/download_full/384",
+      "pages": "1-11, 13, 15-20 (printed page numbers)"
+    }
+  ]
+}

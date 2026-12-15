@@ -1,0 +1,141 @@
+{
+  "jobs": [
+    {
+      "job": "Demand, humidity and temperature from the BMS",
+      "how": "The gateway passes values to the Integrated Controller over Modbus RTU, so the controller's Signal Source must be Modbus.",
+      "points": [
+        {
+          "ref": "AO 1",
+          "use": "Write: demand or measured RH, 0-100 % (relinquish default 0)"
+        },
+        {
+          "ref": "AO 2",
+          "use": "Write: air temperature, -25 to 100 °C or -13 to 212 °F (relinquish default 0)"
+        },
+        {
+          "ref": "AI 6",
+          "use": "Read: humidity or demand the controller is using, %"
+        },
+        {
+          "ref": "AI 7",
+          "use": "Read: air temperature the controller is using, °C or °F"
+        }
+      ]
+    },
+    {
+      "job": "Setpoints and loops",
+      "how": "Write the humidity and cooling loop settings used in RH P / RH PI mode.",
+      "points": [
+        {
+          "ref": "AV 1",
+          "use": "Write: humidity setpoint, 0-95 %"
+        },
+        {
+          "ref": "AV 2",
+          "use": "Write: humidity P-band, 6-65 %"
+        },
+        {
+          "ref": "AV 3",
+          "use": "Write: humidity integral time, 1-60 min"
+        },
+        {
+          "ref": "AV 4",
+          "use": "Write: temperature setpoint, 5-40 °C or 41-104 °F"
+        },
+        {
+          "ref": "AV 5",
+          "use": "Write: temperature P-band, 1-50 °C"
+        }
+      ]
+    },
+    {
+      "job": "Status and link health",
+      "how": "Check BI 19 first. If the gateway has lost the controller, every other value is stale.",
+      "points": [
+        {
+          "ref": "BI 19",
+          "use": "Read: 1 = Node online, 0 = Node offline (gateway to controller link)"
+        },
+        {
+          "ref": "MI 1",
+          "use": "Read: 3 = Stopped, 4 = Humidifying, 5 = Cooling, 10 = Standby, 15 = Switched Off, 16 = Remote Off (18 states)"
+        },
+        {
+          "ref": "AI 26",
+          "use": "Read: running stages, 0-7"
+        },
+        {
+          "ref": "AI 9",
+          "use": "Read: stage 1 water capacity, 5.0-200.0 kg/h or 11.0-440.9 lb/h"
+        },
+        {
+          "ref": "AI 16",
+          "use": "Read: pump 1 demand, 0-100 %"
+        },
+        {
+          "ref": "AI 27",
+          "use": "Read: water level in tub, 0-8"
+        }
+      ]
+    },
+    {
+      "job": "Faults, reset and service actions",
+      "how": "MI 2 gives the message class and AI 1 the code. Fault inputs read 0 on fault.",
+      "points": [
+        {
+          "ref": "MI 2",
+          "use": "Read: 1 = Service Info, 2 = Warning, 3 = Service, 4 = Refill Liquid, 5 = Replace PureFlo Ag+, 6 = Replace UV Bulb, 7 = Matrix Wash Over, 8 = Out of Commissioning, 9 = Activation Code, 10 = Fault"
+        },
+        {
+          "ref": "AI 1",
+          "use": "Read: error code, 0 = no error (meaning in the ME operation manual)"
+        },
+        {
+          "ref": "BV 1",
+          "use": "Write 1 = On for remote reset, 0 = Off"
+        },
+        {
+          "ref": "BI 1",
+          "use": "Read: safety loop, 1 = Closed (ok), 0 = Open"
+        },
+        {
+          "ref": "BI 3",
+          "use": "Read: leakage sensor, 0 = Leakage, 1 = Ok"
+        },
+        {
+          "ref": "AV 7",
+          "use": "Write 1 = start matrix wash over, 2 = start tank draining, 0 = stop. Read: 0 = Off, 1 = Initialising, 2 = Active, 3 = Completed"
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    "On the Integrated Controller (Control Settings menu, password protected) set Signal Source = Modbus, System Mode = Humidifying or Cooling, and Control Mode = Demand, RH P or RH PI.",
+    "Under Communication set BMS Timeout (default 300 s, 1-300 s) and Modbus Parameters: Modbus/RTU, address 10, Even parity, 9600 baud, register sequence MSR first.",
+    "Turn the controller's own BACnet function Off under Configuration > Communication. The gateway talks to the controller over Modbus RTU.",
+    "Make sure jumper J7 on the gateway board is removed; the troubleshooting list names it for both lost communication and a stuck 'Initializing' status.",
+    "Factory BACnet setup: BACnet IP Node ID 410 for the ME, MS/TP master at 9600 baud, MAC 127, Node ID 1001. IP address 192.168.1.24 / 255.255.255.0 on boards shipped from February 2022 (10.232.72.172 / 255.255.0.0 before that).",
+    "To change the BACnet side, open the FS-GUI in a browser on port 80, retrieve config.csv under Setup > File Transfer, edit Node_ID, Network_Number (default 101), System_Station_Address (MAC) or MSTP_Master_Mode, upload it and press System Restart.",
+    "After the restart watch the red ERROR LED: lit for more than 15 seconds means the edited config.csv has an error; read it under User Messages > Errors.",
+    "Read BI 19 (BI_Connection) = 1 Node online and MI 1 (MI_HumStatus), then write AO 1 and confirm AI 6 follows."
+  ],
+  "field_notes": [
+    "The gateway only passes the demand to the controller when the value changes, but the controller's BMS Timeout watchdog expects a refresh within the set time (default 300 s). A steady demand can therefore end in warning W35 BMS Timeout and a stopped humidifier; the manual states both rules without reconciling them.",
+    "With Signal Source = Analog the controller ignores the gateway; with Modbus it ignores the hard-wired signal on the driver board.",
+    "Relinquish defaults are 0 for both AO 1 and AO 2. Releasing the temperature write sends 0 °C, not a neutral value.",
+    "Units: objects whose units depend on Metric/Imperial have no fixed BACnet Units property, so a front end may show no unit at all. 'Meaningless values' point to a register order other than MSR First.",
+    "Node ID ranges differ by section: BACnet IP Node_ID 0-4194303, MS/TP Node_ID 1-16777215. The MS/TP range goes past the largest BACnet device instance.",
+    "The temperature P-band in °F is printed as 34-122 °F, which is the absolute conversion of 1-50 °C rather than a band of 1.8-90 °F. Treat the °F range as a likely typo.",
+    "MI 1 stuck at 'Initializing' means the gateway is not getting data from the controller: check the Modbus settings, jumper J7 and that the board is seated.",
+    "LEDs: the green RUN LED starts flashing about 20 s after power-up and the FS-GUI is reachable from then. NODE OFF-LINE staying on after 15 s means no link to the Integrated Controller.",
+    "MS/TP slave mode is set in config.csv (MSTP_Slave_Mode) and needs a MAC from 1 to 254. Slaves cannot be found by Who-Is and have to be added by hand."
+  ],
+  "sources": [
+    {
+      "title": "Gateway Board for BACnet and LonWorks, supplemental installation and operation manual (RS, EL, DL, ME)",
+      "doc_number": "2585293-L EN 2202",
+      "url": "https://www.condair.com/consense/bms-communication-ic-1.0/am_bms_interface_2585293_en_condairltd.pdf",
+      "pages": "14-18, 23-25, 32-34, 46-49"
+    }
+  ]
+}

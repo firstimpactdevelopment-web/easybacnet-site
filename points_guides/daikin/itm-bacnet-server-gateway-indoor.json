@@ -1,0 +1,96 @@
+{
+  "jobs": [
+    {
+      "job": "Start, stop and occupancy",
+      "how": "Each indoor unit group is its own virtual BACnet device behind the iTM. Occupancy Mode is the start/stop: Occ sends On, Unocc sends Off, Standby sends On with a 3.6 °F (2 °C) energy-saving offset that is not shown in the setpoint. Every write is sent to the unit, even if it is already in that state.",
+      "points": [
+        {"ref": "MO 1", "use": "Write: 1 = Unocc, 2 = Occ, 3 = Standby (reads 1 after iTM start-up)"},
+        {"ref": "BI 2", "use": "Read: 0 = Off, 1 = On"},
+        {"ref": "MI 19", "use": "Read: 1 = Off, 2 = Normal, 3 = Override, 4 = Setback"},
+        {"ref": "BV 18", "use": "Write: timed override in Unocc, 0 = Disable, 1 = Enable"},
+        {"ref": "MV 3", "use": "Write on the system control device: override time 1 = 30 to 6 = 180 min"}
+      ]
+    },
+    {
+      "job": "Mode, setpoints and fan",
+      "how": "Write mode and the occupied setpoints on each unit device. Values outside the allowed range are clamped, and Fahrenheit setpoints are rounded to whole degrees. Cool/heat changes only take on the changeover master unit.",
+      "points": [
+        {"ref": "MV 4", "use": "Write: 1 = Cool, 2 = Heat, 3 = Fan, 4 = Dry"},
+        {"ref": "AV 6", "use": "Write: occupied cooling setpoint, 60 to 90 °F (16 to 32 °C)"},
+        {"ref": "AV 7", "use": "Write: occupied heating setpoint, 60 to 90 °F (16 to 32 °C)"},
+        {"ref": "AV 8", "use": "Write: unoccupied (setback) cooling setpoint, 62 to 95 °F"},
+        {"ref": "AV 9", "use": "Write: unoccupied (setback) heating setpoint, 50 to 88 °F"},
+        {"ref": "MV 16", "use": "Write: 1 = Low, 3 = Medium, 5 = High, 8 = Auto (2, 4, 6, 7 reserved)"},
+        {"ref": "BI 31", "use": "Read: 1 = changeover option available on this unit"}
+      ]
+    },
+    {
+      "job": "Setpoint limits and remote controller lockouts",
+      "how": "When the setpoint range limits are set in the iTM, the BAS only needs to touch them if a different value is wanted. A limit that is disabled in the iTM (Out_Of_Service true) rejects writes.",
+      "points": [
+        {"ref": "AV 10", "use": "Write: max cooling setpoint"},
+        {"ref": "AV 11", "use": "Write: min cooling setpoint"},
+        {"ref": "AV 12", "use": "Write: max heating setpoint"},
+        {"ref": "AV 13", "use": "Write: min heating setpoint"},
+        {"ref": "MV 20", "use": "Write: remote on/off 1 = Permit, 2 = Prohibit, 3 = Stop Only"},
+        {"ref": "BV 22", "use": "Write: remote setpoint 0 = Permit, 1 = Prohibit"}
+      ]
+    },
+    {
+      "job": "Monitoring",
+      "how": "Read-only values from the indoor unit. A unit without its own room sensor reports 0.0.",
+      "points": [
+        {"ref": "AI 5", "use": "Read: room temperature, °F or °C per iTM locale"},
+        {"ref": "BI 27", "use": "Read: 1 = thermo-on (calling for cool or heat)"},
+        {"ref": "MI 28", "use": "Read: 1 = Off, 2 = On, 3 = Defrost/Hot Start"},
+        {"ref": "BI 25", "use": "Read: indoor fan 0 = Off, 1 = On"},
+        {"ref": "AI 33", "use": "Read: discharge air temperature"}
+      ]
+    },
+    {
+      "job": "Alarms and filter",
+      "how": "Alarm Status carries the Daikin error code in its Description property. See the alarm page for the code list.",
+      "points": [
+        {"ref": "BI 3", "use": "Read: 0 = Normal, 1 = Alarm; code in Description"},
+        {"ref": "BI 26", "use": "Read: 0 = Normal, 1 = communication alarm"},
+        {"ref": "BI 23", "use": "Read: filter sign 0 = Normal, 1 = Alarm"},
+        {"ref": "BV 24", "use": "Write 0 (Reset) while it reads 1 to clear the filter sign"}
+      ]
+    },
+    {
+      "job": "System control device",
+      "how": "These four objects live on one separate system control device (suggested ID 530000), not on the indoor unit devices.",
+      "points": [
+        {"ref": "BO 1", "use": "Write: iTM schedules 0 = Disable, 1 = Enable"},
+        {"ref": "BO 2", "use": "Write: iTM auto-changeover groups 0 = Disable, 1 = Enable"},
+        {"ref": "BO 4", "use": "Write 1 = run the iTM emergency stop programs"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Activate the BACnet Server Gateway option in the iTM Service Settings with its activation key.",
+    "Give the iTM a fixed private IP (default 192.168.0.1 / 255.255.255.0). The guide says a Class C network is needed for reliable operation.",
+    "Set the BACnet UDP port (factory 47808) and a virtual network number that is unique on the site (default 100).",
+    "Give every indoor unit device a unique device ID. Daikin suggests 53PGGG (port 1 to 8, group address, so 1-00 on the iTM is 531100) and 530000 for the system control device; there is no factory value.",
+    "If the BAS is on another subnet, enable the BBMD setting and enter the BBMD IP and port so the iTM registers as a foreign device.",
+    "Choose which objects each unit exposes in the CSV point setting, import it, and keep a copy for the handover.",
+    "Discover the iTM from the BAS and confirm each group address shows as its own device behind the virtual network.",
+    "Write a test setpoint to AV 6 on one unit and confirm the remote controller and iTM show the same value."
+  ],
+  "field_notes": [
+    "In a remote controller group with several indoor units, command only the unit numbered #0. Other units in the group decide for themselves whether to follow.",
+    "If the indoor unit does not accept a written value, the iTM puts the previous value back after a 10 minute timer. A write that succeeded at the BACnet level can still be undone.",
+    "The indoor units have no priority array of their own. The last command wins between the BAS, the iTM screen and the remote controller, so the iTM's Priority_Array may not match Present_Value.",
+    "Indoor unit settings are saved to EEPROM on every change. The guide asks to stay under about 200 changes per day per item; it gives both a 70,000 to 80,000 per year figure and a 1,000,000 write limit, and says changes should be kept at a minimum of 70,000 to 80,000, which reads as a typo for maximum.",
+    "BI 2 stays On during an error and Communication Status keeps Reliability NO_FAULT_DETECTED. Use BI 3 and BI 26 present values for alarms.",
+    "COV: increment is fixed at 1.0 degree, up to 5 subscribers per object, subscriptions are lost at power off, and objects 32 to 37 and all outdoor unit objects do not support COV. Poll those.",
+    "Setback range: Part 1 says setback setpoints adjust between 50 and 95 °F; the object pages give 62 to 95 °F for cooling and 50 to 88 °F for heating.",
+    "System Forced Off does not restart units when set back to Inactive; each unit needs a manual restart. It reads Inactive after an iTM reboot.",
+    "Freeze Protection (BI 37) only exists on FXEQ_P, FXFQ_T, FXTQ_TA, FXUQ_P, FXSQ_TA and CXTQ_TA units.",
+    "If the BAS uses its own master schedule, disable the iTM schedule with BO 1 so the two do not fight."
+  ],
+  "alarm_set": "itm-bacnet-gateway-alarm-codes",
+  "sources": [
+    {"title": "intelligent Touch Manager (iTM) BACnet Server Gateway DCM014A51 Design Guide", "doc_number": "DG_DCM014A51_02-19", "url": "https://daikincomfort.com/docs/default-source/itm-bacnet-server-gateway-option/eg-itm_bacnetgatewayguide_v2-0.pdf", "pages": "9-16, 22-28, 50-72, 84-88, 102-108, 113, 123-126"}
+  ]
+}

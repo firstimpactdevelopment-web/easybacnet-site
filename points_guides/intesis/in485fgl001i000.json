@@ -1,0 +1,221 @@
+{
+  "jobs": [
+    {
+      "job": "Start/stop and mode",
+      "how": "Every function is a pair: write the command object (BO/MO/AO) and read the matching status object (BI/MI/AI). The manual describes hybrid control: a local remote controller and the BMS can both command the unit at the same time.",
+      "points": [
+        {
+          "ref": "BO 0",
+          "use": "Write: 1 = On, 0 = Off (Relinquish_Default is 0 = Off)"
+        },
+        {
+          "ref": "BI 0",
+          "use": "Read: 1 = On, 0 = Off"
+        },
+        {
+          "ref": "MO 0",
+          "use": "Write: 1 = Heat, 2 = Cool, 3 = Fan, 4 = Dry, 5 = Auto"
+        },
+        {
+          "ref": "MI 0",
+          "use": "Read: active mode, same 1-5 states"
+        },
+        {
+          "ref": "MO 5",
+          "use": "Write: 1 = Unlocked, 2 = Locked (locks the unit's remote controller)"
+        },
+        {
+          "ref": "MI 6",
+          "use": "Read: remote controller lock, 1 = Unlocked, 2 = Locked"
+        }
+      ]
+    },
+    {
+      "job": "Setpoint and room temperature",
+      "how": "Write the setpoint to the command AO and read back what the unit is really using. The setpoint range shrinks to 8-10 °C (46-50 °F) while room freeze protection is on.",
+      "points": [
+        {
+          "ref": "AO 0",
+          "use": "Write: setpoint, 16-30 °C / 61-86 °F (8-10 °C / 46-50 °F with freeze protection on)"
+        },
+        {
+          "ref": "AI 0",
+          "use": "Read: setpoint sent to the indoor unit (the recalculated value while virtual temperature is active)"
+        },
+        {
+          "ref": "AI 1",
+          "use": "Read: room temperature from the unit's own sensor, 10-38 °C / 50-100 °F"
+        },
+        {
+          "ref": "BO 3",
+          "use": "Write: room freeze protection, 1 = On, 0 = Off"
+        },
+        {
+          "ref": "BI 4",
+          "use": "Read: room freeze protection, 1 = On, 0 = Off"
+        },
+        {
+          "ref": "MO 4",
+          "use": "Write: economy mode, 1 = Off, 2 = On"
+        },
+        {
+          "ref": "MI 5",
+          "use": "Read: economy mode, 1 = Off, 2 = On"
+        }
+      ]
+    },
+    {
+      "job": "BMS room sensor (virtual temperature)",
+      "how": "Fujitsu units will not accept an outside room temperature, so the gateway shifts the setpoint instead: setpoint sent = unit temperature - (BMS temperature - BMS setpoint). It starts by itself once both AO 0 and AO 1 have valid values.",
+      "points": [
+        {
+          "ref": "AO 1",
+          "use": "Write: room temperature from the BMS sensor; the BACnet note says it reads 0 with Reliability UNRELIABLE_OTHER until the first write (the same page also says it starts at -32768, which is its Relinquish_Default)"
+        },
+        {
+          "ref": "BI 14",
+          "use": "Read: 1 = virtual temperature active, 0 = inactive"
+        },
+        {
+          "ref": "AI 17",
+          "use": "Read: the setpoint you wrote to AO 0 (AI 0 then shows the recalculated value)"
+        }
+      ]
+    },
+    {
+      "job": "Fan and louvres",
+      "how": "How many fan speeds are used depends on SW1 positions 1-2 (four by default). The manual says the available vane positions vary by AC model.",
+      "points": [
+        {
+          "ref": "MO 1",
+          "use": "Write: 1 = Auto, 2-7 = Fan Speed 1-6 (Relinquish_Default 1 = Auto)"
+        },
+        {
+          "ref": "MI 1",
+          "use": "Read: current fan speed, same states"
+        },
+        {
+          "ref": "MO 2",
+          "use": "Write: up/down vane, 1-4 = Position 1-4, 5 = Swing"
+        },
+        {
+          "ref": "MI 2",
+          "use": "Read: up/down vane, same states"
+        },
+        {
+          "ref": "MO 3",
+          "use": "Write: left/right vane, 1-5 = Position 1-5, 6 = Swing"
+        },
+        {
+          "ref": "MI 3",
+          "use": "Read: left/right vane, same states"
+        }
+      ]
+    },
+    {
+      "job": "Alarms, filter and run hours",
+      "how": "ErrorActive says a fault is present, ErrorCode gives the number and ErrorCodeM gives the same code as the text the remote controller shows. Code -1 means the gateway has lost the indoor unit.",
+      "points": [
+        {
+          "ref": "BI 1",
+          "use": "Read: 1 = Error, 0 = No"
+        },
+        {
+          "ref": "AI 2",
+          "use": "Read: error number, 0 = no error, -1 = gateway or remote controller cannot talk to the unit"
+        },
+        {
+          "ref": "MI 4",
+          "use": "Read: error as the remote controller code text (State_Text), e.g. 1A, A1, J5"
+        },
+        {
+          "ref": "BI 6",
+          "use": "Read: filter sign"
+        },
+        {
+          "ref": "BO 4",
+          "use": "Write: 1 = Reset the filter sign, 0 = Normal"
+        },
+        {
+          "ref": "AV 0",
+          "use": "Read: unit run time, hours (0-65535)"
+        }
+      ]
+    },
+    {
+      "job": "Built-in occupancy logic",
+      "how": "Optional and BACnet only, and it needs a presence sensor on the BMS side. With Occupancy at Occupied or Unoccupied the gateway itself picks mode, setpoint and on/off from the four setpoint AVs; 3 = Disabled turns the function off.",
+      "points": [
+        {
+          "ref": "MV 0",
+          "use": "Write: 1 = Occupied, 2 = Unoccupied, 3 = Disabled"
+        },
+        {
+          "ref": "AV 1",
+          "use": "Write: occupied cooling setpoint"
+        },
+        {
+          "ref": "AV 2",
+          "use": "Write: occupied heating setpoint"
+        },
+        {
+          "ref": "AV 3",
+          "use": "Write: unoccupied cooling setpoint"
+        },
+        {
+          "ref": "AV 4",
+          "use": "Write: unoccupied heating setpoint"
+        },
+        {
+          "ref": "BV 0",
+          "use": "Write: 1 = Enabled (re-check on occupancy and room temperature changes), 0 = Disabled (only on occupancy change)"
+        },
+        {
+          "ref": "BV 1",
+          "use": "Write: unoccupied inside the deadband, 1 = CurrentMode (unit stays on), 0 = Off"
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    "Connect the gateway to the indoor unit with the supplied 1.5 m cable (CN75, CN65, CN12 or CN6 on the unit board); the manual warns that changing the cable length can affect operation. The manual says no external power supply is needed.",
+    "Leave SW1 position 5 OFF for BACnet MS/TP (the default; ON selects Modbus RTU).",
+    "Set the MS/TP MAC address 0-127 in binary on SW2 positions 1-7, and SW2 position 8 for °C (OFF, default) or °F (ON).",
+    "Set baud on SW1 positions 6-8: all OFF (or all ON) is autobaud, the default; fixed rates are 9600 to 115200. Autobaud copies the rate of other MS/TP devices it hears and only re-learns after a reboot.",
+    "Set SW1 positions 1-2 to the number of fan speeds of the unit (3, 4, 5 or 6; 4 is the default).",
+    "Use SW3 position 1 for the 120 ohm terminator only if the gateway is at a bus end, and SW3 positions 2-3 for bus biasing. Wire A = positive, B = negative, SG = signal ground, shield to SG at one end only.",
+    "Cycle power after any DIP change; switches are read only at boot. Read AI 9 and AI 10 (SW1 and SW2 as decimals) to confirm what the gateway actually read.",
+    "Discover the device: instance is 246000 + the MAC address unless someone has written Object_Identifier from BACnet.",
+    "Check the LEDs: green on means the MS/TP link is up and flickers with traffic; red flashing means the gateway talks to the unit, red blinking means a unit fault, red steady means no communication with the unit.",
+    "Prove control: write BO 0 = 1 and MO 0, then read BI 0, MI 0, AI 0 and confirm AI 2 = 0 and BI 1 = 0."
+  ],
+  "startup": [
+    "Disconnect power from all systems before wiring.",
+    "Mount the gateway on a DIN rail or wall (the manual suggests a grounded metal cabinet).",
+    "Connect the EIA-485 bus to the gateway.",
+    "Connect the gateway to the indoor unit with the supplied cable.",
+    "Set the DIP switches, then power up.",
+    "Check the LED indicators for bus and unit communication."
+  ],
+  "field_notes": [
+    "One gateway serves one Fujitsu indoor unit. Each gateway needs its own MAC address, and its device instance follows from it (246000 + MAC).",
+    "Writing Object_Identifier from the BACnet side switches the gateway to manual addressing. From then on SW2 no longer changes the instance until a factory reset: set all SW1 and SW2 switches ON, power cycle, wait for the SOS blink, then set them all OFF within 30 seconds.",
+    "Temperatures and their BACnet Units property follow SW2 position 8 (°C or °F), read at boot. Changing the switch changes every temperature value the BMS sees.",
+    "Virtual temperature (AO 1) does nothing when a Fujitsu communication accessory sits between the gateway and the unit. The manual also says that, because of the function, Fujitsu cannot guarantee the value in RoomTemperature_command (AO 1) always equals the real room temperature.",
+    "With virtual temperature active, AI 0 is not the setpoint you wrote: it is the shifted value sent to the unit. Read AI 17 for the setpoint you wrote.",
+    "The Occupancy function (MV 0, AV 1-4, BV 0-1) is turned off by any local change of setpoint, mode or on/off, for example from a remote controller. Cooling and heating setpoints must be at least 2 °C / 4 °F apart.",
+    "Relinquish_Default of BO 0 is 0 = Off, and of MO 1 is 1 = Auto, so releasing all priorities sends those values.",
+    "The Device object has Max_Master 32 (writable) and Max_Info_Frames 1 (read only),; SW2 allows MAC addresses up to 127.",
+    "Manual contradiction: RoomTemperature_command (AO 1) is printed with a range of 16-31 °C / 61-88 °F, but the manual's own virtual temperature example writes 13 °C into it.",
+    "Manual typo: in the occupied table the row for room temperature below the heating setpoint says the cooling setpoint (OCS) is sent in Heat mode; the unoccupied table uses UHS for the same row."
+  ],
+  "alarm_set": "in485fgl001i000-alarm-codes",
+  "sources": [
+    {
+      "title": "IN485FGL001I000 Gateway, Fujitsu Residential and VRF Systems to BACnet MS/TP and Modbus RTU, User Manual v1.0.14 (2026-04-17)",
+      "doc_number": "",
+      "url": "https://www.hms-networks.com/docs/default-source/products/intesis/manuals-and-guides---manuals/user_manual_in485fgl001i000.pdf",
+      "pages": "4-6, 8-17, 19-24, 26-41, 46-58, 65-73 (printed page numbers)"
+    }
+  ]
+}

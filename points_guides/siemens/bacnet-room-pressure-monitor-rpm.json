@@ -1,0 +1,87 @@
+{
+  "jobs": [
+    {
+      "job": "Room pressure and door",
+      "how": "AI 1 is the pressure shown on the display. Its unit follows the pressure unit selector, so read MV 2 before scaling a trend.",
+      "points": [
+        {"ref": "AI 1", "use": "Read: room differential pressure, unit from MV 2 (inWC, Pa or cmWC)"},
+        {"ref": "MV 2", "use": "Write: 1 = inWC, 2 = Pa, 3 = cmWC"},
+        {"ref": "BI 1", "use": "Read: door status input (normally closed contact; opens when the door opens)"},
+        {"ref": "MV 3", "use": "Write: room type 1 = Positive, 2 = Negative, 3 = Neutral"}
+      ]
+    },
+    {
+      "job": "Alarm limits and behaviour",
+      "how": "The limits, delay, latching and buzzer settings can all be written over BACnet as well as from the touch screen.",
+      "points": [
+        {"ref": "AV 2", "use": "Write: low pressure alarm limit, MV 2 unit"},
+        {"ref": "AV 3", "use": "Write: high pressure alarm limit, MV 2 unit"},
+        {"ref": "AV 5", "use": "Write: alarm delay, s (0-9999 in the point map)"},
+        {"ref": "AV 4", "use": "Write: mute time-out after SILENCE, s"},
+        {"ref": "BV 5", "use": "Write: latch alarm on/off"},
+        {"ref": "BV 4", "use": "Write: audible alarm on/off"},
+        {"ref": "AV 6", "use": "Write: buzzer volume"},
+        {"ref": "BV 6", "use": "Write: door contact function on/off"}
+      ]
+    },
+    {
+      "job": "Alarm state",
+      "how": "BV 2 is the alarm-active flag. The device can also send event notifications from its own event enrollments.",
+      "points": [
+        {"ref": "BV 2", "use": "Read: alarm active"},
+        {"ref": "BV 3", "use": "Write: 0 = Disabled, 1 = Enabled (map text: enabled or disabled)"},
+        {"ref": "BV 1", "use": "Read: alarm relay operate"}
+      ]
+    },
+    {
+      "job": "Analog output",
+      "how": "The SRCM also has a hardwired pressure output. Its signal type is selectable over BACnet.",
+      "points": [
+        {"ref": "MV 1", "use": "Write: 1 = 4-20 mA, 2 = 0-5 Vdc, 3 = 0-10 Vdc"},
+        {"ref": "AV 1", "use": "Read: analog output value, mA or V per MV 1"}
+      ]
+    }
+  ],
+  "checklist": [
+    "Set DIP switch position 1 (labelled MAC) on, so the Network Setup screen opens on the touch screen.",
+    "Pick the baud (9600, 19200, 38400 or 76800; no auto-baud), the MAC address (0-127, the unit is an MS/TP master) and a device instance unique on the internetwork.",
+    "Save and exit, put DIP switch 1 back off, then cycle power (or pull and refit jumper JP1) so the new MAC and instance take effect.",
+    "Respect MS/TP polarity; the troubleshooting table lists reversed wiring and duplicate MACs as reasons the unit stays offline.",
+    "On a Siemens field panel, set the SRCM up with a project-specific application number in the 10000-11999 range; nothing is set for this in the SRCM.",
+    "Read AI 1 and compare it with the display, then read MV 2 so the BMS uses the right unit.",
+    "Read back AV 2, AV 3 and AV 5 and check they match the room's design limits and delay.",
+    "The device has no COV support in its PICS, so set the BMS to poll AI 1, BV 2 and BI 1.",
+    "Open the door and check BI 1 changes and the panel shows the yellow DOOR warning."
+  ],
+  "field_notes": [
+    "Changing MV 2 changes the unit of the pressure reading and of the alarm limits AV 2 and AV 3. Recheck BMS scaling and alarm limits after any unit change.",
+    "The alarm only goes red after the pressure has been outside the limits for the Alarm Delay time. The delay also applies to the remote annunciator output.",
+    "With Latch Alarm on, the alarm stays until someone presses RESET on the touch screen and the pressure is back in range. The point map gives no BACnet object for that reset.",
+    "If the door input is set to disable alarms while the door is open, the room goes to STANDBY with the door open. An alarm that was already active when the door opened stays active.",
+    "The event enrollments split the alarm in two: EE 1 is the real alarm (out of limits and the delay expired), EE 2 is out of limits while the delay is still running, EE 3 is door open. Siemens says OUT_OF_RANGE and CHANGE_OF_STATE event types can be used.",
+    "The PICS lists ReadProperty, WriteProperty and RPM/WPM but no COV service. It also lists Character String Value objects that are not in the point map; the Setra manual says the last 5 configuration changes are kept there, and are lost on power failure unless the BMS has polled them.",
+    "After a power loss the clock needs resetting; if BACnet is connected the SRCM fetches the time and date from the network.",
+    "Point map typos: footnote 1 says the pressure unit is point 18 (MV_3), but point 18 is MV_2 (MV_3 is room type). The analog output range is printed '0-10 9VDC'. The page text calls the device RPM and SRCM interchangeably.",
+    "Ranges differ between documents: the point map gives buzzer volume 0-4 and mute time-out 0-9999 s, while the Setra operation manual says volume 1-4 and mute 0-9998 s, with 9999 meaning silenced until a new alarm."
+  ],
+  "sources": [
+    {
+      "title": "BACnet Room Pressure Monitor Point Map",
+      "doc_number": "140-1300",
+      "url": "https://sid.siemens.com/api/khub/documents/mfqHydSg0AIgD_1KIpx8tg/content",
+      "pages": "1-2"
+    },
+    {
+      "title": "SRCM Room Condition Monitor BACnet, Technical Specification Sheet (with PICS)",
+      "doc_number": "149-214",
+      "url": "https://sid.siemens.com/api/khub/documents/PUa6~wskxf7MsbeI7H8YhA/content",
+      "pages": "3, 5-8"
+    },
+    {
+      "title": "Setra Model SRCM Operation manual (OEM manual, distributor copy)",
+      "doc_number": "SRCM Operation",
+      "url": "https://assets.kele.com/Catalog/19%20Pressure/PDFs/SRCM%20Operation%20Manual.pdf",
+      "pages": "8, 13, 22-24, 32-34, 42"
+    }
+  ]
+}
