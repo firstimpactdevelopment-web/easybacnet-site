@@ -1,0 +1,119 @@
+{
+  "jobs": [
+    {
+      "job": "Occupancy and shutdown",
+      "how": "The MPC runs occupied by default when stand-alone. Command occupancy with BV 12, or let a BMS schedule drive BV 14 instead. BV 8 stops the heat pump outputs from the network.",
+      "points": [
+        {"ref": "BV 12", "use": "Write: ON = Occupied (default), OFF = Unoccupied"},
+        {"ref": "BV 14", "use": "Write: work schedule from the BMS that tells the MPC whether it is occupied or unoccupied; the matrix says BV 12 can be used instead"},
+        {"ref": "BV 11", "use": "Read: ON = Occupied, OFF = Unoccupied"},
+        {"ref": "BV 8", "use": "Write: ON = emergency shutdown, Y1, Y2, G and W outputs off; OFF = normal (default)"},
+        {"ref": "BV 53", "use": "Write: ON = both compressors disabled, OFF = enabled (per the points matrix)"},
+        {"ref": "BV 61", "use": "Write: ON = heating enabled (default), OFF = cooling only"},
+        {"ref": "BV 54", "use": "Write: ON = cooling enabled (default), OFF = heating only"}
+      ]
+    },
+    {
+      "job": "Setpoints",
+      "how": "Write the °F objects when BV 39 Metric is OFF and the °C objects when it is ON. With DB Mode (BV 48) OFF the heating setpoints are written directly; with DB Mode ON the heating setpoint is the cooling setpoint minus the deadband. Read AV 1 and AV 2 for what the unit is actually using.",
+      "points": [
+        {"ref": "AV 3", "use": "Write: occupied cooling setpoint, °F (default 74)"},
+        {"ref": "AV 21", "use": "Write: occupied heating setpoint, °F (default 72); only with DB Mode OFF"},
+        {"ref": "AV 7", "use": "Write: unoccupied cooling setpoint, °F"},
+        {"ref": "AV 23", "use": "Write: unoccupied heating setpoint, °F; only with DB Mode OFF"},
+        {"ref": "BV 48", "use": "Write: OFF = separate heating setpoints (default), ON = heating = cooling setpoint minus deadband"},
+        {"ref": "AV 5", "use": "Write: occupied deadband, °F (min 2); used only with DB Mode ON"},
+        {"ref": "AV 37", "use": "Write: wall sensor setpoint adjust range, °F (default 5; 0 = no adjustment)"},
+        {"ref": "BV 39", "use": "Write: OFF = Fahrenheit, ON = Celsius"},
+        {"ref": "AV 1", "use": "Read: actual cooling setpoint after occupancy and slide adjust"},
+        {"ref": "AV 2", "use": "Read: actual heating setpoint"}
+      ]
+    },
+    {
+      "job": "Monitoring",
+      "how": "The PID values show how hard the unit is being driven: fan at 30 %, reversing valve at 40 % (cooling), compressor 1 at 50 %, compressor 2 at 75 %, AUX electric heat above 90 % (heating).",
+      "points": [
+        {"ref": "AV 34", "use": "Read: zone temperature"},
+        {"ref": "AV 35", "use": "Read: leaving air temperature"},
+        {"ref": "AV 36", "use": "Read: leaving water temperature"},
+        {"ref": "AV 28", "use": "Read: heating PID, %"},
+        {"ref": "AV 29", "use": "Read: cooling PID, %"},
+        {"ref": "BV 10", "use": "Read: supply fan ON/OFF"},
+        {"ref": "BV 3", "use": "Read: compressor 1 ON/OFF"},
+        {"ref": "BV 6", "use": "Read: compressor 2 ON/OFF"},
+        {"ref": "BV 13", "use": "Read: reversing valve ON/OFF"},
+        {"ref": "MV 3", "use": "Read: current operating mode as text"}
+      ]
+    },
+    {
+      "job": "Lockouts and fault counters",
+      "how": "The MPC watches the CXM2/DXM2.6 board. BV 1 shows a lockout and MV 1 the current alarm as text. BV 4 resets the lockout; it is a latching point, not a pulse.",
+      "points": [
+        {"ref": "BV 1", "use": "Read: ON = lockout, OFF = normal"},
+        {"ref": "BV 23", "use": "Read: CXM2/DXM2.6 is in lockout mode"},
+        {"ref": "MV 1", "use": "Read: current alarm state as text"},
+        {"ref": "AV 6", "use": "Read: last fault code held by the CXM2/DXM2.6"},
+        {"ref": "BV 4", "use": "Write: ON then OFF to reset the unit from lockout"},
+        {"ref": "AV 11", "use": "Read: high pressure fault count since start-up or last counter reset"},
+        {"ref": "AV 12", "use": "Read: low pressure fault count"},
+        {"ref": "AV 15", "use": "Read: condensate overflow fault count"},
+        {"ref": "BV 24", "use": "Write: ON to reset the fault history counters to zero"}
+      ]
+    },
+    {
+      "job": "Maintenance alarms",
+      "how": "These alarms have their own reset BVs.",
+      "points": [
+        {"ref": "BV 19", "use": "Read: dirty filter, fan hours passed the AV 30 interval (default 1,500 h)"},
+        {"ref": "BV 7", "use": "Write: ON to reset the dirty filter alarm"},
+        {"ref": "BV 17", "use": "Read: compressor 1 run hours above 5,000"},
+        {"ref": "BV 2", "use": "Write: ON to reset the compressor 1 runtime alarm"},
+        {"ref": "BV 18", "use": "Read: compressor 2 run hours above 5,000"},
+        {"ref": "BV 5", "use": "Write: ON to reset the compressor 2 runtime alarm"},
+        {"ref": "BV 25", "use": "Read: compressor 1 short-cycle alarm"},
+        {"ref": "BV 20", "use": "Read: no valid room sensor connected"}
+      ]
+    }
+  ],
+  "checklist": [
+    "With power off, set the two rotary switches (tens and ones) to a unique MS/TP address. ClimateMaster suggests 02 for HP-1 and heat pump number + 1 for the rest. The MPC only reads the switches at power-up.",
+    "Set the Communications Selection jumper to RS-485 and DIP switches SW1-SW4 for BACnet MS/TP: 76.8k = On On Off Off, 38.4k = On Off Off Off, 19.2k = Off On Off Off, 9.6k = all Off. (BACnet over ARC156 runs at 156 kbps and ignores the DIP switches.)",
+    "Power up. Power on, Run flashing about twice a second and Error off is normal; Tx and Rx should flicker on a live bus.",
+    "The device instance is auto-generated and its last two digits are the rotary address. For more than 99 units, use the Equipment Touch (System > Setup > Module Setup > Communication), set Auto Generate Device ID to No and enter the instance.",
+    "Read AV 34 (zone temperature) and BV 11 (occupied status), and check BV 39 so you know whether temperatures are °F or °C.",
+    "Write BV 12 OFF and confirm BV 11 goes OFF, then write BV 12 back ON.",
+    "Check BV 48. If OFF, write AV 3 and AV 21; if ON, write AV 3 and AV 5. Confirm AV 1 and AV 2 follow.",
+    "Write BV 8 ON, confirm fan and compressor outputs drop (BV 10, BV 3), then write BV 8 OFF.",
+    "Map BV 1, MV 1 and the fault counters, and confirm BV 1 reads OFF."
+  ],
+  "startup": [
+    "Confirm the unit is powered and the MPC LEDs are normal: power on, Run flashing, red Error off, Tx flashing.",
+    "Power the MPC down, wire the Equipment Touch and RNet sensors, check jumper W3 is in the RNet position (LStat for 10K thermistor sensors), and power back up.",
+    "In the Equipment Touch, confirm the number of zone sensors found and enable the sensor alarms for each one installed.",
+    "Set temperature units (Metric Mode BV 39) and check or enter the setpoints and the manual setpoint adjust range.",
+    "Check compressor setup (load balance AV 59 default 2, compressor 1 primary), heat/cool enables, fan/filter defaults and that Occupancy BV 12 is set to occupied.",
+    "On the MPC Monitor screen, raise the heating setpoint 2 °F above zone temperature and watch the heating PID bring on the fan (30 %), compressor 1 (50 %) and compressor 2 (75 %). Then lower the cooling setpoint 2 °F below zone temperature and watch the reversing valve (40 %) and compressors."
+  ],
+  "field_notes": [
+    "Lockouts are decided by the CXM2/DXM2.6 board, not the MPC; the MPC sees a lockout through its alarm input and gets the fault code over the EH2 input. With two CXM2 boards, only stage 1 faults show at the wall sensor.",
+    "System Reset (BV 4) is a latch: write ON, then OFF. The wall sensor override button can also reset a lockout, and if the unit was unoccupied it then also gets 60 minutes of override.",
+    "Setpoints come in separate °F and °C objects (AV 3 and AV 43 for occupied cooling, for example), and BV 39 Metric picks which system the unit runs in. Check BV 39 before deciding which set to map and write.",
+    "AV 21 to AV 24 (heating setpoints) only act with DB Mode (BV 48) OFF. With DB Mode ON, heating = cooling setpoint minus AV 5 (occupied, min 2 °F) or AV 45 (unoccupied). DB Mode is meant for replacing Gen 4 or older controllers.",
+    "If the wall sensor link is lost, the MPC turns all outputs off until it returns. If there is no valid resistance between SW and GND, the heating setpoint drops to 45 °F five minutes after start-up; check for loose strands or a missed wire.",
+    "Outputs wait out an anti-short-cycle delay; the FAQ says to allow 5 minutes after start-up before expecting the compressor, fan or reversing valve.",
+    "Manual output points (BV 28 to BV 32) only work in Test Mode (BV 34). Contradiction: the configuration page says Test Mode lasts 30 minutes, the points matrix says a 60-minute maximum. BV 38 shows Test Mode still on after the timer.",
+    "Contradiction on BV 53 Compressor Shutdown: the configuration page says turn it OFF to disable the compressor, but the points matrix says ON = compressors disabled, OFF = enabled.",
+    "Contradiction on heat enable: the configuration page calls Heating Mode Enabled BV 57, but the setup table and points matrix use BV 61 (BV 57 is Electric Heat Mode). Table 6 also lists Reversing Valve Manual as BV 30, which the matrix gives to C1 Manual (RV Manual is BV 29).",
+    "Other matrix slips: the compressor cycle counters say more than 6 cycles an hour while the cycle alarms say more than 5; C2 Reset (BV 5) is said to clear BV 17 instead of BV 18; Supply Fan setting 2 (AV 33) is described as 'on while occupied, by demand when unoccupied' in one table and 'on only when occupied and the compressor is on' in another.",
+    "Rotary address 00 with a jumper on format pins W8 at power-up restores the factory archive; any other address with W8 restores the field archive. Both procedures end with the address set back to 02 and the jumper removed."
+  ],
+  "alarm_set": "mpc-alarm-codes",
+  "sources": [
+    {
+      "title": "MPC Multi-Protocol DDC Controls Application, Operation & Maintenance Manual (rev. December 11, 2025)",
+      "doc_number": "97B0031N01",
+      "url": "https://files.climatemaster.com/97b0031n01-climatemaster-mpc-multiprotocol-ddc-controls-water-source-heat-pump-application-manual.pdf",
+      "pages": "8-10, 14-28, 35, 37"
+    }
+  ]
+}

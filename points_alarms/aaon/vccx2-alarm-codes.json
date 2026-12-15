@@ -1,0 +1,127 @@
+{
+  "slug": "vccx2-alarm-codes",
+  "title": "AAON VCCX2 controller alarms",
+  "controller": "AAON VCCX2 (ASM01698) unit controller",
+  "applies_to": ["vccx2"],
+  "summary": "The VCCX2 has no numbered alarm codes. Each alarm is its own read-only BACnet binary input, and AI 144 is a summary flag that reads 1 when any alarm is present. The same alarms show on the controller LCD (Alarms screen), on the Modular Service Tool or System Manager, and in Prism 2. The code column below is the BACnet object.",
+  "reading": [
+    "Poll AI 144 for a quick yes/no, then the alarm BIs listed below. Each BI is active while its alarm is present.",
+    "Sensor, airflow-sensor and missing-module alarms only exist for items the controller is configured to have. An unconfigured sensor never raises its alarm.",
+    "There is no alarm reset object over BACnet. Many alarms clear by themselves once the sensor or module is detected again or the temperature recovers.",
+    "Economizer Feedback Missing only clears after the feedback is fixed and the controller is power cycled so it recalibrates. Direct fire Temp Rise Lockout and High CO2 Rise Lockout stay until the unit is serviced.",
+    "The red ALARM LED on the controller stays lit while any alarm is present, and the alarm text shows on the LCD.",
+    "Detailed compressor module (RSM) faults are bit strings in AI 159-248; the BIs below only say an RSM alarm is present on a circuit. Decode the bits with the guide's RSMZ bitfield tables."
+  ],
+  "bacnet_points": [
+    {"model": "vccx2", "ref": "AI 144", "use": "Read: 0 = No Alarms, 1 = Alarm(s) Present"},
+    {"model": "vccx2", "ref": "AV 62", "use": "Write: relay run-time warning limit, hours (0-30000)"},
+    {"model": "vccx2", "ref": "AV 21", "use": "Write: low supply air temperature cutoff, °F"},
+    {"model": "vccx2", "ref": "AV 22", "use": "Write: high supply air temperature cutoff, °F"},
+    {"model": "vccx2", "ref": "AV 41", "use": "Write: control temperature high alarm offset, °F (0-50)"},
+    {"model": "vccx2", "ref": "AV 42", "use": "Write: control temperature low alarm offset, °F (0-50)"},
+    {"model": "vccx2", "ref": "AI 4", "use": "Read: HVAC mode, 0 = Off"}
+  ],
+  "groups": [
+    {
+      "name": "Sensor failures",
+      "codes": [
+        {"code": "BI 12", "name": "Bad supply air sensor", "action": "Unit shuts down completely.", "reset": "Automatic when the sensor is detected again; the unit restarts", "causes": "Open or short on the supply air sensor input."},
+        {"code": "BI 13", "name": "Bad return air sensor", "action": "Alarm.", "causes": "Return air sensor configured but not detected."},
+        {"code": "BI 14", "name": "Bad outdoor air sensor", "action": "OAT is set to halfway between the cooling and heating lockouts so the unit keeps running; an MUA unit is forced into heating.", "causes": "Open or short on the outdoor air sensor input."},
+        {"code": "BI 15", "name": "Bad space temperature sensor", "action": "Unit shuts down if space is the controlling sensor; if only a reset sensor, space temperature defaults to halfway between the mode setpoints and the unit runs.", "causes": "Open or short on the space sensor input, or a missing E-BUS digital space sensor."},
+        {"code": "BI 16", "name": "Bad CO2 sensor", "action": "Indoor air quality mode is disabled.", "reset": "Automatic; CO2 control resumes", "causes": "CO2 sensor configured but not detected."},
+        {"code": "BI 17", "name": "Bad building pressure sensor", "action": "Alarm.", "causes": "Building pressure sensor missing or failed, or a value received by broadcast or BACnet is out of range."},
+        {"code": "BI 18", "name": "Bad outdoor airflow sensor", "action": "Alarm.", "reset": "Automatic", "causes": "Outdoor airflow sensor configured but not detected."},
+        {"code": "BI 19", "name": "Bad exhaust airflow sensor", "action": "Alarm.", "reset": "Automatic", "causes": "Exhaust airflow sensor configured but not detected."},
+        {"code": "BI 20", "name": "Bad supply airflow sensor", "action": "Alarm.", "reset": "Automatic", "causes": "Supply airflow sensor configured but not detected."},
+        {"code": "BI 21", "name": "Bad return airflow sensor", "action": "Alarm.", "reset": "Automatic", "causes": "Return airflow sensor configured but not detected."}
+      ]
+    },
+    {
+      "name": "Mechanical and safety",
+      "codes": [
+        {"code": "BI 22", "name": "Mechanical cooling alarm", "action": "Alarm.", "reset": "Automatic once supply air changes by more than 5 °F", "causes": "Fixed stage cooling on, but supply air did not drop 5 °F within the adjustable failure time. Not used on RSM or modulating chilled water systems."},
+        {"code": "BI 23", "name": "Mechanical heating alarm", "action": "Alarm.", "reset": "Automatic once supply air changes by more than 5 °F", "causes": "Fixed stage heating on, but supply air did not rise 5 °F within the failure time, or any MODGAS-X or Preheat-X alarm. Not used for SCR, modulating hot water or steam."},
+        {"code": "BI 24", "name": "Fan proving alarm", "action": "Heating and cooling disabled; outdoor air damper closes unless configured for OA temperature control or high OA space control.", "reset": "Automatic", "causes": "Proof of flow contact opened while the fan is called to run, after a 30 s delay. Fan proving must be configured."},
+        {"code": "BI 25", "name": "Dirty filter alarm", "action": "Alarm only.", "causes": "Filter differential pressure switch closed. Dirty filter must be configured."},
+        {"code": "BI 26", "name": "Emergency shutdown alarm", "action": "Unit shuts down and all BACnet overrides are cancelled; a configured Occupied relay stays on.", "causes": "Normally closed smoke detector, firestat or other shutdown contact opened."},
+        {"code": "BI 27", "name": "Relay runtime warning", "action": "Warning only.", "causes": "A configured relay has run longer than the run-time warning limit (AV 62)."},
+        {"code": "BI 126", "name": "Return / exhaust fan proving alarm", "action": "Alarm.", "causes": "Supply fan relay (return fan proving) or exhaust relay (building pressure control) is on but the EM1 proving input sees no 24 VAC."},
+        {"code": "BI 125", "name": "Preheater alarm", "action": "Alarm.", "reset": "Automatic after a fixed delay once leaving air is above 35 °F", "causes": "Preheater leaving air below 35 °F for more than two minutes."}
+      ]
+    },
+    {
+      "name": "Supply air and control temperature limits",
+      "codes": [
+        {"code": "BI 34", "name": "High supply air temperature cutoff", "action": "Heating stops at once; the fan keeps running (page 46 says the unit shuts off, see notes).", "reset": "Automatic when supply air falls 5 °F below the high cutoff setpoint", "causes": "Supply air above the High Supply Air Temperature Cutoff (AV 22)."},
+        {"code": "BI 35", "name": "Low supply air temperature cutoff", "action": "Cooling stops at once; after 10 minutes still below, fan and heating stop and the outdoor damper closes.", "reset": "Automatic when supply air rises 5 °F above the low cutoff setpoint", "causes": "Supply air below the Low Supply Air Temperature Cutoff (AV 21)."},
+        {"code": "BI 36", "name": "High control temperature alarm", "action": "Alarm.", "causes": "Control temperature above the cooling mode enable setpoint plus the high alarm offset (AV 41) for 30 s. Space or return air control only."},
+        {"code": "BI 37", "name": "Low control temperature alarm", "action": "Alarm.", "causes": "Control temperature below the heating mode enable setpoint minus the low alarm offset (AV 42) for 30 s. Space or return air control only."}
+      ]
+    },
+    {
+      "name": "Economizer (Title 24)",
+      "codes": [
+        {"code": "BI 28", "name": "Economizer feedback missing", "action": "Also raises Title 24 alarms B to E.", "reset": "Fix the feedback, then cycle power to recalibrate", "causes": "Economizer feedback signal not seen during calibration."},
+        {"code": "BI 29", "name": "Title 24 failure A, air temperature sensor", "action": "Alarm.", "causes": "Outdoor or supply air sensor shorted or missing."},
+        {"code": "BI 30", "name": "Title 24 failure B, not economizing when it should", "action": "Alarm.", "causes": "Economizer enabled but not following the commanded position."},
+        {"code": "BI 31", "name": "Title 24 failure C, economizing when it should not", "action": "Alarm.", "causes": "Economizer not enabled but feedback shows it more open than minimum."},
+        {"code": "BI 32", "name": "Title 24 failure D, damper not modulating", "action": "Alarm.", "causes": "Economizer enabled but not within 10 % of the desired position after 150 s."},
+        {"code": "BI 33", "name": "Title 24 failure E, excess outdoor air", "action": "Alarm.", "causes": "Feedback lost or the damper is not following the commanded position."}
+      ]
+    },
+    {
+      "name": "Missing modules",
+      "codes": [
+        {"code": "BI 38", "name": "Missing refrigerant module 1", "action": "Alarm.", "reset": "Automatic when the board is detected again"},
+        {"code": "BI 39", "name": "Missing refrigerant module 2", "action": "Alarm.", "reset": "Automatic when the board is detected again"},
+        {"code": "BI 40", "name": "Missing refrigerant module 3", "action": "Alarm.", "reset": "Automatic when the board is detected again"},
+        {"code": "BI 41", "name": "Missing refrigerant module 4", "action": "Alarm.", "reset": "Automatic when the board is detected again"},
+        {"code": "BI 42", "name": "Missing preheater board", "action": "Alarm.", "reset": "Automatic when the board is detected again"},
+        {"code": "BI 43", "name": "Missing reheat (MHGRV) board", "action": "Alarm.", "reset": "Automatic when the board is detected again"},
+        {"code": "BI 44", "name": "Missing MODGAS board", "action": "Alarm.", "reset": "Automatic when the board is detected again"},
+        {"code": "BI 45", "name": "Missing EM1 expansion board", "action": "Alarm. The EM1 itself turns its relays off and outputs to 0 V after one minute without communication.", "reset": "Automatic when the board is detected again"},
+        {"code": "BI 46", "name": "Missing 12 relay expansion board", "action": "Alarm.", "reset": "Automatic when the board is detected again"}
+      ]
+    },
+    {
+      "name": "Compressor module (RSM) alarm indicators",
+      "codes": [
+        {"code": "BI 79", "name": "A1 compressor alarm", "action": "An RSM alarm is present on circuit A1; see the RSM bit strings."},
+        {"code": "BI 80", "name": "A2 compressor alarm", "action": "An RSM alarm is present on circuit A2."},
+        {"code": "BI 91", "name": "B1 compressor alarm", "action": "An RSM alarm is present on circuit B1."},
+        {"code": "BI 92", "name": "B2 compressor alarm", "action": "An RSM alarm is present on circuit B2."},
+        {"code": "BI 103", "name": "C1 compressor alarm", "action": "An RSM alarm is present on circuit C1."},
+        {"code": "BI 104", "name": "C2 compressor alarm", "action": "An RSM alarm is present on circuit C2."},
+        {"code": "BI 115", "name": "D1 compressor alarm", "action": "An RSM alarm is present on circuit D1."},
+        {"code": "BI 116", "name": "D2 compressor alarm", "action": "An RSM alarm is present on circuit D2."}
+      ]
+    },
+    {
+      "name": "Direct fire heat",
+      "codes": [
+        {"code": "BI 140", "name": "Direct fire alarm status", "action": "Alarm.", "causes": "Alarm signal from the direct fire module on EM1 binary input 3."},
+        {"code": "BI 141", "name": "Temp rise warning", "action": "Warning.", "causes": "Heat rise exceeded the maximum by more than 1 °F."},
+        {"code": "BI 142", "name": "Temp rise alarm", "action": "Alarm.", "causes": "Heat rise exceeded the maximum by more than 2 °F."},
+        {"code": "BI 143", "name": "Temp rise lockout", "action": "Unit heat disabled.", "reset": "Until the unit is serviced", "causes": "Three high temp rise alarms within one hour."},
+        {"code": "BI 144", "name": "High CO2 rise warning", "action": "Warning.", "causes": "High return CO2 while direct fire heat is running."},
+        {"code": "BI 145", "name": "High CO2 rise alarm", "action": "Direct fire heat shut down for a time to recover.", "causes": "High return CO2 detected."},
+        {"code": "BI 146", "name": "High CO2 rise lockout", "action": "Direct fire heat disabled.", "reset": "Until the unit is serviced", "causes": "Three CO2 warnings within one hour."},
+        {"code": "BI 147", "name": "Ignition lockout", "action": "Lockout.", "causes": "Active alarm on the direct fire module."},
+        {"code": "BI 148", "name": "Direct fire status lockout", "action": "Heat enable removed and direct fire heat locked out.", "causes": "Direct fire status signal not seen within 10 minutes of a heat call."}
+      ]
+    }
+  ],
+  "notes": [
+    "High supply air cutoff: page 46 (Temperature Protection) says the cutoff shuts the unit off, while page 49 and the BI 34 description say only heating stops and the fan keeps running.",
+    "Page references in the AI table are off by one: it sends you to page 90 for the enumerations (printed on page 91), to page 91 for the RSMZ warning, drive, fault and lockout bits (printed on page 92), and to 'RSMZ Alarms 1' and 'RSMZ Alarms 2' bits on page 92, which are printed as the VFD1 and VFD2 alarm trend log tables on page 93.",
+    "Prism 2 also shows Compressor Module and EVAP Module alarm detail screens; the guide refers to the separate RSM technical guides for those.",
+    "The alarm sequence also lists Space Humidity Reading and Mixed Air Temp sensor alarms, and missing Sub Cool Module, Evap Condenser Module and Fan Array Controller alarms, that have no BI in the BACnet table."
+  ],
+  "source": {
+    "title": "VCCX2 Controller Technical Guide (Rev. AA)",
+    "doc_number": "G115820",
+    "url": "https://www.aaon.com/hubfs/G039840-VCCX2-T.pdf",
+    "pages": "46-50, 57, 77, 82, 84, 87-93"
+  }
+}
