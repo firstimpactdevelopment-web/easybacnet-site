@@ -247,10 +247,12 @@ def guide_html(m):
                 row_id(pt), esc(pt["type"]), "" if pt.get("instance") is None else pt["instance"],
                 esc(pt["name"]), esc(use), pt["access"], access_label(pt["access"]))
             for pt, use in pts)
-        out.append('<h3>%s</h3>%s<div class="tablewrap"><table class="pts min"><thead><tr>'
+        # each job is a collapsible group: open on wide screens, closed on phones (FILTER_JS)
+        out.append('<details class="cgrp job" open><summary><h3>%s <small class="count">%d</small></h3></summary>'
+                   '%s<div class="tablewrap"><table class="pts min"><thead><tr>'
                    '<th scope="col">Object</th><th scope="col">Name</th><th scope="col">Use</th>'
-                   '<th scope="col">Access</th></tr></thead><tbody>%s</tbody></table></div>'
-                   % (esc(job), ('<p>%s</p>' % esc(how)) if how else "", rows))
+                   '<th scope="col">Access</th></tr></thead><tbody>%s</tbody></table></div></details>'
+                   % (esc(job), len(pts), ('<p>%s</p>' % esc(how)) if how else "", rows))
     if g["checklist"]:
         out.append('<h3>Commissioning checklist</h3><ol class="notes">%s</ol>'
                    % "".join("<li>%s</li>" % esc(x) for x in g["checklist"]))
@@ -392,8 +394,10 @@ def alarm_page(a):
                 ('<td>%s</td>' % esc(c.get("reset") or "")) if has["reset"] else "",
                 ('<td class="d">%s</td>' % esc(c.get("causes") or "")) if has["causes"] else "")
             for c in gr["codes"])
-        groups_html.append('<h2>%s <small class="count">%d</small></h2><div class="tablewrap"><table class="pts">'
-                           '<thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>'
+        # one collapsible group per heading: open on wide screens, closed on phones (FILTER_JS)
+        groups_html.append('<details class="cgrp" open><summary><h2>%s <small class="count">%d</small></h2></summary>'
+                           '<div class="tablewrap"><table class="pts">'
+                           '<thead><tr>%s</tr></thead><tbody>%s</tbody></table></div></details>'
                            % (esc(gr["name"]), len(gr["codes"]), thead, rows))
     notes = [x for x in a.get("notes") or [] if isinstance(x, str) and x.strip()]
     extra = [s for s in a.get("extra_sources") or [] if isinstance(s, dict) and s.get("url") and s.get("title")]
@@ -666,6 +670,19 @@ table.pts tr:hover td{background:rgba(255,255,255,.025)}
 .faq details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem;margin:.6rem 0;max-width:78ch}
 .faq summary{cursor:pointer;font-weight:700}
 .faq details p{margin:.6rem 0 0;color:#dfe4e8}
+details.cgrp > summary{list-style:none;cursor:pointer}
+details.cgrp > summary::-webkit-details-marker{display:none}
+details.cgrp > summary :is(h2,h3){display:flex;align-items:baseline;gap:.5rem}
+details.cgrp > summary :is(h2,h3)::after{content:"\\25BE";margin-left:auto;color:var(--accent);font-size:1rem;transition:transform .15s}
+details.cgrp:not([open]) > summary :is(h2,h3)::after{transform:rotate(-90deg)}
+details.job > summary h3{margin:1.6rem 0 .35rem}
+@media (max-width:640px){
+  details.cgrp{border-bottom:1px solid var(--line)}
+  details.cgrp > summary h2{margin:0;padding:.85rem 0;min-height:44px;font-size:1.1rem}
+  details.cgrp[open] > summary h2{padding-bottom:.4rem}
+  details.job > summary h3{margin:0;padding:.8rem 0;min-height:44px;font-size:1.05rem}
+  details.job[open] > summary h3{padding-bottom:.3rem}
+}
 .ibgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin:1.2rem 0}
 .ib{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:12px;padding:1rem 1.1rem}
 .ib p{margin:0;color:#dfe4e8;font-size:.95rem}
@@ -917,6 +934,12 @@ def shell(relpath, title, description, h1_html, body, jsonld, crumbs, og_type="w
 # Pages are fully rendered without it (crawlers and no-JS readers see all rows).
 FILTER_JS = """<script>
 (function(){
+  // Alarm-code groups start closed on phones; a link to a code (#code-a140) opens its group.
+  var phone=window.matchMedia&&matchMedia('(max-width:640px)').matches;
+  function opento(){var e=null;try{e=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1)));}catch(x){}
+    var d=e&&e.closest&&e.closest('details');if(d&&!d.open){d.open=true;e.scrollIntoView();}}
+  if(phone)[].forEach.call(document.querySelectorAll('details.cgrp'),function(d){d.open=false;});
+  opento();window.addEventListener('hashchange',opento);
   var pick=document.getElementById('mfr-pick');
   if(pick){pick.addEventListener('change',function(){if(pick.value)location.href=pick.value;});}
   document.querySelectorAll('[data-filter]').forEach(function(box){
@@ -932,6 +955,9 @@ FILTER_JS = """<script>
         r.classList.toggle('hidden',!ok);if(ok)n++;
       });
       if(out)out.textContent=n+' of '+rows.length+' shown';
+      scope.classList.toggle('mt-filtering',!!q||!!type);
+      [].forEach.call(scope.querySelectorAll('details.cgrp'),function(d){
+        var hit=d.querySelector('[data-row]:not(.hidden)');d.hidden=!hit;d.open=(q||type)?!!hit:!phone;});
     }
     chips.forEach(function(c){c.addEventListener('click',function(){
       var t=c.getAttribute('data-type');type=(type===t)?'':t;
@@ -957,7 +983,7 @@ FILTER_JS = """<script>
           (!S.min||r.hasAttribute('data-min'))&&(!S.st||r.hasAttribute('data-st'));
         r.classList.toggle('hidden',!ok);if(ok)n++;
       });
-      T.classList.toggle('compact',S.cmp);
+      T.classList.toggle('compact',S.cmp);T.classList.toggle('mt-filtering',n<rows.length);
       out.textContent=n+' of '+rows.length+' shown';
       var act=ty.length+(S.acc?1:0)+(S.unit!=='*'?1:0)+(S.min?1:0)+(S.st?1:0);
       nact.hidden=!act;nact.textContent=act;
@@ -1032,7 +1058,7 @@ FILTER_JS = """<script>
         (!kind||(' '+r.getAttribute('data-kinds')+' ').indexOf(' '+kind+' ')>=0);
       r.classList.toggle('hidden',!ok);if(ok)n++;
     });
-    out.textContent=n+' of '+rows.length+' shown';
+    out.textContent=n+' of '+rows.length+' shown';t.classList.toggle('mt-filtering',n<rows.length);
   }
   function sortBy(k,dir){
     var num=k==='o'||k==='w';

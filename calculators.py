@@ -1182,7 +1182,8 @@ table.fx td.m{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
 .calclist b{display:block;font-family:"Archivo",sans-serif;font-size:1.02rem;margin-bottom:.25rem}
 .calclist span{display:block;color:var(--mut);font-size:.88rem}
 .calclist code{display:block;margin-top:.45rem;font-family:"IBM Plex Mono",monospace;font-size:.76rem;color:#cfe1f2;white-space:normal}
-@media (max-width:640px){.crev .row{grid-template-columns:1fr}.calc{padding:.9rem}}
+@media (max-width:640px){.crev .row{grid-template-columns:1fr}.calc{padding:.9rem}
+table.pts.cpts td:nth-child(5){grid-column:3;grid-row:1}table.pts.cpts td.d{color:var(--mut)}table.pts.cpts td.i{color:#cfe1f2}}
 </style>"""
 
 ENGINE = r"""<script>
@@ -1204,8 +1205,8 @@ function readV(){var v={},bad=[];C.inputs.forEach(function(i){
 function uses(g,v){return g.uses.map(function(k){return INP[k].label+' '+fmt(k,v[k]);}).join(', ');}
 function rowsOf(g,v){var f=F[g.id];return g.pts.map(function(p){
   return [p[0],C.kind==='device'?p[1]:f.enc(p[1],v),p[2],p[3],p[4],(f.skip?f.skip(p[1],v):'')];});}
-function table(rs){var h='<div class="tablewrap"><table class="pts"><thead><tr><th>Type</th><th>Instance</th><th>Object name (as printed)</th><th>What it is</th><th>Access</th></tr></thead><tbody>';
-  rs.forEach(function(r){h+='<tr><td class="t">'+esc(r[0])+'</td><td class="i">'+esc(r[1])+'</td><td class="n">'+esc(r[2])+'</td><td>'+esc(r[3])+(r[5]?' <span class="cskip">'+esc(r[5])+'</span>':'')+'</td><td>'+esc(ACC[r[4]]||r[4])+'</td></tr>';});
+function table(rs){var h='<div class="tablewrap"><table class="pts cpts'+(rs.length>14?' mt-long" data-mt-rows="'+rs.length+'" data-mt-what="objects':'')+'"><thead><tr><th>Type</th><th>Instance</th><th>Object name (as printed)</th><th>What it is</th><th>Access</th></tr></thead><tbody>';
+  rs.forEach(function(r){h+='<tr><td class="t">'+esc(r[0])+'</td><td class="i">'+esc(r[1])+'</td><td class="n">'+esc(r[2])+'</td><td class="d">'+esc(r[3])+(r[5]?' <span class="cskip">'+esc(r[5])+'</span>':'')+'</td><td><span class="acc '+esc(r[4])+'">'+esc(ACC[r[4]]||r[4])+'</span></td></tr>';});
   return h+'</tbody></table></div>';}
 function devOf(g,v){var f=F[g.id];return f.dev?f.dev(v):null;}
 function render(){var r=readV(),out=$('c-out');
@@ -1219,7 +1220,7 @@ function render(){var r=readV(),out=$('c-out');
     if(g.pts.length)h+=table(rowsOf(g,v));});
   if(V.fixed.length)h+='<h3>Fixed objects (the same whatever unit you enter)</h3>'+table(V.fixed.map(function(p){return p.concat(['']);}));
   h+='<p class="count">From the <a href="'+esc(V.href)+'">'+esc(V.label)+' points list</a>. Check against a scan of the live device before you map or write.</p>';
-  out.innerHTML=h;
+  out.innerHTML=h;if(window.mtClip)mtClip(out);
   try{var u=new URL(location.href);C.inputs.forEach(function(i){u.searchParams.set(i.k,fmt(i.k,v[i.k]));});
     if($('ci-variant'))u.searchParams.set('model',V.id);history.replaceState(null,'',u.pathname+'?'+u.searchParams.toString());}catch(e){}}
 function csvq(s){s=String(s==null?'':s);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}

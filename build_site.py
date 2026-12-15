@@ -31,6 +31,7 @@ import calculators
 import reftools
 import printable_guides
 import share_view
+import mobile_layout
 import site_i18n
 
 BASE_URL = "https://easybacnet.com"
@@ -115,8 +116,13 @@ ANALYTICS = ("""
     var d=document.createElement('div');d.className='cookie-consent';
     d.innerHTML='<p>We use Google Analytics and Google AdSense. Please consider allowing tracking to let Google know we helped you. Thank you! <a href="'+P+'">Privacy policy</a>.</p><div class="cc-row"><button type="button" id="cc-no">Decline</button><button type="button" id="cc-yes">Accept</button></div>';
     document.body.appendChild(d);
-    d.querySelector('#cc-yes').onclick=function(){try{localStorage.setItem(KEY,'granted');}catch(e){}grant();d.remove();};
-    d.querySelector('#cc-no').onclick=function(){try{localStorage.setItem(KEY,'denied');}catch(e){}d.remove();};
+    // Room under the page so its last lines and buttons can scroll clear of the banner.
+    var pad=document.body.style.paddingBottom;
+    function fit(){document.body.style.paddingBottom=(d.offsetHeight+24)+'px';}
+    function close(){d.remove();document.body.style.paddingBottom=pad;window.removeEventListener('resize',fit);}
+    fit();window.addEventListener('resize',fit);
+    d.querySelector('#cc-yes').onclick=function(){try{localStorage.setItem(KEY,'granted');}catch(e){}grant();close();};
+    d.querySelector('#cc-no').onclick=function(){try{localStorage.setItem(KEY,'denied');}catch(e){}close();};
   }
   if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',banner);}else{banner();}
   // "Get the app" taps: one named event per Google Play link click, with the
@@ -515,6 +521,8 @@ def write(relpath, content):
         else:
             content = content.replace("<head>", "<head>" + snippet, 1)
     content = _clean_internal_urls(content)
+    if relpath.endswith(".html"):
+        content = mobile_layout.transform(content)   # phone layout: cards, long-list clipping, tap targets
     full = os.path.join(HERE, relpath)
     os.makedirs(os.path.dirname(full), exist_ok=True)
     io.open(full, "w", encoding="utf-8", newline="\n").write(content)
@@ -5042,6 +5050,7 @@ def _vendor_tool():
     for(var i=0;i<data.length;i++){var d=data[i],ok;
       if(!s){ok=true;}else if(isNum){ok=d.id===String(parseInt(s,10));}else{ok=d.txt.indexOf(s)>=0;}
       d.tr.style.display=ok?'':'none';if(ok){shown++;if(isNum)exact=d;}}
+    document.getElementById('vtab').classList.toggle('mt-filtering',!!s);
     cnt.textContent=s?(shown+' of '+total+' shown'):(total+' vendors');
     if(isNum){var v=parseInt(s,10);
       if(exact){hit.innerHTML='Vendor ID <strong>'+v+'</strong> = <strong>'+esc(exact.name)+'</strong>'+(exact.country?' ('+esc(exact.country)+')':'');}

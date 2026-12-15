@@ -187,7 +187,8 @@ FILTER = r"""<script>
 rows.forEach(function(r){r._t=r.textContent.toLowerCase();});var out=document.getElementById('rq-n');
 function run(){var s=q.value.trim().toLowerCase(),n=0,num=/^\d+$/.test(s);rows.forEach(function(r){
  var ok=!s||(num?r.getAttribute('data-n')===s:r._t.indexOf(s)>=0||r._t.indexOf(s.replace(/[ _]/g,'-'))>=0);r.hidden=!ok;if(ok)n++;});
- out.textContent=s?n+' match'+(n===1?'':'es'):'';}
+ out.textContent=s?n+' match'+(n===1?'':'es'):'';
+ [].forEach.call(document.querySelectorAll('.reftab'),function(t){t.classList.toggle('mt-filtering',!!s);});}
 q.addEventListener('input',run);try{var P=new URLSearchParams(location.search);if(P.get('q')){q.value=P.get('q');run();}}catch(e){}})();
 </script>"""
 
