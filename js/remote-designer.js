@@ -1,0 +1,863 @@
+// Easy BACnet Remote Designer (beta). Builds a Custom Remote in the exact JSON
+// the app uses (RemoteLayout.toJson in app/.../remote/RemoteModels.kt), locks it
+// with a 12-character code (remote-code.js) and stores it on api.easybacnet.com
+// for 30 days. The phone types the code in My Remotes -> menu -> Get remote by code.
+
+import {
+  newRemoteCode, formatRemoteCode, normalizeRemoteCode, deriveRemoteKeys,
+  sealRemote, openRemote, newEditKey, sha256Hex,
+} from "./remote-code.js";
+
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+// ?api= is for local testing only; on easybacnet.com the server address is fixed.
+const API = LOCAL ? (new URLSearchParams(location.search).get("api") || "http://127.0.0.1:8797") : window.EB_REMOTE_API;
+
+const COLS = 4;                 // the phone's remote grid (RemoteCanvasView.columns)
+const MAX_ROWS = 60;            // RemoteLayout.MAX_ROWS
+const MAX_INSTANCE = 4194303;   // BACnet instance numbers are 0..4194302
+const DRAFT_KEY = "ebRemoteDesigner.draft";
+const CODES_KEY = "ebRemoteDesigner.codes";
+
+// Same list and order as RemoteActivity.MANUAL_TYPES.
+const TYPES = [
+  [0, "Analog Input"], [1, "Analog Output"], [2, "Analog Value"], [3, "Binary Input"], [4, "Binary Output"],
+  [5, "Binary Value"], [13, "Multi-state Input"], [14, "Multi-state Output"], [19, "Multi-state Value"],
+  [45, "Integer Value"], [46, "Large Analog Value"], [48, "Positive Integer Value"], [54, "Lighting Output"],
+];
+const typeName = (t) => (TYPES.find((x) => x[0] === t) || [t, "Object type " + t])[1];
+const isBinary = (t) => t === 3 || t === 4 || t === 5;
+const isMulti = (t) => t === 13 || t === 14 || t === 19;
+const isInput = (t) => t === 0 || t === 3 || t === 13;
+
+// Wording matches the app's strings.xml.
+const KINDS = {
+  READOUT: "Readout — live value, never writes",
+  INDICATOR: "Indicator — status light (read-only)",
+  SETPOINT: "Setpoint — minus / value / plus",
+  TOGGLE: "Toggle — on and off",
+  BUTTON: "Button — sends one fixed value",
+  MULTISTATE: "Multi-state — pick a named state",
+  RELEASE: "Release — hands a point back to auto",
+};
+const KIND_SHORT = { READOUT: "Readout", INDICATOR: "Indicator", SETPOINT: "Setpoint", TOGGLE: "Toggle",
+  BUTTON: "Button", MULTISTATE: "Multi-state", RELEASE: "Release" };
+const ACCENTS = [
+  ["DEFAULT", "Theme default"], ["BLUE", "Blue"], ["GREEN", "Green — running / normal"], ["AMBER", "Amber — caution"],
+  ["RED", "Red — stops equipment"], ["PURPLE", "Purple"], ["TEAL", "Teal"], ["ORANGE", "Orange"], ["PINK", "Pink"], ["SLATE", "Slate grey"],
+];
+const LAMP_COLORS = ACCENTS.filter((a) => a[0] !== "DEFAULT");
+const STYLES = [["FILLED", "Filled"], ["OUTLINED", "Outlined"], ["BOLD", "Bold"]];
+const IND_STYLES = [["LAMP", "Lamp"], ["LED", "LED"], ["PILL", "Pill"], ["BAR", "Bar"], ["RING", "Ring"]];
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g,
+  (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
+const num = (v) => (v === "" || v === null || v === undefined || !isFinite(Number(v)) ? null : Number(v));
+const plain = (n) => (n === null || n === undefined ? "" : String(Math.round(n * 1000) / 1000));
+
+// ---------------------------------------------------------------- model
+
+function newWidget(kind, type, inst, label) {
+  const w = {
+    id: uuid(), kind, label: label || "", objectType: type, objectInstance: inst, priority: 8,
+    step: 1, onValue: 1, offValue: 0, buttonValue: 1, states: [], accent: "DEFAULT", style: "FILLED",
+    bigValue: false, deviceInstance: -1, shape: "ROUNDED", icon: "", onThreshold: 0.5,
+    onColor: "GREEN", offColor: "RED", indicatorStyle: "LAMP", gx: 0, gy: 0, gw: 2, gh: 1,
+  };
+  if (kind === "MULTISTATE") { w.gw = 4; w.states = ["State 1", "State 2", "State 3"]; }
+  if (kind === "RELEASE") { w.accent = "AMBER"; }
+  return w;
+}
+
+function blank() {
+  return { name: "", deviceInstance: null, deviceName: "", deviceIp: "", devicePort: 47808, widgets: [], id: uuid() };
+}
+
+let model = blank();
+let selected = null;        // widget id
+let mode = "edit";          // edit | try
+let sim = {};               // "Try it" values by widget id
+let lastCode = null;        // { code, editKey, expires, savedJson }
+
+/** The layout JSON the app reads (RemoteLayout.fromJson). */
+function toLayoutJson() {
+  const o = {
+    id: model.id, deviceInstance: model.deviceInstance ?? -1, name: model.name.trim(), columns: COLS,
+    createdMs: 0, deviceName: model.deviceName.trim(), deviceIp: model.deviceIp.trim(),
+    devicePort: model.devicePort || 47808, deviceMacHex: "", extraDevices: [],
+    widgets: model.widgets.map((w) => {
+      const x = { ...w };
+      if (x.minValue === null || x.minValue === undefined) delete x.minValue;
+      if (x.maxValue === null || x.maxValue === undefined) delete x.maxValue;
+      return x;
+    }),
+  };
+  return o;
+}
+
+function fromLayoutJson(o) {
+  if (!o || typeof o !== "object" || !Array.isArray(o.widgets)) throw new Error("That isn't an Easy BACnet remote.");
+  if ((o.extraDevices && o.extraDevices.length) || o.widgets.some((w) => w.deviceInstance !== undefined && w.deviceInstance !== -1)) {
+    throw new Error("That file is a control panel (several devices). The Remote Designer makes single-device remotes.");
+  }
+  const m = blank();
+  m.id = typeof o.id === "string" && o.id ? o.id : uuid();
+  m.name = String(o.name || "").slice(0, 60);
+  m.deviceInstance = Number.isInteger(o.deviceInstance) && o.deviceInstance >= 0 && o.deviceInstance < MAX_INSTANCE ? o.deviceInstance : null;
+  m.deviceName = String(o.deviceName || "").slice(0, 80);
+  m.deviceIp = o.deviceNetwork ? "" : String(o.deviceIp || "");   // routed devices need a scan in the app
+  m.devicePort = Number(o.devicePort) || 47808;
+  for (const src of o.widgets.slice(0, MAX_ROWS * COLS)) {
+    const kind = KINDS[src.kind] ? src.kind : "READOUT";
+    const w = { ...newWidget(kind, Number(src.objectType) || 0, Number(src.objectInstance) || 0, ""), ...src, kind };
+    w.id = typeof w.id === "string" && w.id ? w.id : uuid();
+    w.deviceInstance = -1;
+    w.states = Array.isArray(w.states) ? w.states.map(String) : [];
+    m.widgets.push(w);
+  }
+  fitTo(m, COLS);
+  return m;
+}
+
+/** Same as RemoteLayout.fitTo: squeeze a wider (PC) layout into 4 columns. */
+function fitTo(m, cols) {
+  for (const w of m.widgets) {
+    w.gw = Math.max(1, Math.min(cols, w.gw | 0 || 2));
+    w.gh = Math.max(1, Math.min(3, w.gh | 0 || 1));
+    w.gx = Math.max(0, Math.min(cols - w.gw, w.gx | 0));
+    w.gy = Math.max(0, Math.min(MAX_ROWS - w.gh, w.gy | 0));
+  }
+  const placed = [];
+  for (const w of m.widgets) {
+    if (placed.some((p) => overlaps(p, w.gx, w.gy, w.gw, w.gh))) {
+      const s = freeSlot(placed, w.gw, w.gh);
+      w.gx = s[0]; w.gy = s[1];
+    }
+    placed.push(w);
+  }
+}
+
+const overlaps = (w, x, y, ww, hh) => x < w.gx + w.gw && w.gx < x + ww && y < w.gy + w.gh && w.gy < y + hh;
+function fits(x, y, ww, hh, ignoreId) {
+  if (x < 0 || y < 0 || x + ww > COLS || y + hh > MAX_ROWS) return false;
+  return !model.widgets.some((w) => w.id !== ignoreId && overlaps(w, x, y, ww, hh));
+}
+function freeSlot(list, ww, hh) {
+  for (let y = 0; y < MAX_ROWS; y++) {
+    for (let x = 0; x <= COLS - ww; x++) {
+      if (!list.some((w) => overlaps(w, x, y, ww, hh))) return [x, y];
+    }
+  }
+  return [0, MAX_ROWS - hh];
+}
+const minWidth = (w) => (w.kind === "SETPOINT" || w.kind === "MULTISTATE" ? 2 : 1);
+
+// ---------------------------------------------------------------- undo / draft
+
+let history = [], future = [];
+const snapshot = () => JSON.stringify(model);
+function commit(skipHistory) {
+  if (!skipHistory) {
+    history.push(lastSnap);
+    if (history.length > 100) history.shift();
+    future = [];
+  }
+  lastSnap = snapshot();
+  try { localStorage.setItem(DRAFT_KEY, lastSnap); } catch {}
+  render();
+}
+let lastSnap = snapshot();
+function undo() {
+  if (!history.length) return;
+  future.push(snapshot());
+  model = JSON.parse(history.pop());
+  if (!model.widgets.some((w) => w.id === selected)) selected = null;
+  commit(true); fillDeviceForm();
+}
+function redo() {
+  if (!future.length) return;
+  history.push(snapshot());
+  model = JSON.parse(future.pop());
+  commit(true); fillDeviceForm();
+}
+
+// ---------------------------------------------------------------- phone rendering
+
+function sampleValue(w) {
+  const s = sim[w.id];
+  switch (w.kind) {
+    case "SETPOINT": return s ?? (w.minValue != null ? Math.max(w.minValue, Math.min(w.maxValue ?? 72, 72)) : 72);
+    case "TOGGLE": return s ?? true;
+    case "MULTISTATE": return s ?? 1;
+    case "INDICATOR": return s ?? true;
+    default: return s;
+  }
+}
+
+function lampHtml(w, lit) {
+  const c = `var(--a-${lit ? w.onColor : w.offColor}, var(--a-GREEN))`;
+  const text = lit ? "Active" : "Inactive";
+  switch (w.indicatorStyle) {
+    case "PILL": return `<div class="ind"><span class="pill" style="background:${c}">${text}</span></div>`;
+    case "BAR": return `<div class="ind" style="width:100%"><span class="indbar" style="background:${c}"></span><span>${text}</span></div>`;
+    case "RING": return `<div class="ind"><span class="ring" style="border-color:${c}"></span><span>${text}</span></div>`;
+    case "LED": return `<div class="ind"><span class="lamp led" style="--c:${c};background:color-mix(in srgb, ${c} 30%, transparent)"><i style="background:${c}"></i></span><span>${text}</span></div>`;
+    default: return `<div class="ind"><span class="lamp" style="background:color-mix(in srgb, ${c} 28%, transparent)"><i style="background:${c}"></i></span><span>${text}</span></div>`;
+  }
+}
+
+function tileInner(w) {
+  const label = esc(w.label || `${typeName(w.objectType)} ${w.objectInstance}`);
+  const v = sampleValue(w);
+  let body = "";
+  switch (w.kind) {
+    case "SETPOINT":
+      body = `<div class="sp"><span class="pm" data-act="minus">&minus;</span><span class="v">${esc(plain(v))}</span><span class="pm" data-act="plus">+</span></div>`;
+      break;
+    case "TOGGLE": body = `<div class="val">${v ? "On" : "Off"}</div>`; break;
+    case "BUTTON": body = `<div class="val small">Tap to send</div>`; break;
+    case "RELEASE": body = `<div class="val small">Tap to release</div>`; break;
+    case "MULTISTATE": body = `<div class="val">${esc(w.states[(v || 1) - 1] || `State ${v || 1}`)}</div>`; break;
+    case "INDICATOR": body = lampHtml(w, !!v); break;
+    default:
+      body = `<div class="val">${isBinary(w.objectType) ? "Active" : isMulti(w.objectType) ? "1" : "72.4"}</div>`;
+  }
+  return `<div class="lbl">${label}</div>${body}`;
+}
+
+function render() {
+  const app = $("app");
+  app.classList.toggle("editing", mode === "edit");
+  $("appTitle").textContent = model.name.trim() || "Custom Remote";
+  $("appAct").textContent = mode === "edit" ? "DONE" : "EDIT";
+  $("appLast").textContent = model.deviceInstance != null
+    ? (model.deviceName.trim() || "Device " + model.deviceInstance) : "No device ID yet";
+  $("appDot").textContent = mode === "edit" ? "Online" : "Online";
+  $("appHint").textContent = mode === "edit"
+    ? "Drag controls to rearrange them. Tap one to change it."
+    : "Live. Tap a control to change it on the unit.";
+  $("addBtn").hidden = mode !== "edit";
+  $("refreshBtn").hidden = mode === "edit";
+  $("appEmpty").hidden = model.widgets.length > 0;
+  $("appEmpty").textContent = mode === "edit" ? "Tap Add Control to place your first control." : "No controls yet. Tap Edit, then Add Control.";
+  $("previewNote").textContent = mode === "edit"
+    ? "Values here are examples. Nothing is sent to any device from this page."
+    : "Try it: tap the controls to see how they behave. This is a simulation; nothing is sent.";
+
+  const grid = $("grid");
+  const used = model.widgets.reduce((m, w) => Math.max(m, w.gy + w.gh), 0);
+  const rows = mode === "edit" ? Math.min(MAX_ROWS, Math.max(used + 1, 3)) : used;
+  let html = "";
+  if (mode === "edit") {
+    for (let y = 0; y < rows; y++) for (let x = 0; x < COLS; x++) {
+      html += `<div class="cell" data-x="${x}" data-y="${y}" style="grid-column:${x + 1};grid-row:${y + 1}"></div>`;
+    }
+  }
+  for (const w of model.widgets) {
+    const cls = ["tile", w.style, w.bigValue ? "big" : "", w.id === selected && mode === "edit" ? "sel" : ""].join(" ");
+    const acc = w.accent && w.accent !== "DEFAULT" ? `--acc:var(--a-${w.accent});` : "";
+    html += `<div class="${cls}" data-id="${w.id}" data-w="${w.gw}" tabindex="0" role="button" aria-label="${esc(w.label || KIND_SHORT[w.kind])}"
+      style="${acc}grid-column:${w.gx + 1} / span ${w.gw};grid-row:${w.gy + 1} / span ${w.gh}">${tileInner(w)}</div>`;
+  }
+  grid.innerHTML = html;
+  renderControlPanel();
+  renderCodeArea();
+  $("undo").disabled = !history.length;
+  $("redo").disabled = !future.length;
+}
+
+// ---------------------------------------------------------------- drag / select / try
+
+let drag = null;
+$("grid").addEventListener("pointerdown", (e) => {
+  const tile = e.target.closest(".tile");
+  if (!tile) return;
+  const w = model.widgets.find((x) => x.id === tile.dataset.id);
+  if (!w) return;
+  if (mode === "try") { tryTap(w, e.target.closest("[data-act]")?.dataset.act); return; }
+  e.preventDefault();
+  const r = tile.getBoundingClientRect();
+  drag = { w, tile, startX: e.clientX, startY: e.clientY, offX: e.clientX - r.left, offY: e.clientY - r.top, moved: false, target: null };
+  tile.setPointerCapture(e.pointerId);
+});
+$("grid").addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
+  drag.moved = true;
+  drag.tile.classList.add("dragging");
+  const g = $("grid").getBoundingClientRect();
+  const colW = g.width / COLS, rowH = parseFloat(getComputedStyle($("grid")).gridAutoRows) || 98;
+  const x = Math.round((e.clientX - drag.offX - 4 - g.left) / colW);
+  const y = Math.round((e.clientY - drag.offY - 4 - g.top) / rowH);
+  const tx = Math.max(0, Math.min(COLS - drag.w.gw, x)), ty = Math.max(0, y);
+  drag.target = [tx, ty, fits(tx, ty, drag.w.gw, drag.w.gh, drag.w.id)];
+  for (const c of $("grid").querySelectorAll(".cell")) {
+    const cx = +c.dataset.x, cy = +c.dataset.y;
+    const inside = cx >= tx && cx < tx + drag.w.gw && cy >= ty && cy < ty + drag.w.gh;
+    c.classList.toggle("drop", inside && drag.target[2]);
+    c.classList.toggle("nodrop", inside && !drag.target[2]);
+  }
+});
+function endDrag() {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.moved) { selected = d.w.id; render(); return; }
+  if (d.target && d.target[2]) { d.w.gx = d.target[0]; d.w.gy = d.target[1]; selected = d.w.id; commit(); }
+  else render();
+}
+$("grid").addEventListener("pointerup", endDrag);
+$("grid").addEventListener("pointercancel", () => { drag = null; render(); });
+
+function tryTap(w, act) {
+  const v = sampleValue(w);
+  if (w.kind === "SETPOINT") {
+    const step = w.step > 0 ? w.step : 1;
+    let n = v + (act === "minus" ? -step : act === "plus" ? step : 0);
+    if (w.minValue != null) n = Math.max(w.minValue, n);
+    if (w.maxValue != null) n = Math.min(w.maxValue, n);
+    sim[w.id] = Math.round(n * 1000) / 1000;
+  } else if (w.kind === "TOGGLE" || w.kind === "INDICATOR") sim[w.id] = !v;
+  else if (w.kind === "MULTISTATE") sim[w.id] = (v % Math.max(1, w.states.length)) + 1;
+  else if (w.kind === "BUTTON") flash(`Would send ${plain(w.buttonValue)} at priority ${w.priority}.`);
+  else if (w.kind === "RELEASE") flash(`Would release ${w.label || typeName(w.objectType)} at priority ${w.priority} (hands it back to auto).`);
+  render();
+}
+let flashTimer;
+function flash(text) {
+  $("previewNote").textContent = text;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(render, 2500);
+}
+
+document.addEventListener("keydown", (e) => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+  if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+  if (typing || mode !== "edit" || !selected || document.querySelector("dialog[open]")) return;
+  const w = model.widgets.find((x) => x.id === selected);
+  if (!w) return;
+  const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  if (dirs[e.key]) { e.preventDefault(); move(w, ...dirs[e.key]); }
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeWidget(w); }
+});
+
+function move(w, dx, dy) {
+  const x = w.gx + dx, y = w.gy + dy;
+  if (fits(x, y, w.gw, w.gh, w.id)) { w.gx = x; w.gy = y; commit(); }
+}
+function removeWidget(w) {
+  model.widgets = model.widgets.filter((x) => x.id !== w.id);
+  selected = null; delete sim[w.id];
+  commit();
+}
+
+// ---------------------------------------------------------------- toolbar
+
+function setMode(m) {
+  mode = m; sim = {};
+  $("modeEdit").classList.toggle("on", m === "edit");
+  $("modeTry").classList.toggle("on", m === "try");
+  render();
+}
+$("modeEdit").onclick = () => setMode("edit");
+$("modeTry").onclick = () => setMode("try");
+$("appAct").onclick = () => setMode(mode === "edit" ? "try" : "edit");
+function setTheme(t) {
+  $("app").classList.toggle("light", t === "light");
+  $("thDark").classList.toggle("on", t !== "light");
+  $("thLight").classList.toggle("on", t === "light");
+}
+$("thDark").onclick = () => setTheme("dark");
+$("thLight").onclick = () => setTheme("light");
+$("undo").onclick = undo;
+$("redo").onclick = redo;
+
+// ---------------------------------------------------------------- device form
+
+function fillDeviceForm() {
+  $("rName").value = model.name;
+  $("rDev").value = model.deviceInstance ?? "";
+  $("rDevName").value = model.deviceName;
+  $("rIp").value = model.deviceIp;
+  $("rPort").value = model.devicePort || 47808;
+  checkDevice();
+}
+const ipOk = (s) => s === "" || /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(s) && s.split(".").every((o) => +o <= 255);
+function checkDevice() {
+  const d = num($("rDev").value);
+  $("rDev").classList.toggle("bad", $("rDev").value !== "" && !(Number.isInteger(d) && d >= 0 && d < MAX_INSTANCE));
+  $("rIp").classList.toggle("bad", !ipOk($("rIp").value.trim()));
+}
+let devTimer;
+for (const id of ["rName", "rDev", "rDevName", "rIp", "rPort"]) {
+  $(id).addEventListener("input", () => {
+    checkDevice();
+    const d = num($("rDev").value);
+    model.name = $("rName").value;
+    model.deviceInstance = Number.isInteger(d) && d >= 0 && d < MAX_INSTANCE ? d : null;
+    model.deviceName = $("rDevName").value;
+    model.deviceIp = $("rIp").value.trim();
+    const p = num($("rPort").value);
+    model.devicePort = Number.isInteger(p) && p > 0 && p < 65536 ? p : 47808;
+    // Typing is one undo step, not one per key.
+    clearTimeout(devTimer);
+    devTimer = setTimeout(() => commit(), 400);
+    render();
+  });
+}
+
+// ---------------------------------------------------------------- add control
+
+$("dpType").innerHTML = TYPES.map(([t, n]) => `<option value="${t}">${t} — ${esc(n)}</option>`).join("");
+$("addBtn").onclick = () => {
+  if (model.widgets.length >= MAX_ROWS * COLS) return;
+  $("dpType").value = "2"; $("dpInst").value = ""; $("dpName").value = ""; $("dpErr").textContent = "";
+  $("dlgPoint").showModal();
+  $("dpInst").focus();
+};
+$("dpNext").addEventListener("click", (e) => {
+  const inst = num($("dpInst").value);
+  if (!(Number.isInteger(inst) && inst >= 0 && inst < MAX_INSTANCE)) {
+    e.preventDefault();
+    $("dpErr").textContent = "Enter the object instance (0 to 4194302).";
+    return;
+  }
+  const type = Number($("dpType").value);
+  const label = $("dpName").value.trim() || `${typeName(type)} ${inst}`;
+  setTimeout(() => chooseKind(type, inst, label), 0);
+});
+
+const ICONS = {
+  READOUT: '<rect x="4" y="8" width="32" height="24" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="25" font-size="11" text-anchor="middle" fill="currentColor" font-weight="700">72.4</text>',
+  INDICATOR: '<circle cx="20" cy="20" r="11" fill="#66BB6A" opacity=".3"/><circle cx="20" cy="20" r="7" fill="#66BB6A"/>',
+  SETPOINT: '<rect x="3" y="13" width="10" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="27" y="13" width="10" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 20h5M29.5 20h5M32 17.5v5" stroke="currentColor" stroke-width="1.6"/><text x="20" y="24.5" font-size="11" text-anchor="middle" fill="currentColor" font-weight="700">72</text>',
+  TOGGLE: '<rect x="6" y="13" width="28" height="14" rx="7" fill="#5AA9F0"/><circle cx="27" cy="20" r="5" fill="#fff"/>',
+  BUTTON: '<rect x="5" y="11" width="30" height="18" rx="6" fill="#5AA9F0"/><circle cx="20" cy="20" r="3" fill="#04263F"/>',
+  MULTISTATE: '<rect x="4" y="9" width="32" height="6" rx="2" fill="#5AA9F0"/><rect x="4" y="17" width="32" height="6" rx="2" fill="none" stroke="currentColor"/><rect x="4" y="25" width="32" height="6" rx="2" fill="none" stroke="currentColor"/>',
+  RELEASE: '<path d="M12 22a9 9 0 1 0 3-8" fill="none" stroke="#FFB74D" stroke-width="2.4"/><path d="M10 9v6h6" fill="none" stroke="#FFB74D" stroke-width="2.4"/>',
+};
+function suggested(type) {
+  if (isInput(type)) return isBinary(type) ? "INDICATOR" : "READOUT";
+  if (isBinary(type)) return "TOGGLE";
+  if (isMulti(type)) return "MULTISTATE";
+  return "SETPOINT";
+}
+function chooseKind(type, inst, label) {
+  const sug = suggested(type);
+  $("kindList").innerHTML = Object.keys(KINDS).map((k) =>
+    `<li><button value="${k}"><svg viewBox="0 0 40 40">${ICONS[k]}</svg><span>${esc(KINDS[k])}</span>${k === sug ? '<span class="sug">Suggested</span>' : ""}</button></li>`).join("");
+  $("dlgKind").onclose = () => {
+    const k = $("dlgKind").returnValue;
+    if (!KINDS[k]) return;
+    const w = newWidget(k, type, inst, label);
+    if (isInput(type) && (k === "SETPOINT" || k === "TOGGLE" || k === "BUTTON" || k === "MULTISTATE")) {
+      setTimeout(() => setCtlMsg("Heads-up: inputs are read-only on most devices, so this control may not be able to write."), 0);
+    }
+    const s = freeSlot(model.widgets, w.gw, w.gh);
+    w.gx = s[0]; w.gy = s[1];
+    model.widgets.push(w);
+    selected = w.id;
+    commit();
+  };
+  $("dlgKind").returnValue = "";
+  $("dlgKind").showModal();
+}
+
+// ---------------------------------------------------------------- control settings
+
+let ctlMsg = "";
+function setCtlMsg(t) { ctlMsg = t; const el = $("ctlMsg"); if (el) el.textContent = t; }
+
+function renderControlPanel() {
+  const w = model.widgets.find((x) => x.id === selected);
+  const body = $("ctlBody");
+  if (!w || mode !== "edit") {
+    $("ctlTitle").textContent = `Controls (${model.widgets.length})`;
+    if (body.dataset.for !== "none") {
+      body.dataset.for = "none";
+      body.innerHTML = `<p class="empty-sel">Tap <b>Add Control</b> on the phone to place a control, or tap a control to change it. Drag controls to move them. Keys: arrows move the selected control, <span class="kbd">Del</span> removes it, <span class="kbd">Ctrl+Z</span> undoes.</p>`;
+    }
+    return;
+  }
+  $("ctlTitle").textContent = "Control: " + (w.label || KIND_SHORT[w.kind]);
+  // Rebuilding the form while someone types in it would steal the cursor.
+  if (body.dataset.for === w.id && body.contains(document.activeElement)) { refreshSwatches(w); return; }
+  body.dataset.for = w.id;
+  const opt = (list, cur) => list.map(([v, n]) => `<option value="${v}"${String(v) === String(cur) ? " selected" : ""}>${esc(n)}</option>`).join("");
+  const writes = !(w.kind === "READOUT" || w.kind === "INDICATOR");
+  const widths = []; for (let i = minWidth(w); i <= COLS; i++) widths.push([i, String(i)]);
+  body.innerHTML = `
+    <div class="row">
+      <label class="f">Control type<select data-k="kind">${opt(Object.keys(KINDS).map((k) => [k, KIND_SHORT[k]]), w.kind)}</select></label>
+      <label class="f">Rename control<input type="text" data-k="label" maxlength="40" value="${esc(w.label)}"></label>
+    </div>
+    <div class="row">
+      <label class="f">Object type<select data-k="objectType" data-num>${opt(TYPES.map(([t, n]) => [t, `${t} — ${n}`]), w.objectType)}</select></label>
+      <label class="f">Object instance<input type="number" data-k="objectInstance" data-num min="0" max="4194302" value="${w.objectInstance}"></label>
+    </div>
+    <div class="row">
+      <label class="f">Width<select data-k="gw" data-num>${opt(widths, w.gw)}</select></label>
+      <label class="f">Height<select data-k="gh" data-num>${opt([[1, "1"], [2, "2"], [3, "3"]], w.gh)}</select></label>
+      ${writes ? `<label class="f">Write priority<select data-k="priority" data-num>${opt(Array.from({ length: 16 }, (_, i) => [i + 1, String(i + 1)]), w.priority)}</select></label>` : ""}
+    </div>
+    ${writes ? `<p class="help">The app writes at priority 8 unless you change it. Use the priority your site's control sequence expects.</p>` : ""}
+    ${w.kind === "SETPOINT" ? `<div class="row">
+      <label class="f">Step size<input type="number" data-k="step" data-num step="any" min="0" value="${plain(w.step)}"></label>
+      <label class="f">Lowest value <small>(optional)</small><input type="number" data-k="minValue" data-num data-opt step="any" value="${plain(w.minValue)}"></label>
+      <label class="f">Highest value <small>(optional)</small><input type="number" data-k="maxValue" data-num data-opt step="any" value="${plain(w.maxValue)}"></label>
+    </div>` : ""}
+    ${w.kind === "TOGGLE" ? `<div class="row">
+      <label class="f">"On" writes<input type="number" data-k="onValue" data-num step="1" value="${w.onValue}"></label>
+      <label class="f">"Off" writes<input type="number" data-k="offValue" data-num step="1" value="${w.offValue}"></label>
+    </div>` : ""}
+    ${w.kind === "BUTTON" ? `<div class="row"><label class="f">Value to send<input type="number" data-k="buttonValue" data-num step="any" value="${plain(w.buttonValue)}"></label></div>` : ""}
+    ${w.kind === "MULTISTATE" ? `<div class="row" style="grid-template-columns:1fr"><label class="f">State names <small>One state per line. The first line is state 1.</small><textarea data-k="states">${esc(w.states.join("\n"))}</textarea></label></div>` : ""}
+    ${w.kind === "INDICATOR" ? `<div class="row">
+      <label class="f">Indicator style<select data-k="indicatorStyle">${opt(IND_STYLES, w.indicatorStyle)}</select></label>
+      <label class="f">On at / above<input type="number" data-k="onThreshold" data-num step="any" value="${plain(w.onThreshold)}"></label>
+    </div>
+    <div class="row"><div class="f"><span class="help" style="margin:0">On colour</span><div class="swatches" data-sw="onColor"></div></div>
+      <div class="f"><span class="help" style="margin:0">Off colour</span><div class="swatches" data-sw="offColor"></div></div></div>` : ""}
+    <div class="row" style="grid-template-columns:1fr"><div class="f"><span class="help" style="margin:0">Colour</span><div class="swatches" data-sw="accent"></div></div></div>
+    <div class="row">
+      <div class="f"><span class="help" style="margin:0">Card style</span><div class="seg" data-seg="style">${STYLES.map(([v, n]) => `<button type="button" data-v="${v}" class="${w.style === v ? "on" : ""}">${n}</button>`).join("")}</div></div>
+      <label class="chk"><input type="checkbox" data-k="bigValue"${w.bigValue ? " checked" : ""}> Large value text</label>
+    </div>
+    <div class="btns" style="margin-top:.4rem">
+      <button class="btn" data-mv="-1,0" title="Move left">&larr;</button><button class="btn" data-mv="0,-1" title="Move up">&uarr;</button>
+      <button class="btn" data-mv="0,1" title="Move down">&darr;</button><button class="btn" data-mv="1,0" title="Move right">&rarr;</button>
+      <button class="btn" id="dupBtn">Duplicate</button>
+      <button class="btn danger" id="delBtn">Delete control</button>
+    </div>
+    <p class="msg" id="ctlMsg">${esc(ctlMsg)}</p>`;
+  ctlMsg = "";
+  refreshSwatches(w);
+
+  let typing;
+  body.querySelectorAll("[data-k]").forEach((el) => {
+    const ev = el.tagName === "SELECT" || el.type === "checkbox" ? "change" : "input";
+    el.addEventListener(ev, () => {
+      const k = el.dataset.k;
+      let v = el.type === "checkbox" ? el.checked : el.value;
+      if (k === "states") v = el.value.split("\n").map((s) => s.trim()).filter((s, i, a) => s || i < a.length - 1).slice(0, 256);
+      else if (el.dataset.num !== undefined) {
+        v = num(el.value);
+        if (v === null && el.dataset.opt === undefined) { el.classList.add("bad"); return; }
+        if (k === "objectInstance" && !(Number.isInteger(v) && v >= 0 && v < MAX_INSTANCE)) { el.classList.add("bad"); return; }
+        if (k === "step" && !(v > 0)) { el.classList.add("bad"); return; }
+      }
+      el.classList.remove("bad");
+      if (k === "gw" || k === "gh") {
+        const nw = k === "gw" ? v : w.gw, nh = k === "gh" ? v : w.gh;
+        const x = Math.min(w.gx, COLS - nw);
+        if (!fits(x, w.gy, nw, nh, w.id)) { setCtlMsg("No room at that size. Move the control first."); el.value = w[k]; return; }
+        w.gx = x; w[k] = v; setCtlMsg("");
+        commit(); return;
+      }
+      if (k === "kind") {
+        w.kind = v;
+        if (v === "MULTISTATE" && !w.states.length) w.states = ["State 1", "State 2", "State 3"];
+        if (w.gw < minWidth(w)) {
+          const x = Math.min(w.gx, COLS - 2);
+          if (fits(x, w.gy, 2, w.gh, w.id)) { w.gx = x; w.gw = 2; }
+        }
+        body.dataset.for = ""; commit(); return;
+      }
+      w[k] = v;
+      if (k === "minValue" || k === "maxValue") {
+        if (w.minValue != null && w.maxValue != null && w.minValue > w.maxValue) setCtlMsg("Lowest value is above the highest value.");
+        else setCtlMsg("");
+      }
+      // Text edits are one undo step after a pause.
+      if (ev === "input") { clearTimeout(typing); typing = setTimeout(() => commit(), 500); render(); }
+      else commit();
+    });
+  });
+  body.querySelectorAll("[data-seg] button").forEach((b) => b.onclick = () => { w.style = b.dataset.v; body.dataset.for = ""; commit(); });
+  body.querySelectorAll("[data-mv]").forEach((b) => b.onclick = () => { const [dx, dy] = b.dataset.mv.split(",").map(Number); move(w, dx, dy); });
+  $("delBtn").onclick = () => removeWidget(w);
+  $("dupBtn").onclick = () => {
+    const c = JSON.parse(JSON.stringify(w)); c.id = uuid();
+    const s = freeSlot(model.widgets, c.gw, c.gh); c.gx = s[0]; c.gy = s[1];
+    model.widgets.push(c); selected = c.id; commit();
+  };
+}
+
+function refreshSwatches(w) {
+  $("ctlBody").querySelectorAll("[data-sw]").forEach((box) => {
+    const key = box.dataset.sw;
+    const list = key === "accent" ? ACCENTS : LAMP_COLORS;
+    box.innerHTML = list.map(([v, n]) =>
+      `<button type="button" class="sw${w[key] === v ? " on" : ""}" data-v="${v}" title="${esc(n)}" aria-label="${esc(n)}"
+        style="background:${v === "DEFAULT" ? "linear-gradient(135deg,#5AA9F0 50%,#0B5CAD 50%)" : `var(--a-${v})`}"></button>`).join("");
+    box.querySelectorAll("button").forEach((b) => b.onclick = () => { w[key] = b.dataset.v; commit(); });
+  });
+}
+// Swatch colours come from the phone's palette variables.
+for (const [k, v] of Object.entries({ BLUE: "#5AA9F0", GREEN: "#66BB6A", AMBER: "#FFB74D", RED: "#EF5350", PURPLE: "#AB47BC",
+  TEAL: "#26A69A", ORANGE: "#FF7043", PINK: "#EC407A", SLATE: "#90A4AE" })) document.documentElement.style.setProperty("--a-" + k, v);
+
+// ---------------------------------------------------------------- remote code
+
+function readyProblem() {
+  if (model.deviceInstance == null) return "Enter the Device ID first (step 1).";
+  if (!ipOk(model.deviceIp)) return "The IP address isn't valid. Fix it or leave it blank.";
+  if (!model.widgets.length) return "Add at least one control first.";
+  return null;
+}
+
+async function api(method, path, body, headers = {}) {
+  let r;
+  try {
+    r = await fetch(API + path, { method, headers: { "Content-Type": "application/json", ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch {
+    throw new Error("Couldn't reach the Easy BACnet server. Check your internet connection and try again.");
+  }
+  let j = {}; try { j = await r.json(); } catch {}
+  if (!r.ok) { const e = new Error(j.error || "The server said no (" + r.status + "). Try again."); e.status = r.status; throw e; }
+  return j;
+}
+
+const fmtDate = (ms) => new Date(ms).toLocaleDateString([], { year: "numeric", month: "long", day: "numeric" });
+function savedCodes() { try { return JSON.parse(localStorage.getItem(CODES_KEY) || "[]"); } catch { return []; } }
+function storeCode(rec) {
+  const list = savedCodes().filter((c) => c.code !== rec.code && c.expires > Date.now());
+  list.unshift(rec);
+  try { localStorage.setItem(CODES_KEY, JSON.stringify(list.slice(0, 30))); } catch {}
+  renderRecent();
+}
+function dropCode(code) {
+  try { localStorage.setItem(CODES_KEY, JSON.stringify(savedCodes().filter((c) => c.code !== code))); } catch {}
+  renderRecent();
+}
+
+let busy = false;
+function setCodeMsg(text, kind = "") { $("codeMsg").textContent = text; $("codeMsg").className = "msg " + kind; }
+
+async function getCode() {
+  const p = readyProblem();
+  if (p) { setCodeMsg(p, "err"); return; }
+  busy = true; renderCodeArea(); setCodeMsg("Making your code…");
+  try {
+    const layout = toLayoutJson();
+    const editKey = newEditKey();
+    const writeHash = await sha256Hex(editKey);
+    for (let i = 0; i < 4; i++) {
+      const code = newRemoteCode();
+      const keys = await deriveRemoteKeys(code);
+      const blob = await sealRemote(layout, keys);
+      try {
+        const j = await api("POST", "/api/remotes", { id: keys.id, writeHash, blob });
+        lastCode = { code, editKey, expires: j.expires, savedJson: JSON.stringify(layout), name: layout.name || "Custom Remote" };
+        storeCode({ code, editKey, expires: j.expires, name: lastCode.name, device: layout.deviceInstance, layout });
+        setCodeMsg("");
+        return;
+      } catch (e) { if (e.status !== 409) throw e; }
+    }
+    throw new Error("Couldn't get a free code. Try again.");
+  } catch (e) {
+    setCodeMsg(e.message, "err");
+  } finally { busy = false; renderCodeArea(); }
+}
+
+async function saveChanges() {
+  const p = readyProblem();
+  if (p) { setCodeMsg(p, "err"); return; }
+  busy = true; renderCodeArea(); setCodeMsg("Saving…");
+  try {
+    const layout = toLayoutJson();
+    const keys = await deriveRemoteKeys(lastCode.code);
+    const j = await api("PUT", "/api/remotes/" + keys.id, { blob: await sealRemote(layout, keys) }, { "X-Share-Key": lastCode.editKey });
+    lastCode = { ...lastCode, expires: j.expires, savedJson: JSON.stringify(layout), name: layout.name || "Custom Remote" };
+    storeCode({ code: lastCode.code, editKey: lastCode.editKey, expires: j.expires, name: lastCode.name, device: layout.deviceInstance, layout });
+    setCodeMsg("Saved. The same code now downloads the new version.", "ok");
+  } catch (e) {
+    if (e.status === 404) { dropCode(lastCode.code); lastCode = null; setCodeMsg("That code has expired or was deleted. Get a new code.", "err"); }
+    else setCodeMsg(e.message, "err");
+  } finally { busy = false; renderCodeArea(); }
+}
+
+async function deleteCode(rec) {
+  if (!confirm(`Delete remote code ${formatRemoteCode(rec.code)} from the server? Phones that already downloaded it keep their copy.`)) return;
+  try {
+    const keys = await deriveRemoteKeys(rec.code);
+    await api("DELETE", "/api/remotes/" + keys.id, undefined, { "X-Share-Key": rec.editKey });
+    dropCode(rec.code);
+    if (lastCode && lastCode.code === rec.code) lastCode = null;
+    setCodeMsg("Deleted from the server.", "ok");
+    render();
+  } catch (e) { setCodeMsg(e.message, "err"); }
+}
+
+function renderCodeArea() {
+  const area = $("codeArea");
+  if (!lastCode) {
+    area.innerHTML = `<p class="help">Your remote is locked with the code before it leaves this page, so our server can't read it. Keep the code: anyone with it can download this remote for 30 days.</p>
+      <div class="btns"><button class="btn primary" id="getCode"${busy ? " disabled" : ""}>Get remote code</button></div>`;
+    $("getCode").onclick = getCode;
+    return;
+  }
+  const changed = JSON.stringify(toLayoutJson()) !== lastCode.savedJson;
+  const pretty = formatRemoteCode(lastCode.code);
+  area.innerHTML = `
+    <div class="codeout">
+      <p class="help" style="margin:0 0 .4rem">Your remote code is</p>
+      <div class="code" id="codeText">${pretty}</div>
+      <p class="exp">Kept on our server until <b>${fmtDate(lastCode.expires)}</b> (30 days), then deleted.</p>
+      <div class="btns" style="justify-content:center">
+        <button class="btn" id="copyCode">Copy code</button>
+        <button class="btn" id="copyMsg">Copy a message to send</button>
+      </div>
+    </div>
+    <ol class="howto">
+      <li>Open <b>Easy BACnet</b> on the phone and tap <b>Custom Remotes</b>.</li>
+      <li>Tap the <b>&#8942;</b> menu, then <b>Get remote by code</b>.</li>
+      <li>Type <b>${pretty}</b> and tap <b>Download</b>. The remote appears in My Remotes.</li>
+    </ol>
+    ${changed ? `<p class="msg">You changed the remote after getting this code.</p>` : ""}
+    <div class="btns" style="margin-top:.6rem">
+      ${changed ? `<button class="btn primary" id="saveCode"${busy ? " disabled" : ""}>Save changes to ${pretty}</button>` : ""}
+      <button class="btn" id="newCode"${busy ? " disabled" : ""}>Get a new code</button>
+      <button class="btn danger" id="delCode"${busy ? " disabled" : ""}>Delete from server</button>
+    </div>`;
+  const copy = (t, what) => navigator.clipboard?.writeText(t).then(() => setCodeMsg(what + " copied.", "ok"), () => setCodeMsg("Couldn't copy. Select the code and copy it by hand.", "err"));
+  $("copyCode").onclick = () => copy(pretty, "Code");
+  $("copyMsg").onclick = () => copy(
+    `Here's an Easy BACnet remote for ${model.deviceName.trim() || "device " + model.deviceInstance}. ` +
+    `In the Easy BACnet app: Custom Remotes > menu > Get remote by code, then type ${pretty}. ` +
+    `The code works until ${fmtDate(lastCode.expires)}.`, "Message");
+  if ($("saveCode")) $("saveCode").onclick = saveChanges;
+  $("newCode").onclick = () => { lastCode = null; getCode(); };
+  $("delCode").onclick = () => deleteCode(lastCode);
+}
+
+function renderRecent() {
+  const list = savedCodes().filter((c) => c.expires > Date.now());
+  $("recentWrap").hidden = !list.length;
+  $("recent").innerHTML = list.map((c, i) => `<li><span><code>${formatRemoteCode(c.code)}</code> &middot; ${esc(c.name)}
+      <span class="muted">(device ${esc(c.device)}, until ${fmtDate(c.expires)})</span></span>
+      <span class="btns"><button class="btn" data-open="${i}">Open</button><button class="btn danger" data-del="${i}">Delete</button></span></li>`).join("");
+  $("recent").querySelectorAll("[data-open]").forEach((b) => b.onclick = () => {
+    const c = list[+b.dataset.open];
+    try {
+      load(fromLayoutJson(c.layout));
+      lastCode = { code: c.code, editKey: c.editKey, expires: c.expires, savedJson: JSON.stringify(toLayoutJson()), name: c.name };
+      render();
+      setCodeMsg("Opened. Change it and use Save changes to update the same code.", "ok");
+    } catch (e) { setCodeMsg(e.message, "err"); }
+  });
+  $("recent").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => deleteCode(list[+b.dataset.del]));
+}
+
+// ---------------------------------------------------------------- files / templates
+
+function load(m) {
+  history.push(snapshot()); future = [];
+  model = m; selected = null; sim = {}; lastCode = null;
+  lastSnap = snapshot();
+  try { localStorage.setItem(DRAFT_KEY, lastSnap); } catch {}
+  fillDeviceForm();
+  setMode("edit");
+}
+
+$("dlFile").onclick = () => {
+  if (!model.widgets.length) { $("fileMsg").textContent = "Add a control first."; return; }
+  const layout = toLayoutJson();
+  if (layout.deviceInstance < 0) { $("fileMsg").textContent = "Enter the Device ID first: the app needs it to import the file."; return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(layout, null, 2)], { type: "application/json" }));
+  a.download = (layout.name || "Custom Remote").replace(/[\\/:*?"<>|]+/g, "_") + ".ebremote";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  $("fileMsg").textContent = "";
+};
+$("openFile").onclick = () => $("fileIn").click();
+$("fileIn").onchange = async () => {
+  const f = $("fileIn").files[0];
+  $("fileIn").value = "";
+  if (!f) return;
+  if (f.size > 1024 * 1024) { $("fileMsg").textContent = "That file is too big to be a remote."; return; }
+  try {
+    load(fromLayoutJson(JSON.parse(await f.text())));
+    $("fileMsg").textContent = `Opened ${f.name}.`;
+  } catch (e) { $("fileMsg").textContent = e instanceof SyntaxError ? "That file isn't an Easy BACnet remote." : e.message; }
+};
+$("newRemote").onclick = () => {
+  if (model.widgets.length && !confirm("Start a new, empty remote? (Undo brings this one back.)")) return;
+  load(blank());
+};
+
+// Starting points only: point numbers differ by manufacturer.
+const T = (kind, type, inst, label, gx, gy, gw, extra = {}) => ({ ...newWidget(kind, type, inst, label), gx, gy, gw, ...extra });
+const TEMPLATES = [
+  { name: "Rooftop unit", desc: "Setpoints, occupancy, fan, temps", build: () => [
+    T("SETPOINT", 2, 1, "Cooling setpoint", 0, 0, 2, { minValue: 60, maxValue: 85 }),
+    T("SETPOINT", 2, 2, "Heating setpoint", 2, 0, 2, { minValue: 55, maxValue: 80 }),
+    T("READOUT", 0, 1, "Space temp", 0, 1, 2, { style: "OUTLINED" }),
+    T("READOUT", 0, 2, "Supply air temp", 2, 1, 2, { style: "OUTLINED" }),
+    T("MULTISTATE", 19, 1, "Occupancy", 0, 2, 4, { states: ["Occupied", "Unoccupied", "Standby"] }),
+    T("TOGGLE", 5, 1, "Unit on/off", 0, 3, 2, { style: "BOLD", accent: "GREEN" }),
+    T("INDICATOR", 3, 1, "Supply fan", 2, 3, 2),
+    T("RELEASE", 2, 1, "Cooling setpoint", 0, 4, 2),
+    T("RELEASE", 5, 1, "Unit on/off", 2, 4, 2)] },
+  { name: "VAV box", desc: "Zone temp, setpoint, damper, flow", build: () => [
+    T("READOUT", 0, 1, "Zone temp", 0, 0, 2, { bigValue: true }),
+    T("SETPOINT", 2, 1, "Zone setpoint", 2, 0, 2, { step: 0.5 }),
+    T("READOUT", 0, 2, "Airflow", 0, 1, 2, { style: "OUTLINED" }),
+    T("READOUT", 1, 1, "Damper position", 2, 1, 2, { style: "OUTLINED" }),
+    T("MULTISTATE", 19, 1, "Occupancy", 0, 2, 4, { states: ["Occupied", "Unoccupied", "Standby"] }),
+    T("RELEASE", 2, 1, "Zone setpoint", 0, 3, 4)] },
+  { name: "Fan coil", desc: "Fan speed, setpoint, on/off", build: () => [
+    T("READOUT", 0, 1, "Room temp", 0, 0, 2, { bigValue: true }),
+    T("SETPOINT", 2, 1, "Setpoint", 2, 0, 2),
+    T("MULTISTATE", 14, 1, "Fan speed", 0, 1, 4, { states: ["Auto", "Low", "Medium", "High"] }),
+    T("TOGGLE", 4, 1, "Fan coil on/off", 0, 2, 2, { style: "BOLD" }),
+    T("RELEASE", 4, 1, "Fan coil on/off", 2, 2, 2)] },
+  { name: "Lighting zone", desc: "On/off, level, override", build: () => [
+    T("TOGGLE", 4, 1, "Lights", 0, 0, 2, { style: "BOLD", accent: "AMBER", bigValue: true }),
+    T("SETPOINT", 54, 1, "Level %", 2, 0, 2, { step: 10, minValue: 0, maxValue: 100 }),
+    T("BUTTON", 2, 1, "After-hours override", 0, 1, 2, { buttonValue: 1, accent: "TEAL" }),
+    T("INDICATOR", 3, 1, "Occupancy sensor", 2, 1, 2),
+    T("RELEASE", 4, 1, "Lights", 0, 2, 4)] },
+  { name: "Pump / fan start-stop", desc: "Command, status, speed", build: () => [
+    T("TOGGLE", 4, 1, "Start / stop", 0, 0, 2, { style: "BOLD", accent: "GREEN", bigValue: true }),
+    T("INDICATOR", 3, 1, "Run status", 2, 0, 2, { indicatorStyle: "PILL" }),
+    T("SETPOINT", 1, 1, "Speed %", 0, 1, 2, { step: 5, minValue: 0, maxValue: 100 }),
+    T("INDICATOR", 3, 2, "Fault", 2, 1, 2, { onColor: "RED", offColor: "SLATE" }),
+    T("RELEASE", 4, 1, "Start / stop", 0, 2, 2),
+    T("RELEASE", 1, 1, "Speed %", 2, 2, 2)] },
+  { name: "Blank", desc: "Start from nothing", build: () => [] },
+];
+$("templates").innerHTML = TEMPLATES.map((t, i) => `<button type="button" data-t="${i}"><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join("");
+$("templates").querySelectorAll("button").forEach((b) => b.onclick = () => {
+  const t = TEMPLATES[+b.dataset.t];
+  if (model.widgets.length && !confirm(`Replace the controls with the "${t.name}" template? (Undo brings them back.)`)) return;
+  const m = JSON.parse(JSON.stringify(model));
+  m.widgets = t.build();
+  if (!m.name && t.name !== "Blank") m.name = t.name;
+  load(m);
+  setCtlMsg("Template loaded. Check each control's object type and instance against your device's points list.");
+  render();
+});
+
+// ---------------------------------------------------------------- start
+
+(function start() {
+  try {
+    const d = localStorage.getItem(DRAFT_KEY);
+    if (d) { const m = JSON.parse(d); if (m && Array.isArray(m.widgets)) model = { ...blank(), ...m }; }
+  } catch {}
+  // ?code=XXXX-XXXX-XXXX opens a code this browser made (a bookmarked link).
+  const want = normalizeRemoteCode(new URLSearchParams(location.search).get("code") || "");
+  if (want) {
+    const c = savedCodes().find((x) => x.code === want);
+    if (c) try { model = fromLayoutJson(c.layout); lastCode = { code: c.code, editKey: c.editKey, expires: c.expires, savedJson: JSON.stringify(toLayoutJson()), name: c.name }; } catch {}
+  }
+  lastSnap = snapshot();
+  fillDeviceForm();
+  renderRecent();
+  render();
+  window.__designer = { get model() { return model; }, toLayoutJson, fromLayoutJson, openRemote, deriveRemoteKeys };
+})();

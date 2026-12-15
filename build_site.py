@@ -31,6 +31,7 @@ import calculators
 import reftools
 import printable_guides
 import share_view
+import remote_designer
 import mobile_layout
 import site_i18n
 
@@ -5692,6 +5693,8 @@ def main(ping=False):
     ref_paths, ref_llms = reftools.build(write)
     pg_paths, pg_llms = printable_guides.build(write, page)
     sv_paths, sv_llms = share_view.build(write, page, CSS, TOOL_CSS_EXTRA)
+    # Remote Designer (beta, noindex): not in the sitemap or llms.txt yet.
+    remote_designer.build(write)
 
     import support_page
     write("support.html", support_page.support_page())
