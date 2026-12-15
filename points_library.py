@@ -1665,6 +1665,8 @@ def crosslink_html(m):
     for sentence, es in groups:
         links = ['<a href="%s">%s</a>' % (esc(e["to_url"]), esc(e["to_label"])) for e in es]
         a = links[0] if len(links) == 1 else ", ".join(links[:-1]) + " and " + links[-1]
+        if len(links) > 1:
+            sentence = sentence.replace(" register map on ", " register maps on ").replace(" points list on ", " points lists on ")
         out.append(esc(sentence).replace("{a}", a))
     return '\n<p class="also">%s</p>' % " ".join(out) if out else ""
 
