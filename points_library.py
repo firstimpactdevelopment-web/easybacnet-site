@@ -65,6 +65,24 @@ GUIDE_DIR = os.path.join(HERE, "points_guides")
 ALARM_DIR = os.path.join(HERE, "points_alarms")
 # {"<mfr>/<model_slug>": alarm set dict}, filled by build()
 ALARMS_BY_MODEL = {}
+# Hand-approved links to the SAME device on our sister sites (Easy Modbus register map, MbusLibrary).
+# points_crosslinks.json: [{from_path "<mfr>/<model>", to_url, to_label, sentence_en with {a}}].
+# Only genuinely useful same-device links go in that file; one short sentence per page, under the facts.
+CROSSLINKS_FILE = os.path.join(HERE, "points_crosslinks.json")
+
+
+def load_crosslinks():
+    """{"<mfr>/<model>": [entry, ...]} from points_crosslinks.json (empty if the file is missing)."""
+    if not os.path.exists(CROSSLINKS_FILE):
+        return {}
+    with io.open(CROSSLINKS_FILE, encoding="utf-8") as f:
+        out = {}
+        for e in json.load(f):
+            out.setdefault(e["from_path"], []).append(e)
+        return out
+
+
+CROSSLINKS = load_crosslinks()
 # Every list on the site, indexed or not (build()'s returned paths only hold the indexable ones).
 MODEL_COUNT = 0
 
@@ -1632,6 +1650,25 @@ def calc_callout(m):
                 for u, lab in calcs))
 
 
+def crosslink_html(m):
+    """One plain sentence linking to the same device on a sister site. Entries for one page that
+    share a sentence are joined into it ("... 403 and 603 on MbusLibrary.") instead of repeating it."""
+    groups = []
+    for e in CROSSLINKS.get(m["manufacturer_slug"] + "/" + m["model_slug"]) or []:
+        for g in groups:
+            if g[0] == e["sentence_en"]:
+                g[1].append(e)
+                break
+        else:
+            groups.append((e["sentence_en"], [e]))
+    out = []
+    for sentence, es in groups:
+        links = ['<a href="%s">%s</a>' % (esc(e["to_url"]), esc(e["to_label"])) for e in es]
+        a = links[0] if len(links) == 1 else ", ".join(links[:-1]) + " and " + links[-1]
+        out.append(esc(sentence).replace("{a}", a))
+    return '\n<p class="also">%s</p>' % " ".join(out) if out else ""
+
+
 def model_page(m, siblings):
     relpath = model_path(m)
     url = clean(relpath)
@@ -1706,7 +1743,7 @@ def model_page(m, siblings):
 <p>This page lists <strong>%(n)d BACnet objects</strong> for the %(full)s &mdash; %(w)d of them
 writable &mdash; with each object&rsquo;s type, instance number, name, engineering units and access.
 %(srcsent)s</p></div>
-%(facts)s%(calc)s
+%(facts)s%(also)s%(calc)s
 <div class="dl">
   <a class="btn primary" href="%(base)s.csv" rel="nofollow" download>Download CSV <small>%(n)d rows</small></a>
   <a class="btn" href="%(base)s-ede.csv" rel="nofollow" download>Download EDE <small>B.I.G.-EU</small></a>
@@ -1749,7 +1786,7 @@ Object names, instances and units are reproduced as published; descriptions are 
                     if is_unofficial(m) else
                     "It is re-typed from %s&rsquo;s own free documentation, linked below." % esc(m["manufacturer"])),
         "srcbtn": "Source PDF (unofficial copy)" if is_unofficial(m) else "Manufacturer PDF",
-        "calc": calc_callout(m), "rel": esc(m["manufacturer_slug"] + "/" + m["model_slug"]),
+        "calc": calc_callout(m), "also": crosslink_html(m), "rel": esc(m["manufacturer_slug"] + "/" + m["model_slug"]),
         "devremote": (device_remotes.button_html(m, m["_remote"]) if m.get("_remote") else ""),
         "base": base, "src": esc(s["url"]), "play_pdf": PLAY_URL % "pdf", "fbar": filter_bar(m), "table": points_table(m),
         "notes": notes_html, "faq": faq_html, "integ": integration_html(m), "guide": guide_html(m), "ids": id_index(m),
