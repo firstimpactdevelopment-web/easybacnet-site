@@ -240,7 +240,7 @@ function render() {
   $("addBtn").hidden = mode !== "edit";
   $("refreshBtn").hidden = mode === "edit";
   $("appEmpty").hidden = model.widgets.length > 0;
-  $("appEmpty").textContent = mode === "edit" ? "Tap Add Control to place your first control." : "No controls yet. Tap Edit, then Add Control.";
+  $("appEmpty").textContent = mode === "edit" ? "Tap Add Control to place your first control, or pick a template in step 1." : "No controls yet. Tap Edit, then Add Control.";
   $("previewNote").textContent = mode === "edit"
     ? "Values here are examples. Nothing is sent to any device from this page."
     : "Try it: tap the controls to see how they behave. This is a simulation; nothing is sent.";
@@ -856,6 +856,8 @@ $("templates").querySelectorAll("button").forEach((b) => b.onclick = () => {
     if (c) try { model = fromLayoutJson(c.layout); lastCode = { code: c.code, editKey: c.editKey, expires: c.expires, savedJson: JSON.stringify(toLayoutJson()), name: c.name }; } catch {}
   }
   lastSnap = snapshot();
+  // First visit (nothing placed yet): show the templates, the quickest start.
+  if (!model.widgets.length) $("tplBox").open = true;
   fillDeviceForm();
   renderRecent();
   render();
