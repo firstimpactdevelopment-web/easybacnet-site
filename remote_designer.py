@@ -472,6 +472,7 @@ _FILES = PAGE[PAGE.index('      <div class="btns">\n        <button class="btn" 
 
 def _header(on):
     links = [("Classic", "remote-designer.html", "classic"), ("B: phone first", "remote-designer-b.html", "b"),
+             ("B3: quick toolbar", "remote-designer-b3.html", "b3"),
              ("F: toolbox", "remote-designer-f.html", "f")]
     sw = "".join('<a href="%s"%s>%s</a>' % (h, ' class="on"' if k == on else "", n) for n, h, k in links)
     return ('<header class="site">\n'
@@ -585,13 +586,120 @@ PAGE_F = (_HEAD.replace("<title>Remote Designer (beta)", "<title>Remote Designer
 
 """ + _DIALOGS_FOOT)
 
+B3_CSS = r"""
+/* ---- B3: quick toolbar + dock + drawer ---- */
+.work-b3 { max-width:88rem; margin:0 auto; padding:1rem 1.5rem 3rem; display:grid;
+  grid-template-columns:minmax(0,1fr) 400px minmax(0,1fr); gap:1.6rem; align-items:start; }
+.work-b3 .phonecol { position:relative; top:auto; grid-column:2; }
+.work-b3 .sidecol { grid-column:3; }
+body[data-layout="b3"] #addBtn { display:none; }
+.dock { display:flex; justify-content:space-between; gap:2px; margin:12px 12px 14px; padding:6px 4px; border-radius:14px;
+  background:var(--surface); border:1px solid var(--outline); }
+.app:not(.editing) .dock { display:none; }
+.dock .part { flex:1; flex-direction:column; gap:2px; padding:5px 0 4px; border:0; background:none; border-radius:10px;
+  color:var(--variant); font-family:Roboto,sans-serif; font-size:10.5px; font-weight:500; text-align:center; align-items:center; min-width:0; }
+.dock .part:hover { background:var(--tile); color:var(--onsurface); }
+.dock .part svg { width:26px; height:26px; color:var(--onsurface); }
+.dock .part span { white-space:nowrap; }
+.qbar { position:absolute; z-index:20; background:#0b0d10; border:1px solid var(--accent); border-radius:12px; padding:5px;
+  box-shadow:0 12px 34px rgba(0,0,0,.6); width:max-content; max-width:calc(100vw - 16px); }
+.qbar .qrow { flex-wrap:wrap; row-gap:4px; }
+.qbar .qrow { display:flex; align-items:center; gap:4px; }
+.qbar .qrow.qsws { padding:6px 2px 2px; flex-wrap:wrap; }
+.qbar input, .qbar select { font:inherit; font-size:.82rem; color:var(--fg); background:var(--code); border:1px solid var(--line);
+  border-radius:8px; padding:.32rem .45rem; width:auto; }
+.qbar input[data-q="label"] { width:7.6rem; }
+.qbar input[data-q="objectInstance"] { width:4.6rem; font-family:"IBM Plex Mono",monospace; }
+.qbar select[data-q="objectType"] { font-family:"IBM Plex Mono",monospace; }
+.qbar input.bad { border-color:var(--err); }
+.qbar button { font:inherit; font-size:.85rem; color:var(--fg); background:var(--code); border:1px solid var(--line); border-radius:8px;
+  height:2rem; min-width:2rem; padding:0 .45rem; cursor:pointer; }
+.qbar button:hover { border-color:var(--accent); }
+.qbar button.x { color:var(--err); }
+.qbar button.more { color:var(--accent); font-weight:700; white-space:nowrap; }
+.qbar button.more.on { background:var(--accent); color:#14171a; }
+.qbar .qdot { width:1.55rem; min-width:1.55rem; height:1.55rem; border-radius:50%; padding:0; border:2px solid #0b0d10; box-shadow:0 0 0 1px var(--line); }
+.qbar .qdot.on { box-shadow:0 0 0 2px var(--accent); }
+.qbar .qsw { width:1.6rem; min-width:1.6rem; height:1.6rem; border-radius:50%; padding:0; border:2px solid transparent; }
+.qbar .qsw.on { border-color:var(--fg); }
+.qbar .vs { width:1px; height:22px; background:var(--line); margin:0 2px; }
+.qbar .qmsg { font-size:.78rem; color:var(--err); padding:0 .3rem; }
+.qbar .qmsg:empty { display:none; }
+.helpcol .panel ul { margin:.3rem 0 0; padding-left:1.1rem; color:var(--muted); font-size:.9rem; }
+.helpcol .panel li { margin:.25rem 0; }
+.sidecol #ctlPanel { display:none; border-color:var(--accent); }
+body.drawer-open .sidecol #ctlPanel { display:block; animation:slidein .18s ease; }
+body.drawer-open .sidecol .helpcard { display:none; }
+@keyframes slidein { from { opacity:0; transform:translateX(16px); } to { opacity:1; transform:none; } }
+@media (max-width:1250px) { .work-b3 { grid-template-columns:400px minmax(0,1fr); } .work-b3 .phonecol { grid-column:1; } .work-b3 .sidecol { grid-column:2; } .work-b3 .helpcol { display:none; } }
+@media (max-width:860px) { .work-b3 { grid-template-columns:minmax(0,1fr); } .work-b3 .phonecol, .work-b3 .sidecol { grid-column:1; } }
+"""
+
+_PHONE_B3 = _PHONE.replace('<button class="addbtn" id="addBtn">Add Control</button>',
+                           '<div class="dock" id="parts"></div>\n        <button class="addbtn" id="addBtn">Add Control</button>')
+_PHONE_B3 = _PHONE_B3.replace('<p class="preview-note" id="previewNote">',
+                              '<div class="qbar" id="qbar" hidden></div>\n    <p class="preview-note" id="previewNote">')
+
+PAGE_B3 = (_HEAD.replace("<title>Remote Designer (beta)", "<title>Remote Designer B3 (beta)").replace("</style>", LAYOUT_CSS + B3_CSS + "</style>")
+           + '<body data-layout="b3">\n\n' + _header("b3") + """
+<section class="intro slim">
+  <h1>Tap a control, change it right there</h1>
+  <p>Drag a part up from the dock at the bottom of the phone (or tap it). Tap any control and a small toolbar pops up right above it: name, point, colour, width. <b>More</b> opens every other setting. When it looks right, get a code and type it into Easy BACnet: My Remotes &rarr; &#8942; &rarr; Get remote by code.</p>
+</section>
+
+<section class="strip">
+  <div class="panel">
+    <div class="strip-in">
+""" + _DEVICE_FIELDS + """        <button class="btn primary big" id="stripGet">Get remote code</button>
+    </div>
+    <div class="strip-more">
+""" + _ADV + """      <details id="tplBox" class="adv"><summary>Start from a template <small>rooftop unit, VAV, fan coil...</small></summary>
+        """ + _TEMPLATES + """
+      </details>
+      <button class="btn" id="openCodes">Files and saved codes</button>
+    </div>
+  </div>
+</section>
+
+<main class="work-b3">
+  <div class="helpcol"></div>
+""" + _PHONE_B3 + """  <div class="sidecol">
+    <section class="panel helpcard">
+      <h2>How it works</h2>
+      <ul>
+        <li><b>Add:</b> drag a part from the dock onto an empty spot, or tap it to drop it in the next free spot.</li>
+        <li><b>Change:</b> tap a control. The toolbar above it sets the name, point (type and instance), colour and width.</li>
+        <li><b>Everything else:</b> press <b>More</b> on the toolbar (states, priority, step, style, size).</li>
+        <li><b>Move:</b> drag a control on the phone, or use the arrow keys. <span class="kbd">Del</span> removes it, <span class="kbd">Ctrl+Z</span> undoes.</li>
+        <li><b>Try it</b> above the phone shows how the remote behaves. Nothing is sent to any device.</li>
+      </ul>
+    </section>
+    <section class="panel" id="ctlPanel">
+      <h2><span id="ctlTitle">Controls</span></h2>
+      <div id="ctlBody"></div>
+    </section>
+  </div>
+</main>
+
+<dialog class="sitedlg" id="dlgCode">
+  <h2>Your remote code</h2>
+  <div id="codeArea"></div>
+  <p class="msg" id="codeMsg" role="status"></p>
+  <hr>
+  <h2>Files and saved codes</h2>
+  <p class="help">A remote file (.ebremote) also works with <b>Import remote</b> in the app.</p>
+""" + _FILES + """  <div class="btns" style="justify-content:flex-end;margin-top:1rem"><button class="btn" id="dlgCodeClose">Close</button></div>
+</dialog>
+
+""" + _DIALOGS_FOOT)
+
 PAGE_CLASSIC = PAGE.replace("</style>", LAYOUT_CSS + "</style>").replace(
     PAGE[PAGE.index('<header class="site">'):PAGE.index('</header>') + len('</header>\n')], _header("classic"))
 
 
 def build(write):
     """Writes the pages; returns (sitemap paths, llms.txt lines). Beta: not in the sitemap."""
-    for slug, page in ((SLUG, PAGE_CLASSIC), (SLUG + "-b", PAGE_B), (SLUG + "-f", PAGE_F)):
+    for slug, page in ((SLUG, PAGE_CLASSIC), (SLUG + "-b", PAGE_B), (SLUG + "-b3", PAGE_B3), (SLUG + "-f", PAGE_F)):
         write(slug + ".html", page.replace("%(play)s", PLAY).replace("%(api)s", API_PROD))
     return [], []
 

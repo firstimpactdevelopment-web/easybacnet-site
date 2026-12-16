@@ -245,7 +245,10 @@ function render() {
   $("addBtn").hidden = mode !== "edit";
   $("refreshBtn").hidden = mode === "edit";
   $("appEmpty").hidden = model.widgets.length > 0;
-  $("appEmpty").textContent = mode === "edit" ? "Tap Add Control to place your first control, or pick a template in step 1." : "No controls yet. Tap Edit, then Add Control.";
+  $("appEmpty").textContent = mode !== "edit" ? "No controls yet. Tap Edit to add some."
+    : LAYOUT === "b3" ? "Drag a part up from the dock below, or tap one."
+    : LAYOUT === "classic" ? "Tap Add Control to place your first control, or pick a template in step 1."
+    : "Drag a part onto the phone, or pick a template.";
   $("previewNote").textContent = mode === "edit"
     ? "Values here are examples. Nothing is sent to any device from this page."
     : "Try it: tap the controls to see how they behave. This is a simulation; nothing is sent.";
@@ -271,6 +274,7 @@ function render() {
   renderCodeArea();
   renderLayers();
   renderStripCode();
+  renderQuickBar();
   $("undo").disabled = !history.length;
   $("redo").disabled = !future.length;
   placePopover();
@@ -303,6 +307,88 @@ function placePopover() {
   pop.style.marginTop = Math.max(0, t.getBoundingClientRect().top - col.top - 6) + "px";
 }
 window.addEventListener("resize", () => placePopover());
+
+// Layout B3: a small toolbar pops up right above the selected tile (name, point,
+// colour, width, duplicate, delete). "More" opens every setting in a side drawer.
+let drawerOpen = false;     // B3: the "All settings" drawer
+let qColors = false;        // B3: colour swatches unfolded under the toolbar
+function renderQuickBar() {
+  const bar = $("qbar");
+  if (!bar) return;
+  const w = mode === "edit" && model.widgets.find((x) => x.id === selected);
+  document.body.classList.toggle("drawer-open", !!w && drawerOpen);
+  if (!w) { bar.hidden = true; bar.dataset.for = ""; qColors = false; return; }
+  bar.hidden = false;
+  // Don't rebuild while typing in it (the cursor would jump); just follow the tile.
+  if (!(bar.dataset.for === w.id && bar.contains(document.activeElement))) {
+    bar.dataset.for = w.id;
+    const opt = (list, cur) => list.map(([v, n]) => `<option value="${v}"${String(v) === String(cur) ? " selected" : ""}>${esc(n)}</option>`).join("");
+    const widths = [[1, "¼"], [2, "½"], [3, "¾"], [4, "Full"]].filter(([v]) => v >= minWidth(w));
+    const acc = w.accent === "DEFAULT" ? "linear-gradient(135deg,#5AA9F0 50%,#0B5CAD 50%)" : `var(--a-${w.accent})`;
+    bar.innerHTML = `<div class="qrow">
+      <input type="text" data-q="label" maxlength="40" value="${esc(w.label)}" placeholder="${esc(`${typeName(w.objectType)} ${w.objectInstance}`)}" title="Name on the phone" aria-label="Name on the phone">
+      <select data-q="objectType" title="Object type" aria-label="Object type">${opt(TYPES.map(([t, n]) => [t, TYPE_SHORT[t]]), w.objectType)}</select>
+      <input type="number" data-q="objectInstance" min="0" max="4194302" value="${w.objectInstance}" title="Object instance" aria-label="Object instance">
+      <span class="vs"></span>
+      <button type="button" class="qdot${qColors ? " on" : ""}" data-qa="colors" title="Colour" aria-label="Colour" style="background:${acc}"></button>
+      <select data-q="gw" title="Width" aria-label="Width">${opt(widths, w.gw)}</select>
+      <span class="vs"></span>
+      <button type="button" data-qa="dup" title="Duplicate" aria-label="Duplicate">&#10697;</button>
+      <button type="button" data-qa="del" class="x" title="Delete" aria-label="Delete">&#10005;</button>
+      <button type="button" data-qa="more" class="more${drawerOpen ? " on" : ""}" title="Every setting">More &rsaquo;</button>
+    </div>
+    ${qColors ? `<div class="qrow qsws">${ACCENTS.map(([v, n]) => `<button type="button" class="qsw${w.accent === v ? " on" : ""}" data-acc="${v}" title="${esc(n)}"
+      style="background:${v === "DEFAULT" ? "linear-gradient(135deg,#5AA9F0 50%,#0B5CAD 50%)" : `var(--a-${v})`}"></button>`).join("")}</div>` : ""}
+    <div class="qmsg" id="qMsg"></div>`;
+    let typing;
+    bar.querySelectorAll("[data-q]").forEach((el) => {
+      const k = el.dataset.q;
+      el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => {
+        if (k === "label") { w.label = el.value; clearTimeout(typing); typing = setTimeout(() => commit(), 500); render(); return; }
+        const v = Number(el.value);
+        if (k === "objectInstance") {
+          const ok = el.value !== "" && Number.isInteger(v) && v >= 0 && v < MAX_INSTANCE;
+          el.classList.toggle("bad", !ok);
+          if (!ok) return;
+          w.objectInstance = v; clearTimeout(typing); typing = setTimeout(() => commit(), 400); render(); return;
+        }
+        if (k === "objectType") { w.objectType = v; bar.dataset.for = ""; commit(); return; }
+        if (k === "gw") {
+          const x = Math.min(w.gx, COLS - v);
+          if (!fits(x, w.gy, v, w.gh, w.id)) { el.value = w.gw; $("qMsg").textContent = "No room for that width here. Move it first."; return; }
+          w.gx = x; w.gw = v; bar.dataset.for = ""; commit();
+        }
+      });
+      el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); el.blur(); } if (e.key === "Escape") { el.blur(); selected = null; render(); } });
+    });
+    bar.querySelectorAll("[data-qa]").forEach((b) => b.onclick = () => {
+      const a = b.dataset.qa;
+      if (a === "colors") { qColors = !qColors; bar.dataset.for = ""; render(); }
+      if (a === "del") removeWidget(w);
+      if (a === "dup") {
+        const c = JSON.parse(JSON.stringify(w)); c.id = uuid();
+        const s = freeSlot(model.widgets, c.gw, c.gh); c.gx = s[0]; c.gy = s[1];
+        model.widgets.push(c); selected = c.id; bar.dataset.for = ""; commit();
+      }
+      if (a === "more") {
+        drawerOpen = !drawerOpen; bar.dataset.for = ""; render();
+        // Narrow screens put the drawer under the phone: take the user to it.
+        if (drawerOpen && !window.matchMedia("(min-width: 861px)").matches) $("ctlPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+    bar.querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => { w.accent = b.dataset.acc; bar.dataset.for = ""; commit(); });
+  }
+  if (focusInst) { focusInst = false; const el = bar.querySelector('[data-q="objectInstance"]'); if (el) { el.focus(); el.select(); } }
+  // Sit just above the tile (or below it when it's the top row and there's no room).
+  const t = $("grid").querySelector(`.tile[data-id="${w.id}"]`);
+  const host = bar.offsetParent;
+  if (!t || !host) return;
+  const hr = host.getBoundingClientRect(), tr = t.getBoundingClientRect();
+  const left = Math.max(-70, 8 - hr.left, Math.min(hr.width - bar.offsetWidth + 10, tr.left - hr.left + tr.width / 2 - bar.offsetWidth / 2));
+  let top = tr.top - hr.top - bar.offsetHeight - 6;
+  if (top < 40) top = tr.bottom - hr.top + 6;
+  bar.style.left = left + "px"; bar.style.top = top + "px";
+}
 
 // Layout B: the strip's code button shows the code once there is one.
 function renderStripCode() {
@@ -560,8 +646,9 @@ function addPart(kind, at) {
 (function wireParts() {
   const box = $("parts");
   if (!box) return;
+  const DOCK = { "Multi-state": "Multi", "Status light": "Light", "On / off": "On/off" };
   box.innerHTML = PARTS.map(([k, n]) => `<button type="button" class="part" data-part="${k}" title="${esc(KINDS[k])}">
-    <svg viewBox="0 0 40 40" aria-hidden="true">${ICONS[k]}</svg><span>${n}</span></button>`).join("");
+    <svg viewBox="0 0 40 40" aria-hidden="true">${ICONS[k]}</svg><span>${LAYOUT === "b3" ? DOCK[n] || n : n}</span></button>`).join("");
   let pd = null;
   const clearCells = () => $("grid").querySelectorAll(".cell").forEach((c) => c.classList.remove("drop", "nodrop"));
   box.addEventListener("pointerdown", (e) => {
@@ -644,7 +731,7 @@ function renderControlPanel() {
       body.dataset.for = "none";
       body.innerHTML = LAYOUT === "classic"
         ? `<p class="empty-sel">Tap <b>Add Control</b> on the phone to place a control, or tap a control to change it. Drag controls to move them. Keys: arrows move the selected control, <span class="kbd">Del</span> removes it, <span class="kbd">Ctrl+Z</span> undoes.</p>`
-        : `<p class="empty-sel">Drag a part from the left onto the phone, or tap a control on the phone to change it. Its settings open ${LAYOUT === "b" ? "right beside it" : "here"}.</p>
+        : `<p class="empty-sel">Drag a part from the left onto the phone, or tap a control on the phone to change it. Its settings open ${LAYOUT === "b" ? "right beside it" : LAYOUT === "b3" ? "in a toolbar right above it" : "here"}.</p>
            <p class="empty-sel">Keys: arrows move the selected control, <span class="kbd">Del</span> removes it, <span class="kbd">Ctrl+Z</span> undoes.</p>`;
     }
     return;
@@ -722,15 +809,15 @@ function renderControlPanel() {
       <button class="btn" data-mv="0,1" title="Move down">&darr;</button><button class="btn" data-mv="1,0" title="Move right">&rarr;</button>` : ""}
       <button class="btn" id="dupBtn">Duplicate</button>
       <button class="btn danger" id="delBtn">Delete control</button>
-      ${LAYOUT === "classic" ? "" : `<button class="btn" id="doneBtn" style="margin-left:auto">Done</button>`}
+      ${LAYOUT === "classic" ? "" : `<button class="btn" id="doneBtn" style="margin-left:auto">${LAYOUT === "b3" ? "Close" : "Done"}</button>`}
     </div>
     <p class="msg" id="ctlMsg">${esc(ctlMsg)}</p>`;
   ctlMsg = "";
   refreshSwatches(w);
   body.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { inspTab = b.dataset.tab; body.dataset.for = ""; render(); });
   if ($("moreBox")) $("moreBox").ontoggle = () => { moreOpen = $("moreBox").open; placePopover(); };
-  if ($("doneBtn")) $("doneBtn").onclick = () => { selected = null; render(); };
-  if (focusInst) { focusInst = false; const el = body.querySelector('[data-k="objectInstance"]'); if (el) { el.focus(); el.select(); } }
+  if ($("doneBtn")) $("doneBtn").onclick = () => { if (LAYOUT === "b3") drawerOpen = false; else selected = null; render(); };
+  if (focusInst && LAYOUT !== "b3") { focusInst = false; const el = body.querySelector('[data-k="objectInstance"]'); if (el) { el.focus(); el.select(); } }
 
   let typing;
   body.querySelectorAll("[data-k]").forEach((el) => {
@@ -871,7 +958,7 @@ for (const [k, v] of Object.entries({ BLUE: "#5AA9F0", GREEN: "#66BB6A", AMBER: 
 // ---------------------------------------------------------------- remote code
 
 function readyProblem() {
-  if (model.deviceInstance == null) return LAYOUT === "classic" ? "Enter the Device ID first (step 1)." : (LAYOUT === "b" ? "Enter the Device ID first (top of the page)." : "Enter the Device ID first (above).");
+  if (model.deviceInstance == null) return LAYOUT === "classic" ? "Enter the Device ID first (step 1)." : (LAYOUT === "b" || LAYOUT === "b3" ? "Enter the Device ID first (top of the page)." : "Enter the Device ID first (above).");
   if (!ipOk(model.deviceIp)) return "The IP address isn't valid. Fix it or leave it blank.";
   if (!model.widgets.length) return "Add at least one control first.";
   return null;
