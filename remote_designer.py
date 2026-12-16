@@ -1,4 +1,4 @@
-"""/remote-designer (BETA): design a Custom Remote in the browser, get a
+"""/beta/remote-designer (BETA, hidden): design a Custom Remote in the browser, get a
 12-character remote code (XXXX-XXXX-XXXX), type it into the Easy BACnet app.
 
 The designer looks like the app's own remote editor on purpose: a phone frame,
@@ -12,7 +12,7 @@ scheme as shared scans) before it goes to api.easybacnet.com, which keeps it
 
 BASE_URL = "https://easybacnet.com"
 API_PROD = "https://api.easybacnet.com"
-SLUG = "remote-designer"
+SLUG = "beta/remote-designer"
 PLAY = ("https://play.google.com/store/apps/details?id=com.easybacnet.app"
         "&amp;utm_source=easybacnet.com&amp;utm_medium=nav&amp;utm_campaign=remote-designer")
 
@@ -22,7 +22,7 @@ PAGE = r"""<!doctype html>
 <meta charset="utf-8">
 <!--no-analytics-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/svg+xml" href="../icon.svg">
 <title>Remote Designer (beta) | Easy BACnet</title>
 <meta name="description" content="Design an Easy BACnet Custom Remote in your browser, then type its 12-character code into the app to download it.">
 <meta name="robots" content="noindex, nofollow">
@@ -208,7 +208,7 @@ footer.site { max-width:76rem; margin:0 auto; padding:1.5rem; color:var(--muted)
 <body>
 
 <header class="site">
-  <a class="home" href="index.html"><img src="icon.svg" alt="" width="26" height="26" style="border-radius:6px"><span>Easy BACnet</span></a>
+  <a class="home" href="../index.html"><img src="../icon.svg" alt="" width="26" height="26" style="border-radius:6px"><span>Easy BACnet</span></a>
   <span class="muted">&middot; Remote Designer</span> <span class="beta">BETA</span>
   <a class="getapp" href="%(play)s" rel="noopener">Get the app</a>
 </header>
@@ -331,11 +331,11 @@ footer.site { max-width:76rem; margin:0 auto; padding:1.5rem; color:var(--muted)
 
 <footer class="site">
   Easy BACnet Remote Designer is a beta. Remote codes and the remotes behind them are deleted 30 days after they were last saved.
-  See the <a href="privacy.html">privacy policy</a> and <a href="terms.html">terms</a>. Questions: <a href="support.html">support</a>.
+  See the <a href="../privacy.html">privacy policy</a> and <a href="../terms.html">terms</a>. Questions: <a href="../support.html">support</a>.
 </footer>
 
 <script>window.EB_REMOTE_API = "%(api)s";</script>
-<script type="module" src="js/remote-designer.js"></script>
+<script type="module" src="../js/remote-designer.js"></script>
 </body>
 </html>
 """
@@ -353,6 +353,7 @@ if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
 
     def _write(rel, text):
+        os.makedirs(os.path.dirname(os.path.join(here, rel)), exist_ok=True)
         with open(os.path.join(here, rel), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
     build(_write)
