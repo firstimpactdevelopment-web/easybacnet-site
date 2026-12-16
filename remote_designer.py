@@ -370,9 +370,229 @@ footer.site { max-width:76rem; margin:0 auto; padding:1.5rem; color:var(--muted)
 """
 
 
+# ---------------------------------------------------------------------------
+# Layout trials (Tim, 2026-12-16): the same designer engine in two other layouts.
+#   B  /beta/remote-designer-b  phone first: drag parts on, settings pop up beside the tile
+#   F  /beta/remote-designer-f  toolbox + layers | phone | inspector (Point / Look / Size)
+# js/remote-designer.js reads <body data-layout> and adapts; the element ids are shared.
+
+LAYOUT_CSS = r"""
+.layouts { display:inline-flex; gap:.3rem; margin-left:.6rem; font-family:"Manrope",sans-serif; font-weight:600; font-size:.8rem; }
+.layouts a { color:var(--muted); text-decoration:none; border:1px solid var(--line); border-radius:999px; padding:.12rem .6rem; }
+.layouts a:hover { border-color:var(--accent); color:var(--fg); }
+.layouts a.on { color:#14171a; background:var(--fg); border-color:var(--fg); }
+.intro.slim { max-width:88rem; }
+.intro.slim h1 { font-size:1.5rem; }
+.kindtag { font-family:"Manrope",sans-serif; font-weight:600; font-size:.72rem; color:var(--muted); border:1px solid var(--line);
+  border-radius:999px; padding:.05rem .5rem; margin-left:.2rem; vertical-align:middle; }
+.parts { display:flex; flex-direction:column; gap:.35rem; }
+.part { display:flex; align-items:center; gap:.55rem; font:inherit; font-size:.9rem; font-weight:600; color:var(--fg); background:var(--code);
+  border:1px solid var(--line); border-radius:10px; padding:.35rem .55rem; cursor:grab; touch-action:none; text-align:left; user-select:none; }
+.part:hover { border-color:var(--accent); }
+.part:active { cursor:grabbing; }
+.part svg { width:30px; height:30px; flex:none; color:#E6ECF2; pointer-events:none; }
+.part span { pointer-events:none; }
+.ghost { position:fixed; z-index:50; pointer-events:none; background:#1E262E; color:#E6ECF2; border:2px solid #5AA9F0; border-radius:10px;
+  padding:.5rem .9rem; font:700 12.5px Roboto,sans-serif; letter-spacing:.07em; text-transform:uppercase; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+.panel h2.cap, summary.cap { font-family:"IBM Plex Mono",monospace; font-size:.75rem; font-weight:600; text-transform:uppercase;
+  letter-spacing:.12em; color:var(--muted); margin:0 0 .6rem; }
+summary.cap { cursor:pointer; margin:0; }
+dialog.sitedlg { border:1px solid var(--line); border-radius:16px; background:var(--box); color:var(--fg); width:min(580px, 94vw);
+  padding:1.1rem 1.3rem 1.2rem; font-family:"Manrope",system-ui,sans-serif; }
+dialog.sitedlg::backdrop { background:rgba(0,0,0,.6); }
+dialog.sitedlg h2 { font-family:"Archivo",sans-serif; font-size:1.1rem; margin:0 0 .6rem; }
+dialog.sitedlg hr { border:0; border-top:1px solid var(--line); margin:1rem 0; }
+#ctlBody .sec + .sec { margin-top:.2rem; }
+
+/* ---- B: phone first ---- */
+.strip { max-width:88rem; margin:1rem auto 0; padding:0 1.5rem; }
+.strip .panel { margin:0; }
+.strip-in { display:grid; grid-template-columns:1.2fr .8fr 1.2fr auto; gap:.7rem; align-items:end; }
+.strip-more { display:flex; gap:.6rem; flex-wrap:wrap; align-items:flex-start; margin-top:.7rem; }
+.strip-more details.adv { margin:0; flex:1 1 20rem; }
+.strip-more .btn { flex:none; }
+.btn.big { padding:.68rem 1.2rem; font-size:1rem; white-space:nowrap; }
+.work-b { max-width:88rem; margin:0 auto; padding:1rem 1.5rem 3rem; display:grid;
+  grid-template-columns:180px 400px minmax(0,1fr); gap:1.4rem; align-items:start; }
+.work-b .palette { position:sticky; top:1rem; padding:.85rem; }
+.work-b .phonecol { position:static; }
+#ctlPanel.pop { position:relative; transition:margin-top .15s ease; max-width:34rem; }
+#ctlPanel.pop.pointing { border-color:var(--accent); box-shadow:0 12px 40px rgba(0,0,0,.35); }
+#ctlPanel.pop.pointing::before { content:""; position:absolute; left:-9px; top:34px; width:16px; height:16px; background:var(--box);
+  border-left:1px solid var(--accent); border-bottom:1px solid var(--accent); transform:rotate(45deg); }
+details.more { margin-top:.2rem; }
+@media (max-width:1099px) {
+  .work-b { grid-template-columns:400px minmax(0,1fr); }
+  .work-b .palette { grid-column:1 / -1; position:static; }
+  .work-b .parts { flex-direction:row; flex-wrap:wrap; }
+}
+@media (max-width:860px) {
+  .work-b { grid-template-columns:minmax(0,1fr); }
+  .strip-in { grid-template-columns:1fr 1fr; }
+  .strip-in .btn.big { grid-column:1 / -1; }
+}
+
+/* ---- F: toolbox and inspector ---- */
+.work-f { max-width:88rem; margin:0 auto; padding:1rem 1.5rem 3rem; display:grid;
+  grid-template-columns:200px 400px minmax(0,1fr); gap:1.2rem; align-items:start; }
+.work-f .leftcol .panel { padding:.8rem; }
+.layers { list-style:none; margin:0; padding:0; max-height:24rem; overflow:auto; }
+.layers button { display:grid; grid-template-columns:24px minmax(0,1fr); column-gap:.45rem; width:100%; text-align:left; background:none;
+  border:0; color:var(--fg); font:inherit; font-size:.85rem; line-height:1.25; padding:.3rem .35rem; border-radius:7px; cursor:pointer; }
+.layers button svg { width:24px; height:24px; grid-row:span 2; align-self:center; color:#E6ECF2; }
+.layers .ln { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600; }
+.layers .lp { font-family:"IBM Plex Mono",monospace; font-size:.7rem; color:var(--muted); }
+.layers button:hover { background:var(--code); }
+.layers button.on { background:color-mix(in srgb, var(--accent) 16%, transparent); box-shadow:inset 0 0 0 1px var(--accent); }
+.layers .none { color:var(--muted); font-size:.85rem; }
+.seg.tabs { display:flex; margin-bottom:.9rem; }
+.seg.tabs button { flex:1; }
+#ctlBody[data-tab="point"] .sec:not([data-sec="point"]),
+#ctlBody[data-tab="look"] .sec:not([data-sec="look"]),
+#ctlBody[data-tab="size"] .sec:not([data-sec="size"]) { display:none; }
+body.has-sel .remote-only { display:none; }
+@media (max-width:1000px) {
+  .work-f { grid-template-columns:400px minmax(0,1fr); }
+  .work-f .leftcol { grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+  .work-f .leftcol .panel { margin:0; }
+  .work-f .parts { flex-direction:row; flex-wrap:wrap; }
+}
+@media (max-width:860px) {
+  .work-f { grid-template-columns:minmax(0,1fr); }
+  .work-f .leftcol { grid-template-columns:1fr; }
+}
+"""
+
+_HEAD = PAGE[:PAGE.index("<body>")]
+_PHONE = PAGE[PAGE.index('  <div class="phonecol">'):PAGE.index('  <div class="side">')]
+_DIALOGS_FOOT = PAGE[PAGE.index('<dialog class="appdlg" id="dlgPoint">'):]
+_ADV = PAGE[PAGE.index('      <details id="advBox" class="adv">'):PAGE.index('      <details id="tplBox">')]
+_FILES = PAGE[PAGE.index('      <div class="btns">\n        <button class="btn" id="dlFile">'):PAGE.index('    </section>\n  </div>\n</main>')]
+
+
+def _header(on):
+    links = [("Classic", "remote-designer.html", "classic"), ("B: phone first", "remote-designer-b.html", "b"),
+             ("F: toolbox", "remote-designer-f.html", "f")]
+    sw = "".join('<a href="%s"%s>%s</a>' % (h, ' class="on"' if k == on else "", n) for n, h, k in links)
+    return ('<header class="site">\n'
+            '  <a class="home" href="../index.html"><img src="../icon.svg" alt="" width="26" height="26" style="border-radius:6px"><span>Easy BACnet</span></a>\n'
+            '  <span class="muted">&middot; Remote Designer</span> <span class="beta">BETA</span>\n'
+            '  <nav class="layouts" aria-label="Designer layouts">%s</nav>\n'
+            '  <a class="getapp" href="%%(play)s" rel="noopener">Get the app</a>\n'
+            '</header>\n') % sw
+
+
+_DEVICE_FIELDS = """        <label class="f">Remote name<input type="text" id="rName" maxlength="60" placeholder="Custom Remote"></label>
+        <label class="f">Device ID (instance)<input type="number" id="rDev" min="0" max="4194302" placeholder="e.g. 1001"></label>
+        <label class="f">Device name <small>(optional)</small><input type="text" id="rDevName" maxlength="80" placeholder="e.g. AHU-1"></label>
+"""
+_TEMPLATES = """<p class="help">Each template is a starting point. Check every point number against your device's points list before you use it.</p>
+        <div class="templates" id="templates"></div>"""
+
+PAGE_B = (_HEAD.replace("<title>Remote Designer (beta)", "<title>Remote Designer B (beta)").replace("</style>", LAYOUT_CSS + "</style>")
+          + '<body data-layout="b">\n\n' + _header("b") + """
+<section class="intro slim">
+  <h1>Design a remote on the phone itself</h1>
+  <p>Drag parts onto the phone. Tap any control and its settings open right beside it. When it looks right, get a code and type it into Easy BACnet: My Remotes &rarr; &#8942; &rarr; Get remote by code.</p>
+</section>
+
+<section class="strip">
+  <div class="panel">
+    <div class="strip-in">
+""" + _DEVICE_FIELDS + """        <button class="btn primary big" id="stripGet">Get remote code</button>
+    </div>
+    <div class="strip-more">
+""" + _ADV.replace('      <details id="advBox" class="adv">', '      <details id="advBox" class="adv">', 1) + """      <details id="tplBox" class="adv"><summary>Start from a template <small>rooftop unit, VAV, fan coil...</small></summary>
+        """ + _TEMPLATES + """
+      </details>
+      <button class="btn" id="openCodes">Files and saved codes</button>
+    </div>
+  </div>
+</section>
+
+<main class="work-b">
+  <aside class="panel palette">
+    <h2 class="cap">Drag onto the phone</h2>
+    <div class="parts" id="parts"></div>
+    <p class="help" style="margin:.6rem 0 0">Or click one to add it in the next free spot.</p>
+  </aside>
+""" + _PHONE + """  <div class="popcol">
+    <section class="panel pop" id="ctlPanel">
+      <h2><span id="ctlTitle">Controls</span></h2>
+      <div id="ctlBody"></div>
+    </section>
+  </div>
+</main>
+
+<dialog class="sitedlg" id="dlgCode">
+  <h2>Your remote code</h2>
+  <div id="codeArea"></div>
+  <p class="msg" id="codeMsg" role="status"></p>
+  <hr>
+  <h2>Files and saved codes</h2>
+  <p class="help">A remote file (.ebremote) also works with <b>Import remote</b> in the app.</p>
+""" + _FILES + """  <div class="btns" style="justify-content:flex-end;margin-top:1rem"><button class="btn" id="dlgCodeClose">Close</button></div>
+</dialog>
+
+""" + _DIALOGS_FOOT.replace('<body>', ''))
+
+PAGE_F = (_HEAD.replace("<title>Remote Designer (beta)", "<title>Remote Designer F (beta)").replace("</style>", LAYOUT_CSS + "</style>")
+          + '<body data-layout="f">\n\n' + _header("f") + """
+<section class="intro slim">
+  <h1>Design a remote: toolbox, phone, inspector</h1>
+  <p>Parts on the left, the phone in the middle, settings on the right. Click a control to inspect it; click an empty spot to see the remote's own settings and get its code.</p>
+</section>
+
+<main class="work-f">
+  <aside class="leftcol">
+    <section class="panel">
+      <h2 class="cap">Toolbox</h2>
+      <div class="parts" id="parts"></div>
+      <p class="help" style="margin:.6rem 0 0">Drag onto the phone, or click to add.</p>
+    </section>
+    <section class="panel">
+      <h2 class="cap">Layers</h2>
+      <ul class="layers" id="layers"></ul>
+    </section>
+    <section class="panel">
+      <details id="tplBox"><summary class="cap">Templates</summary>
+        """ + _TEMPLATES + """
+      </details>
+    </section>
+  </aside>
+""" + _PHONE + """  <div class="insp">
+    <section class="panel" id="ctlPanel">
+      <h2><span id="ctlTitle">Inspector</span></h2>
+      <div id="ctlBody"></div>
+    </section>
+    <section class="panel remote-only">
+      <h2>Remote</h2>
+      <p class="help">The app finds the device by its Device ID, so it must match the device on site.</p>
+      <div class="row">
+""" + _DEVICE_FIELDS + """      </div>
+""" + _ADV + """    </section>
+    <section class="panel remote-only">
+      <h2>Remote code</h2>
+      <div id="codeArea"></div>
+      <p class="msg" id="codeMsg" role="status"></p>
+    </section>
+    <section class="panel remote-only">
+      <h2>Files and saved codes</h2>
+      <p class="help">A remote file (.ebremote) also works with <b>Import remote</b> in the app.</p>
+""" + _FILES + """    </section>
+  </div>
+</main>
+
+""" + _DIALOGS_FOOT)
+
+PAGE_CLASSIC = PAGE.replace("</style>", LAYOUT_CSS + "</style>").replace(
+    PAGE[PAGE.index('<header class="site">'):PAGE.index('</header>') + len('</header>\n')], _header("classic"))
+
+
 def build(write):
-    """Writes the page; returns (sitemap paths, llms.txt lines). Beta: not in the sitemap."""
-    write(SLUG + ".html", PAGE.replace("%(play)s", PLAY).replace("%(api)s", API_PROD))
+    """Writes the pages; returns (sitemap paths, llms.txt lines). Beta: not in the sitemap."""
+    for slug, page in ((SLUG, PAGE_CLASSIC), (SLUG + "-b", PAGE_B), (SLUG + "-f", PAGE_F)):
+        write(slug + ".html", page.replace("%(play)s", PLAY).replace("%(api)s", API_PROD))
     return [], []
 
 
