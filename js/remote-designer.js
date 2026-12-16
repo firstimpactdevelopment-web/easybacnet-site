@@ -381,6 +381,8 @@ function fillDeviceForm() {
   $("rDevName").value = model.deviceName;
   $("rIp").value = model.deviceIp;
   $("rPort").value = model.devicePort || 47808;
+  // Advanced (IP/port) stays folded unless this remote uses it.
+  $("advBox").open = !!model.deviceIp || (model.devicePort || 47808) !== 47808;
   checkDevice();
 }
 const ipOk = (s) => s === "" || /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(s) && s.split(".").every((o) => +o <= 255);
@@ -388,6 +390,7 @@ function checkDevice() {
   const d = num($("rDev").value);
   $("rDev").classList.toggle("bad", $("rDev").value !== "" && !(Number.isInteger(d) && d >= 0 && d < MAX_INSTANCE));
   $("rIp").classList.toggle("bad", !ipOk($("rIp").value.trim()));
+  if (!ipOk($("rIp").value.trim())) $("advBox").open = true;
 }
 let devTimer;
 for (const id of ["rName", "rDev", "rDevName", "rIp", "rPort"]) {
@@ -508,11 +511,12 @@ function renderControlPanel() {
       <label class="f">Highest value <small>(optional)</small><input type="number" data-k="maxValue" data-num data-opt step="any" value="${plain(w.maxValue)}"></label>
     </div>` : ""}
     ${w.kind === "TOGGLE" ? `<div class="row">
-      <label class="f">"On" writes<input type="number" data-k="onValue" data-num step="1" value="${w.onValue}"></label>
-      <label class="f">"Off" writes<input type="number" data-k="offValue" data-num step="1" value="${w.offValue}"></label>
-    </div>` : ""}
+      <label class="f">Value sent for ON<input type="number" data-k="onValue" data-num step="1" value="${w.onValue}"></label>
+      <label class="f">Value sent for OFF<input type="number" data-k="offValue" data-num step="1" value="${w.offValue}"></label>
+    </div>
+    <p class="help">Most devices use 1 for On and 0 for Off. Only change these if the device's points list says so.</p>` : ""}
     ${w.kind === "BUTTON" ? `<div class="row"><label class="f">Value to send<input type="number" data-k="buttonValue" data-num step="any" value="${plain(w.buttonValue)}"></label></div>` : ""}
-    ${w.kind === "MULTISTATE" ? `<div class="row" style="grid-template-columns:1fr"><label class="f">State names <small>One state per line. The first line is state 1.</small><textarea data-k="states">${esc(w.states.join("\n"))}</textarea></label></div>` : ""}
+    ${w.kind === "MULTISTATE" ? statesEditor(w) : ""}
     ${w.kind === "INDICATOR" ? `<div class="row">
       <label class="f">Indicator style<select data-k="indicatorStyle">${opt(IND_STYLES, w.indicatorStyle)}</select></label>
       <label class="f">On at / above<input type="number" data-k="onThreshold" data-num step="any" value="${plain(w.onThreshold)}"></label>
@@ -540,8 +544,7 @@ function renderControlPanel() {
     el.addEventListener(ev, () => {
       const k = el.dataset.k;
       let v = el.type === "checkbox" ? el.checked : el.value;
-      if (k === "states") v = el.value.split("\n").map((s) => s.trim()).filter((s, i, a) => s || i < a.length - 1).slice(0, 256);
-      else if (el.dataset.num !== undefined) {
+      if (el.dataset.num !== undefined) {
         v = num(el.value);
         if (v === null && el.dataset.opt === undefined) { el.classList.add("bad"); return; }
         if (k === "objectInstance" && !(Number.isInteger(v) && v >= 0 && v < MAX_INSTANCE)) { el.classList.add("bad"); return; }
@@ -574,6 +577,7 @@ function renderControlPanel() {
       else commit();
     });
   });
+  wireStates(w, body);
   body.querySelectorAll("[data-seg] button").forEach((b) => b.onclick = () => { w.style = b.dataset.v; body.dataset.for = ""; commit(); });
   body.querySelectorAll("[data-mv]").forEach((b) => b.onclick = () => { const [dx, dy] = b.dataset.mv.split(",").map(Number); move(w, dx, dy); });
   $("delBtn").onclick = () => removeWidget(w);
@@ -582,6 +586,75 @@ function renderControlPanel() {
     const s = freeSlot(model.widgets, c.gw, c.gh); c.gx = s[0]; c.gy = s[1];
     model.widgets.push(c); selected = c.id; commit();
   };
+}
+
+// ---------------------------------------------------------------- multi-state names
+// The device reports 1, 2, 3...; each row names one of those numbers. Rows, not a text box.
+const MAX_STATES = 32;
+const STATE_PRESETS = [
+  ["Occupied", "Unoccupied", "Standby"],
+  ["Off", "On"],
+  ["Off", "On", "Auto"],
+  ["Auto", "Low", "Medium", "High"],
+  ["Off", "Low", "Medium", "High"],
+  ["Heat", "Cool", "Auto"],
+  ["Auto", "Heat", "Cool", "Fan only", "Off"],
+];
+function statesEditor(w) {
+  const n = w.states.length;
+  const rows = w.states.map((name, i) => `<div class="st">
+      <span class="stn" title="The device reports ${i + 1}">${i + 1}</span>
+      <input type="text" data-st="${i}" maxlength="40" value="${esc(name)}" placeholder="Name for ${i + 1}" aria-label="Name shown when the device reports ${i + 1}">
+      <span class="stb">
+        <button type="button" data-stmv="${i},-1" title="Move this name up" aria-label="Move up"${i === 0 ? " disabled" : ""}>&uarr;</button>
+        <button type="button" data-stmv="${i},1" title="Move this name down" aria-label="Move down"${i === n - 1 ? " disabled" : ""}>&darr;</button>
+        <button type="button" class="x" data-stdel="${i}" title="Remove this state" aria-label="Remove"${n <= 1 ? " disabled" : ""}>&times;</button>
+      </span></div>`).join("");
+  return `<div class="f states" style="margin-bottom:.7rem">
+    <span class="lbl">States</span>
+    <p class="help" style="margin:.1rem 0 .2rem">The device reports a number. Give each number the name people should see on the phone, like <b>Occupied</b> instead of <b>1</b>. Check the numbers against the device's points list.</p>
+    <div class="sthead"><span>Number</span><span>Name on the phone</span><span></span></div>
+    ${rows}
+    <button type="button" class="btn" id="stAdd"${n >= MAX_STATES ? " disabled" : ""}>+ Add state ${n + 1}</button>
+    <div class="presets"><span class="help">Quick fill:</span>${STATE_PRESETS.map((p, i) => `<button type="button" data-stpre="${i}">${esc(p.join(" / "))}</button>`).join("")}</div>
+  </div>`;
+}
+function wireStates(w, body) {
+  if (w.kind !== "MULTISTATE") return;
+  const rebuild = () => { body.dataset.for = ""; commit(); };
+  let typing;
+  body.querySelectorAll("[data-st]").forEach((el) => {
+    const i = +el.dataset.st;
+    el.addEventListener("input", () => { w.states[i] = el.value; clearTimeout(typing); typing = setTimeout(() => commit(), 500); render(); });
+    el.addEventListener("change", () => { if (!el.value.trim()) { w.states[i] = `State ${i + 1}`; el.value = w.states[i]; } else w.states[i] = el.value.trim(); commit(); });
+    el.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      const next = body.querySelector(`[data-st="${i + 1}"]`);
+      if (next) next.focus(); else body.querySelector("#stAdd")?.click();
+    });
+  });
+  body.querySelectorAll("[data-stmv]").forEach((b) => b.onclick = () => {
+    const [i, d] = b.dataset.stmv.split(",").map(Number), j = i + d;
+    if (j < 0 || j >= w.states.length) return;
+    [w.states[i], w.states[j]] = [w.states[j], w.states[i]];
+    rebuild();
+  });
+  body.querySelectorAll("[data-stdel]").forEach((b) => b.onclick = () => {
+    if (w.states.length <= 1) return;
+    w.states.splice(+b.dataset.stdel, 1);
+    rebuild();
+  });
+  const add = body.querySelector("#stAdd");
+  if (add) add.onclick = () => {
+    if (w.states.length >= MAX_STATES) return;
+    w.states.push(`State ${w.states.length + 1}`);
+    const at = w.states.length - 1;
+    rebuild();
+    const el = $("ctlBody").querySelector(`[data-st="${at}"]`);
+    if (el) { el.focus(); el.select(); }
+  };
+  body.querySelectorAll("[data-stpre]").forEach((b) => b.onclick = () => { w.states = STATE_PRESETS[+b.dataset.stpre].slice(); rebuild(); });
 }
 
 function refreshSwatches(w) {
