@@ -392,12 +392,14 @@ function renderQuickBar() {
 
 // Layout B: the strip's code button shows the code once there is one.
 function renderStripCode() {
-  const b = $("stripGet");
-  if (!b) return;
-  if (!lastCode) { b.textContent = "Get remote code"; b.classList.add("primary"); return; }
-  const changed = JSON.stringify(toLayoutJson()) !== lastCode.savedJson;
-  b.textContent = changed ? "Save changes to code" : "Code " + formatRemoteCode(lastCode.code);
-  b.classList.toggle("primary", changed);
+  // F also has a copy of the button at the bottom of the left column.
+  for (const b of [$("stripGet"), $("leftGet")]) {
+    if (!b) continue;
+    if (!lastCode) { b.textContent = "Get remote code"; b.classList.add("primary"); continue; }
+    const changed = JSON.stringify(toLayoutJson()) !== lastCode.savedJson;
+    b.textContent = changed ? "Save changes to code" : "Code " + formatRemoteCode(lastCode.code);
+    b.classList.toggle("primary", changed);
+  }
 }
 
 // ---------------------------------------------------------------- drag / select / try
@@ -705,13 +707,25 @@ function addPart(kind, at) {
 
 // Layout B: the code lives in a dialog opened from the top strip.
 if ($("stripGet")) {
+  if ($("leftGet")) $("leftGet").onclick = () => $("stripGet").click();
+  // F: the left column fills exactly the visible space below its top, so the code button sits at the bottom left.
+  const lc = document.querySelector(".work-f .leftcol");
+  if (lc) {
+    const fit = () => {
+      if (getComputedStyle(lc).position !== "sticky") { lc.style.height = ""; return; }
+      lc.style.height = Math.max(420, innerHeight - Math.max(lc.getBoundingClientRect().top, 64) - 12) + "px";
+    };
+    addEventListener("scroll", fit, { passive: true }); addEventListener("resize", fit); fit();
+  }
   $("stripGet").onclick = async () => {
-    $("dlgCode").showModal();
+    // B/B3 show the code in a dialog; F shows it in the inspector (nothing selected).
+    if ($("dlgCode")) $("dlgCode").showModal();
+    else { selected = null; render(); $("remotePanel")?.scrollIntoView({ block: "nearest" }); }
     if (!lastCode) await getCode();
     else if (JSON.stringify(toLayoutJson()) !== lastCode.savedJson) await saveChanges();
   };
-  $("dlgCodeClose").onclick = () => $("dlgCode").close();
-  $("openCodes").onclick = () => $("dlgCode").showModal();
+  if ($("dlgCodeClose")) $("dlgCodeClose").onclick = () => $("dlgCode").close();
+  if ($("openCodes")) $("openCodes").onclick = () => $("dlgCode").showModal();
 }
 
 // ---------------------------------------------------------------- control settings
@@ -736,7 +750,7 @@ function renderControlPanel() {
     }
     return;
   }
-  $("ctlTitle").innerHTML = `${esc(w.label || `${typeName(w.objectType)} ${w.objectInstance}`)} <small class="kindtag">${esc(KIND_SHORT[w.kind])}</small>`;
+  $("ctlTitle").innerHTML = `${LAYOUT === "f" ? `<svg class="tic" viewBox="0 0 40 40" aria-hidden="true">${ICONS[w.kind]}</svg>` : ""}<span class="tname">${esc(w.label || `${typeName(w.objectType)} ${w.objectInstance}`)}</span> <small class="kindtag">${esc(KIND_SHORT[w.kind])}</small>${LAYOUT === "f" ? ` <small class="kindtag mono">${esc(TYPE_SHORT[w.objectType] || w.objectType)} ${w.objectInstance}</small>` : ""}`;
   // Rebuilding the form while someone types in it would steal the cursor.
   if (body.dataset.for === w.id && body.contains(document.activeElement)) { refreshSwatches(w); return; }
   body.dataset.for = w.id;
@@ -761,7 +775,7 @@ function renderControlPanel() {
     `<button type="button" role="tab" data-tab="${v}" class="${inspTab === v ? "on" : ""}">${n}</button>`).join("")}</div>` : "";
   body.dataset.tab = LAYOUT === "f" ? inspTab : "";
   body.innerHTML = `${tabs}
-    <div class="sec" data-sec="point">
+    <div class="sec" data-sec="point">${LAYOUT === "f" ? `<h3 class="sech">Point</h3>` : ""}
     <div class="row">
       <label class="f">Control type<select data-k="kind">${opt(Object.keys(KINDS).map((k) => [k, KIND_SHORT[k]]), w.kind)}</select></label>
       <label class="f">${LAYOUT === "classic" ? "Rename control" : "Name on the phone"}<input type="text" data-k="label" maxlength="40" value="${esc(w.label)}"></label>
@@ -769,13 +783,14 @@ function renderControlPanel() {
     <div class="row">
       <label class="f">Object type<select data-k="objectType" data-num>${opt(TYPES.map(([t, n]) => [t, `${TYPE_SHORT[t]} — ${n}`]), w.objectType)}</select></label>
       <label class="f">Object instance<input type="number" data-k="objectInstance" data-num min="0" max="4194302" value="${w.objectInstance}"></label>
+      ${LAYOUT === "f" && writes ? `<label class="f" title="The app writes at priority 8 unless you change it. Use the priority your site's control sequence expects.">Write priority<select data-k="priority" data-num>${opt(Array.from({ length: 16 }, (_, i) => [i + 1, String(i + 1)]), w.priority)}</select></label>` : ""}
     </div>
-    ${LAYOUT === "classic" ? `<div class="row">
+    ${LAYOUT === "f" ? "" : LAYOUT === "classic" ? `<div class="row">
       <label class="f">Width<select data-k="gw" data-num>${opt(widths, w.gw)}</select></label>
       <label class="f">Height<select data-k="gh" data-num>${opt([[1, "1"], [2, "2"], [3, "3"]], w.gh)}</select></label>
       ${writes ? `<label class="f">Write priority<select data-k="priority" data-num>${opt(Array.from({ length: 16 }, (_, i) => [i + 1, String(i + 1)]), w.priority)}</select></label>` : ""}
     </div>` : writes ? `<div class="row"><label class="f">Write priority<select data-k="priority" data-num>${opt(Array.from({ length: 16 }, (_, i) => [i + 1, String(i + 1)]), w.priority)}</select></label></div>` : ""}
-    ${writes ? `<p class="help">The app writes at priority 8 unless you change it. Use the priority your site's control sequence expects.</p>` : ""}
+    ${writes ? `<p class="help">${LAYOUT === "f" ? "Priority 8 is the app's default. Use the priority your site's control sequence expects." : "The app writes at priority 8 unless you change it. Use the priority your site's control sequence expects."}</p>` : ""}
     ${w.kind === "SETPOINT" ? `<div class="row">
       <label class="f">Step size<input type="number" data-k="step" data-num step="any" min="0" value="${plain(w.step)}"></label>
       <label class="f">Lowest value <small>(optional)</small><input type="number" data-k="minValue" data-num data-opt step="any" value="${plain(w.minValue)}"></label>
@@ -789,7 +804,7 @@ function renderControlPanel() {
     ${w.kind === "BUTTON" ? `<div class="row"><label class="f">Value to send<input type="number" data-k="buttonValue" data-num step="any" value="${plain(w.buttonValue)}"></label></div>` : ""}
     ${w.kind === "MULTISTATE" ? statesEditor(w) : ""}
     </div>
-    <div class="sec" data-sec="look">
+    <div class="sec" data-sec="look">${LAYOUT === "f" ? `<h3 class="sech">Look</h3>` : ""}
     ${w.kind === "INDICATOR" ? `<div class="row">
       <label class="f">Indicator style<select data-k="indicatorStyle">${opt(IND_STYLES, w.indicatorStyle)}</select></label>
       <label class="f">On at / above<input type="number" data-k="onThreshold" data-num step="any" value="${plain(w.onThreshold)}"></label>
@@ -802,7 +817,7 @@ function renderControlPanel() {
       <label class="chk"><input type="checkbox" data-k="bigValue"${w.bigValue ? " checked" : ""}> Large value text</label>
     </div>
     </div>
-    ${LAYOUT === "classic" ? "" : LAYOUT === "f" ? `<div class="sec" data-sec="size">${sizeHtml}</div>`
+    ${LAYOUT === "classic" ? "" : LAYOUT === "f" ? `<div class="sec" data-sec="size"><h3 class="sech">Size and position</h3>${sizeHtml}</div>`
       : `<details class="adv more" id="moreBox"${moreOpen ? " open" : ""}><summary>Size and position</summary>${sizeHtml}</details>`}
     <div class="btns" style="margin-top:.4rem">
       ${LAYOUT === "classic" ? `<button class="btn" data-mv="-1,0" title="Move left">&larr;</button><button class="btn" data-mv="0,-1" title="Move up">&uarr;</button>
@@ -899,8 +914,9 @@ function statesEditor(w) {
     <p class="help" style="margin:.1rem 0 .2rem">The device reports a number. Give each number the name people should see on the phone, like <b>Occupied</b> instead of <b>1</b>. Check the numbers against the device's points list.</p>
     <div class="sthead"><span>Number</span><span>Name on the phone</span><span></span></div>
     ${rows}
-    <button type="button" class="btn" id="stAdd"${n >= MAX_STATES ? " disabled" : ""}>+ Add state ${n + 1}</button>
-    <div class="presets"><span class="help">Quick fill:</span>${STATE_PRESETS.map((p, i) => `<button type="button" data-stpre="${i}">${esc(p.join(" / "))}</button>`).join("")}</div>
+    ${LAYOUT === "f" ? `<div class="stfoot">` : ""}<button type="button" class="btn" id="stAdd"${n >= MAX_STATES ? " disabled" : ""}>+ Add state ${n + 1}</button>
+    ${LAYOUT === "f" ? `<select class="presel" data-stpresel aria-label="Quick fill the state names"><option value="">Quick fill the names&hellip;</option>${STATE_PRESETS.map((p, i) => `<option value="${i}">${esc(p.join(" / "))}</option>`).join("")}</select>`
+      : `<div class="presets"><span class="help">Quick fill:</span>${STATE_PRESETS.map((p, i) => `<button type="button" data-stpre="${i}">${esc(p.join(" / "))}</button>`).join("")}</div>`}${LAYOUT === "f" ? "</div>" : ""}
   </div>`;
 }
 function wireStates(w, body) {
@@ -939,6 +955,8 @@ function wireStates(w, body) {
     if (el) { el.focus(); el.select(); }
   };
   body.querySelectorAll("[data-stpre]").forEach((b) => b.onclick = () => { w.states = STATE_PRESETS[+b.dataset.stpre].slice(); rebuild(); });
+  const pre = body.querySelector("[data-stpresel]");
+  if (pre) pre.onchange = () => { if (pre.value !== "") { w.states = STATE_PRESETS[+pre.value].slice(); rebuild(); } };
 }
 
 function refreshSwatches(w) {
@@ -958,7 +976,7 @@ for (const [k, v] of Object.entries({ BLUE: "#5AA9F0", GREEN: "#66BB6A", AMBER: 
 // ---------------------------------------------------------------- remote code
 
 function readyProblem() {
-  if (model.deviceInstance == null) return LAYOUT === "classic" ? "Enter the Device ID first (step 1)." : (LAYOUT === "b" || LAYOUT === "b3" ? "Enter the Device ID first (top of the page)." : "Enter the Device ID first (above).");
+  if (model.deviceInstance == null) return LAYOUT === "classic" ? "Enter the Device ID first (step 1)." : (LAYOUT === "b" || LAYOUT === "b3" ? "Enter the Device ID first (top of the page)." : "Enter the Device ID first (top bar).");
   if (!ipOk(model.deviceIp)) return "The IP address isn't valid. Fix it or leave it blank.";
   if (!model.widgets.length) return "Add at least one control first.";
   return null;
@@ -1196,6 +1214,7 @@ $("templates").querySelectorAll("button").forEach((b) => b.onclick = () => {
   m.widgets = t.build();
   if (!m.name && t.name !== "Blank") m.name = t.name;
   load(m);
+  if (LAYOUT !== "classic") $("tplBox").open = false;
   setCtlMsg("Template loaded. Check each control's object type and instance against your device's points list.");
   render();
 });
