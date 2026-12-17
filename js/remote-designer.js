@@ -95,6 +95,17 @@ let selected = null;        // widget id
 let mode = "edit";          // edit | try
 let sim = {};               // "Try it" values by widget id
 let lastCode = null;        // { code, editKey, expires, savedJson }
+let savedJson = null;       // the remote as it was when Save was pressed (a code needs a saved remote)
+const isSaved = () => savedJson !== null && savedJson === JSON.stringify(toLayoutJson());
+/** Save: the person confirms the remote as it is now. Any edit after this needs a new Save. */
+function saveRemote() {
+  const p = readyProblem();
+  if (p) { setCodeMsg(p, "err"); return false; }
+  savedJson = JSON.stringify(toLayoutJson());
+  setCodeMsg("Saved. Now get the remote code.", "ok");
+  render();
+  return true;
+}
 
 /** The layout JSON the app reads (RemoteLayout.fromJson). */
 function toLayoutJson() {
@@ -414,7 +425,7 @@ function renderStripCode() {
   // F also has a copy of the button at the bottom of the left column.
   for (const b of [$("stripGet"), $("leftGet")]) {
     if (!b) continue;
-    if (!lastCode) { b.textContent = "Get remote code"; b.classList.add("primary"); continue; }
+    if (!lastCode) { b.textContent = isSaved() ? "Get remote code" : "Save remote"; b.classList.add("primary"); continue; }
     const changed = JSON.stringify(toLayoutJson()) !== lastCode.savedJson;
     b.textContent = changed ? "Save changes to code" : "Code " + formatRemoteCode(lastCode.code);
     b.classList.toggle("primary", changed);
@@ -766,7 +777,7 @@ if ($("stripGet")) {
     // B/B3 show the code in a dialog; F shows it in the inspector (nothing selected).
     if ($("dlgCode")) $("dlgCode").showModal();
     else { selected = null; render(); $("remotePanel")?.scrollIntoView({ block: "nearest" }); }
-    if (!lastCode) await getCode();
+    if (!lastCode) { if (isSaved()) await getCode(); else saveRemote(); }
     else if (JSON.stringify(toLayoutJson()) !== lastCode.savedJson) await saveChanges();
   };
   if ($("dlgCodeClose")) $("dlgCodeClose").onclick = () => $("dlgCode").close();
@@ -1082,6 +1093,7 @@ function setCodeMsg(text, kind = "") { $("codeMsg").textContent = text; $("codeM
 async function getCode() {
   const p = readyProblem();
   if (p) { setCodeMsg(p, "err"); return; }
+  if (!isSaved()) { setCodeMsg("Save the remote first, then get the code.", "err"); render(); return; }
   busy = true; renderCodeArea(); setCodeMsg("Making your code…");
   try {
     const layout = toLayoutJson();
@@ -1140,7 +1152,13 @@ function renderCodeArea() {
   if (!lastCode) {
     area.innerHTML = `<p class="help">Your remote is locked with the code before it leaves this page, so our server can't read it. Keep the code: anyone with it can download this remote for 30 days.</p>
       <div class="warnbox"><b>A code is a copy, not a live link.</b> The phone saves its own copy of the remote when the code is typed in. Changes you make here later do not show up on that phone by themselves.</div>
-      <div class="btns"><button class="btn primary" id="getCode"${busy ? " disabled" : ""}>Get remote code</button></div>`;
+      <ol class="steps2">
+        <li><button class="btn${isSaved() ? "" : " primary"}" id="saveRemote"${isSaved() || busy ? " disabled" : ""}>${isSaved() ? "&#10003; Saved" : "Save remote"}</button>
+          <span>${isSaved() ? "This is the version the code will give out." : "Saves the remote exactly as it looks now."}</span></li>
+        <li><button class="btn${isSaved() ? " primary" : ""}" id="getCode"${isSaved() && !busy ? "" : " disabled"}>Get remote code</button>
+          <span>${isSaved() ? "Makes the code for the saved remote." : "Save first."}</span></li>
+      </ol>`;
+    $("saveRemote").onclick = saveRemote;
     $("getCode").onclick = getCode;
     return;
   }
@@ -1177,7 +1195,7 @@ function renderCodeArea() {
     `The code works until ${fmtDate(lastCode.expires)}. ` +
     `It downloads a copy: if the remote is changed later, download it again with the same code.`, "Message");
   if ($("saveCode")) $("saveCode").onclick = saveChanges;
-  $("newCode").onclick = () => { lastCode = null; getCode(); };
+  $("newCode").onclick = () => { lastCode = null; if (isSaved()) getCode(); else render(); };
   $("delCode").onclick = () => deleteCode(lastCode);
 }
 
