@@ -892,9 +892,14 @@ PAGE_CLASSIC = PAGE.replace('      <details id="advBox" class="adv">', _GRID + '
 
 def build(write):
     """Writes the pages; returns (sitemap paths, llms.txt lines). Beta: not in the sitemap."""
+    # Version the script by its content, so a new page never runs an old cached script.
+    import hashlib, os
+    js = os.path.join(os.path.dirname(os.path.abspath(__file__)), "js", "remote-designer.js")
+    ver = hashlib.sha256(open(js, "rb").read()).hexdigest()[:10] if os.path.exists(js) else "1"
     pages = ((SLUG + "-classic", PAGE_CLASSIC), (SLUG + "-b", PAGE_B), (SLUG + "-b3", PAGE_B3), (SLUG + "-f", PAGE_F)) if TRIALS else ()
     for slug, page in ((SLUG, PAGE_F.replace("Remote Designer F (beta)", "Remote Designer (beta)")),) + pages:
-        write(slug + ".html", page.replace("%(play)s", PLAY).replace("%(api)s", API_PROD))
+        write(slug + ".html", page.replace("%(play)s", PLAY).replace("%(api)s", API_PROD)
+              .replace('src="../js/remote-designer.js"', 'src="../js/remote-designer.js?v=%s"' % ver))
     return [], []
 
 
