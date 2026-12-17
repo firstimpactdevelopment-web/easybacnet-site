@@ -57,6 +57,13 @@ TRAFFIC_FILE = os.path.join(HERE, "points_search_traffic.csv")
 INDEX_MIN_CLICKS = 1          # any click in the 90-day window keeps a page indexed
 INDEX_MIN_IMPRESSIONS = 10    # ...or this many impressions
 INDEX_MIN_POINTS = 20         # high-confidence lists also need this many objects
+# Tim's exceptions to the rule: new lists he chose to index from day one (no traffic data yet).
+# 2026-12-16 batch 15: niches that earn traffic (drives, ABB, gensets).
+INDEX_FORCE = {
+    "abb/ach550-e-clipse-bypass", "abb/fusionair-bacnet-smart-sensor", "abb/erh-ec-motor",
+    "schneider-electric/altivar-hvac-ath600", "eaton/h-max", "weg/cfw500",
+    "fuji-electric/frenic-hvac-aqua", "kuhse/kea-3x0-bacnet-gateway",
+}
 # Per-page "field quick reference" (points by job + commissioning checklist), hand-written
 # for the busiest lists: points_guides/<mfr>/<model>.json. Every ref is checked against the list.
 GUIDE_DIR = os.path.join(HERE, "points_guides")
@@ -182,6 +189,8 @@ def load_traffic():
 
 def indexable(m, traffic):
     """INDEX RULE: see TRAFFIC_FILE above."""
+    if m["manufacturer_slug"] + "/" + m["model_slug"] in INDEX_FORCE:
+        return True
     clicks, impressions = traffic.get(m["manufacturer_slug"] + "/" + m["model_slug"], (0, 0))
     if clicks >= INDEX_MIN_CLICKS or impressions >= INDEX_MIN_IMPRESSIONS:
         return True
