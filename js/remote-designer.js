@@ -52,7 +52,14 @@ const ACCENTS = [
   ["RED", "Red — stops equipment"], ["PURPLE", "Purple"], ["TEAL", "Teal"], ["ORANGE", "Orange"], ["PINK", "Pink"], ["SLATE", "Slate grey"],
 ];
 const LAMP_COLORS = ACCENTS.filter((a) => a[0] !== "DEFAULT");
-const STYLES = [["FILLED", "Filled"], ["OUTLINED", "Outlined"], ["BOLD", "Bold"]];
+/** Controls that show their value as text, so its colour can be picked. */
+const VALUE_KINDS = ["READOUT", "SETPOINT", "TOGGLE", "MULTISTATE"];
+/** Background picture: base64 characters kept at most (the phone takes up to 600 000). */
+const BG_MAX = 400_000;
+/** How long a code stays alive, the maker's pick (the server takes 7, 14 or 30). */
+const KEEP_DAYS = [7, 14, 30];
+let keepDays = 30;
+const STYLES = [["FILLED", "Filled"], ["OUTLINED", "Outlined"], ["BOLD", "Bold"], ["PLAIN", "Plain"]];
 const IND_STYLES = [["LAMP", "Lamp"], ["LED", "LED"], ["PILL", "Pill"], ["BAR", "Bar"], ["RING", "Ring"]];
 
 const $ = (id) => document.getElementById(id);
@@ -69,7 +76,7 @@ function newWidget(kind, type, inst, label) {
     id: uuid(), kind, label: label || "", objectType: type, objectInstance: inst, priority: 8,
     step: 1, onValue: 1, offValue: 0, buttonValue: 1, states: [], accent: "DEFAULT", style: "FILLED",
     bigValue: false, deviceInstance: -1, shape: "ROUNDED", icon: "", onThreshold: 0.5,
-    onColor: "GREEN", offColor: "RED", indicatorStyle: "LAMP", gx: 0, gy: 0, gw: 2, gh: 1,
+    onColor: "GREEN", offColor: "RED", indicatorStyle: "LAMP", stepButtons: true, valueColor: "", gx: 0, gy: 0, gw: 2, gh: 1,
   };
   if (kind === "MULTISTATE") { w.gw = 4; w.states = ["State 1", "State 2", "State 3"]; }
   if (kind === "RELEASE") { w.accent = "AMBER"; }
@@ -78,7 +85,7 @@ function newWidget(kind, type, inst, label) {
 }
 
 function blank() {
-  return { name: "", deviceInstance: null, deviceName: "", deviceIp: "", devicePort: 47808, widgets: [], id: uuid(), cols: 4, rows: 0 };
+  return { name: "", deviceInstance: null, deviceName: "", deviceIp: "", devicePort: 47808, widgets: [], id: uuid(), cols: 4, rows: 0, bg: "", bgDim: 40 };
 }
 /** Grid width on the phone (4 standard, up to 6). */
 const gridCols = () => (GRID_WIDTHS.includes(model.cols) ? model.cols : 4);
@@ -118,10 +125,13 @@ function toLayoutJson() {
       if (x.kind === "CONNECTION") { x.objectType = 8; x.objectInstance = model.deviceInstance ?? 0; }
       // The designer has no Lowest/Highest fields: never send limits nobody can see.
       delete x.minValue; delete x.maxValue;
+      if (x.stepButtons !== false) delete x.stepButtons;   // the app's default
+      if (!x.valueColor) delete x.valueColor;
       return x;
     }),
   };
-  if (model.rows) o.phoneRows = model.rows;   // designer only; the app ignores it
+  if (model.rows) o.phoneRows = model.rows;
+  if (model.bg) { o.background = model.bg; o.backgroundDim = model.bgDim; }   // designer only; the app ignores it
   return o;
 }
 
@@ -139,6 +149,8 @@ function fromLayoutJson(o) {
   m.devicePort = Number(o.devicePort) || 47808;
   // Older files and PC layouts have no phoneColumns: the phone shows them 4 wide.
   m.cols = GRID_WIDTHS.includes(o.phoneColumns) ? o.phoneColumns : 4;
+  m.bg = typeof o.background === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(o.background) && o.background.length <= BG_MAX ? o.background : "";
+  m.bgDim = Number.isInteger(o.backgroundDim) ? Math.max(0, Math.min(80, o.backgroundDim)) : 40;
   m.rows = Number.isInteger(o.phoneRows) && o.phoneRows >= 4 && o.phoneRows <= MAX_ROWS ? o.phoneRows : 0;
   for (const src of o.widgets.slice(0, MAX_ROWS * m.cols)) {
     const kind = KINDS[src.kind] ? src.kind : "READOUT";
@@ -146,6 +158,8 @@ function fromLayoutJson(o) {
     w.id = typeof w.id === "string" && w.id ? w.id : uuid();
     w.deviceInstance = -1;
     w.states = Array.isArray(w.states) ? w.states.map(String) : [];
+    w.stepButtons = w.stepButtons !== false;
+    w.valueColor = LAMP_COLORS.some(([v]) => v === w.valueColor) ? w.valueColor : "";
     m.widgets.push(w);
   }
   fitTo(m, m.cols);
@@ -242,18 +256,21 @@ function lampHtml(w, lit) {
 function tileInner(w) {
   const label = esc(w.label || `${typeName(w.objectType)} ${w.objectInstance}`);
   const v = sampleValue(w);
+  const vc = w.valueColor ? ` style="color:var(--a-${w.valueColor})"` : "";
   let body = "";
   switch (w.kind) {
     case "SETPOINT":
-      body = `<div class="sp"><span class="pm" data-act="minus">&minus;</span><span class="v">${esc(plain(v))}</span><span class="pm" data-act="plus">+</span></div>`;
+      body = w.stepButtons === false
+        ? `<div class="val"${vc} data-act="type">${esc(plain(v))}</div>`
+        : `<div class="sp"><span class="pm" data-act="minus">&minus;</span><span class="v"${vc}>${esc(plain(v))}</span><span class="pm" data-act="plus">+</span></div>`;
       break;
-    case "TOGGLE": body = `<div class="val">${v ? "On" : "Off"}</div>`; break;
+    case "TOGGLE": body = `<div class="val"${vc}>${v ? "On" : "Off"}</div>`; break;
     case "BUTTON": body = `<div class="val small">Tap to send</div>`; break;
     case "RELEASE": body = `<div class="val small">Tap to release</div>`; break;
-    case "MULTISTATE": body = `<div class="val">${esc(w.states[(v || 1) - 1] || `State ${v || 1}`)}</div>`; break;
+    case "MULTISTATE": body = `<div class="val"${vc}>${esc(w.states[(v || 1) - 1] || `State ${v || 1}`)}</div>`; break;
     case "INDICATOR": case "CONNECTION": body = lampHtml(w, !!v); break;
     default:
-      body = `<div class="val">${isBinary(w.objectType) ? "Active" : isMulti(w.objectType) ? "1" : "72.4"}</div>`;
+      body = `<div class="val"${vc}>${isBinary(w.objectType) ? "Active" : isMulti(w.objectType) ? "1" : "72.4"}</div>`;
   }
   return `<div class="lbl">${label}</div>${body}`;
 }
@@ -284,6 +301,10 @@ function render() {
   const used = model.widgets.reduce((m, w) => Math.max(m, w.gy + w.gh), 0);
   const rows = mode === "edit" ? shownRows() : used;
   grid.style.setProperty("--cols", gridCols());
+  const app2 = $("app");
+  app2.classList.toggle("hasbg", !!model.bg);
+  const d = (model.bgDim || 0) / 100;
+  app2.style.backgroundImage = model.bg ? `linear-gradient(rgba(0,0,0,${d}),rgba(0,0,0,${d})), url(data:image/jpeg;base64,${model.bg})` : "";
   grid.dataset.cols = gridCols();
   let html = "";
   if (mode === "edit") {
@@ -482,6 +503,14 @@ function tryTap(w, act) {
   const v = sampleValue(w);
   if (w.kind === "SETPOINT") {
     const step = w.step > 0 ? w.step : 1;
+    if (w.stepButtons === false) {
+      // Like the phone: no − / +, so a tap asks for the new value.
+      const t = prompt(`New value for ${w.label || "this setpoint"}`, plain(v));
+      if (t === null || num(t.replace(",", ".")) === null) return;
+      sim[w.id] = num(t.replace(",", "."));
+      render();
+      return;
+    }
     let n = v + (act === "minus" ? -step : act === "plus" ? step : 0);
     sim[w.id] = Math.round(n * 1000) / 1000;
   } else if (w.kind === "TOGGLE" || w.kind === "INDICATOR" || w.kind === "CONNECTION") sim[w.id] = !v;
@@ -568,6 +597,53 @@ function fillGridForm() {
   $("gridCols").value = String(gridCols());
   $("gridRows").value = String(model.rows || 0);
   $("gridNote").hidden = gridCols() === 4;
+  fillBgForm();
+}
+
+// ---------------------------------------------------------------- background picture
+
+function fillBgForm() {
+  if (!$("bgFile")) return;
+  const has = !!model.bg;
+  $("bgThumb").hidden = !has;
+  $("bgThumb").style.backgroundImage = has ? `url(data:image/jpeg;base64,${model.bg})` : "";
+  $("bgRemove").hidden = !has;
+  $("bgDimBox").hidden = !has;
+  $("bgNote").hidden = !has;
+  $("bgDim").value = String(model.bgDim ?? 40);
+}
+/** Shrink a picture to a phone-sized JPEG small enough to travel in a remote code. */
+async function pictureToBase64(file) {
+  const img = await createImageBitmap(file);
+  let scale = Math.min(1, 1080 / Math.min(img.width, img.height), 1920 / Math.max(img.width, img.height));
+  for (let tries = 0; tries < 8; tries++) {
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.width * scale));
+    c.height = Math.max(1, Math.round(img.height * scale));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    for (const q of [0.82, 0.7, 0.58]) {
+      const b64 = c.toDataURL("image/jpeg", q).split(",")[1] || "";
+      if (b64 && b64.length <= BG_MAX) return b64;
+    }
+    scale *= 0.75;
+  }
+  throw new Error("That picture is too big. Try a smaller one.");
+}
+if ($("bgFile")) {
+  $("bgFile").onchange = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    if (!/^image\//.test(f.type)) { flash("Choose a picture file (JPG or PNG)."); return; }
+    try {
+      model.bg = await pictureToBase64(f);
+      if (model.bgDim == null) model.bgDim = 40;
+      fillBgForm(); commit();
+    } catch (err) { flash(err.message || "Couldn't read that picture."); }
+  };
+  $("bgRemove").onclick = () => { model.bg = ""; fillBgForm(); commit(); };
+  $("bgDim").oninput = () => { model.bgDim = Math.max(0, Math.min(80, +$("bgDim").value || 0)); render(); };
+  $("bgDim").onchange = () => commit();
 }
 $("gridCols").onchange = () => {
   const n = +$("gridCols").value;
@@ -837,8 +913,10 @@ function renderControlPanel() {
       ${writes ? `<label class="f">Write priority<select data-k="priority" data-num>${opt(Array.from({ length: 16 }, (_, i) => [i + 1, String(i + 1)]), w.priority)}</select></label>` : ""}
     </div>` : writes ? `<div class="row"><label class="f">Write priority<select data-k="priority" data-num>${opt(Array.from({ length: 16 }, (_, i) => [i + 1, String(i + 1)]), w.priority)}</select></label></div>` : ""}
     ${w.kind === "SETPOINT" ? `<div class="row">
-      <label class="f">Step size<input type="number" data-k="step" data-num step="any" min="0" value="${plain(w.step)}"></label>
-    </div>` : ""}
+      <label class="chk"><input type="checkbox" data-k="stepButtons"${w.stepButtons !== false ? " checked" : ""}> Show &minus; and + buttons</label>
+      ${w.stepButtons !== false ? `<label class="f">Step size<input type="number" data-k="step" data-num step="any" min="0" value="${plain(w.step)}"></label>` : ""}
+    </div>
+    ${w.stepButtons === false ? `<p class="help">Without buttons, tapping the value on the phone opens a box to type the new value.</p>` : ""}` : ""}
     ${w.kind === "TOGGLE" ? `<div class="row">
       <label class="f">Value sent for ON<input type="number" data-k="onValue" data-num step="1" value="${w.onValue}"></label>
       <label class="f">Value sent for OFF<input type="number" data-k="offValue" data-num step="1" value="${w.offValue}"></label>
@@ -855,6 +933,7 @@ function renderControlPanel() {
     <div class="row"><div class="f"><span class="help" style="margin:0">${conn ? "Connected colour" : "On colour"}</span><div class="swatches" data-sw="onColor"></div></div>
       <div class="f"><span class="help" style="margin:0">${conn ? "No connection colour" : "Off colour"}</span><div class="swatches" data-sw="offColor"></div></div></div>` : ""}
     <div class="row" style="grid-template-columns:1fr"><div class="f"><span class="help" style="margin:0">Colour</span><div class="swatches" data-sw="accent"></div></div></div>
+    ${VALUE_KINDS.includes(w.kind) ? `<div class="row" style="grid-template-columns:1fr"><div class="f"><span class="help" style="margin:0">Value colour</span><div class="swatches" data-sw="valueColor"></div></div></div>` : ""}
     <div class="row">
       <div class="f"><span class="help" style="margin:0">Card style</span><div class="seg" data-seg="style">${STYLES.map(([v, n]) => `<button type="button" data-v="${v}" class="${w.style === v ? "on" : ""}">${n}</button>`).join("")}</div></div>
       <label class="chk"><input type="checkbox" data-k="bigValue"${w.bigValue ? " checked" : ""}> Large value text</label>
@@ -1040,11 +1119,14 @@ function wireStates(w, body) {
 function refreshSwatches(w) {
   $("ctlBody").querySelectorAll("[data-sw]").forEach((box) => {
     const key = box.dataset.sw;
-    const list = key === "accent" ? ACCENTS : LAMP_COLORS;
+    const isVal = key === "valueColor";
+    const list = isVal ? [["DEFAULT", "Normal"], ...LAMP_COLORS] : key === "accent" ? ACCENTS : LAMP_COLORS;
+    const cur = isVal ? (w.valueColor || "DEFAULT") : w[key];
     box.innerHTML = list.map(([v, n]) =>
-      `<button type="button" class="sw${w[key] === v ? " on" : ""}" data-v="${v}" title="${esc(n)}" aria-label="${esc(n)}"
-        style="background:${v === "DEFAULT" ? "linear-gradient(135deg,#5AA9F0 50%,#0B5CAD 50%)" : `var(--a-${v})`}"></button>`).join("");
-    box.querySelectorAll("button").forEach((b) => b.onclick = () => { w[key] = b.dataset.v; commit(); });
+      `<button type="button" class="sw${cur === v ? " on" : ""}" data-v="${v}" title="${esc(n)}" aria-label="${esc(n)}"
+        style="background:${v === "DEFAULT" ? (isVal ? "#ECEFF1" : "linear-gradient(135deg,#5AA9F0 50%,#0B5CAD 50%)") : `var(--a-${v})`}"></button>`).join("");
+    box.querySelectorAll("button").forEach((b) => b.onclick = () => {
+      w[key] = isVal && b.dataset.v === "DEFAULT" ? "" : b.dataset.v; commit(); });
   });
 }
 // Swatch colours come from the phone's palette variables.
@@ -1079,6 +1161,8 @@ function savedCodes() { try { return JSON.parse(localStorage.getItem(CODES_KEY) 
 function storeCode(rec) {
   const list = savedCodes().filter((c) => c.code !== rec.code && c.expires > Date.now());
   list.unshift(rec);
+  // Pictures are big: keep them only in the newest few, so the list still fits in the browser's storage.
+  list.forEach((c, i) => { if (i >= 3 && c.layout && c.layout.background) { delete c.layout.background; c.bgDropped = true; } });
   try { localStorage.setItem(CODES_KEY, JSON.stringify(list.slice(0, 30))); } catch {}
   renderRecent();
 }
@@ -1104,9 +1188,9 @@ async function getCode() {
       const keys = await deriveRemoteKeys(code);
       const blob = await sealRemote(layout, keys);
       try {
-        const j = await api("POST", "/api/remotes", { id: keys.id, writeHash, blob });
-        lastCode = { code, editKey, expires: j.expires, savedJson: JSON.stringify(layout), name: layout.name || "Custom Remote" };
-        storeCode({ code, editKey, expires: j.expires, name: lastCode.name, device: layout.deviceInstance, layout });
+        const j = await api("POST", "/api/remotes", { id: keys.id, writeHash, blob, days: keepDays });
+        lastCode = { code, editKey, expires: j.expires, days: keepDays, savedJson: JSON.stringify(layout), name: layout.name || "Custom Remote" };
+        storeCode({ code, editKey, expires: j.expires, days: keepDays, name: lastCode.name, device: layout.deviceInstance, layout });
         setCodeMsg("");
         return;
       } catch (e) { if (e.status !== 409) throw e; }
@@ -1124,9 +1208,10 @@ async function saveChanges() {
   try {
     const layout = toLayoutJson();
     const keys = await deriveRemoteKeys(lastCode.code);
-    const j = await api("PUT", "/api/remotes/" + keys.id, { blob: await sealRemote(layout, keys) }, { "X-Share-Key": lastCode.editKey });
+    const days = lastCode.days || 30;
+    const j = await api("PUT", "/api/remotes/" + keys.id, { blob: await sealRemote(layout, keys), days }, { "X-Share-Key": lastCode.editKey });
     lastCode = { ...lastCode, expires: j.expires, savedJson: JSON.stringify(layout), name: layout.name || "Custom Remote" };
-    storeCode({ code: lastCode.code, editKey: lastCode.editKey, expires: j.expires, name: lastCode.name, device: layout.deviceInstance, layout });
+    storeCode({ code: lastCode.code, editKey: lastCode.editKey, expires: j.expires, days, name: lastCode.name, device: layout.deviceInstance, layout });
     setCodeMsg("Saved. The same code now downloads the new version.", "ok");
   } catch (e) {
     if (e.status === 404) { dropCode(lastCode.code); lastCode = null; setCodeMsg("That code has expired or was deleted. Get a new code.", "err"); }
@@ -1150,7 +1235,8 @@ function renderCodeArea() {
   renderStripCode();
   const area = $("codeArea");
   if (!lastCode) {
-    area.innerHTML = `<p class="help">Your remote is locked with the code before it leaves this page, so our server can't read it. Keep the code: anyone with it can download this remote for 30 days.</p>
+    area.innerHTML = `<p class="help">Your remote is locked with the code before it leaves this page, so our server can't read it. Keep the code: anyone with it can download this remote until it expires.</p>
+      <label class="f keepf">Keep the code alive for<select id="keepDays">${KEEP_DAYS.map((d) => `<option value="${d}"${d === keepDays ? " selected" : ""}>${d} days</option>`).join("")}</select></label>
       <div class="warnbox"><b>A code is a copy, not a live link.</b> The phone saves its own copy of the remote when the code is typed in. Changes you make here later do not show up on that phone by themselves.</div>
       <ol class="steps2">
         <li><button class="btn${isSaved() ? "" : " primary"}" id="saveRemote"${isSaved() || busy ? " disabled" : ""}>${isSaved() ? "&#10003; Saved" : "Save remote"}</button>
@@ -1159,6 +1245,7 @@ function renderCodeArea() {
           <span>${isSaved() ? "Makes the code for the saved remote." : "Save first."}</span></li>
       </ol>`;
     $("saveRemote").onclick = saveRemote;
+    $("keepDays").onchange = (e) => { keepDays = Number(e.target.value) || 30; };
     $("getCode").onclick = getCode;
     return;
   }
@@ -1168,7 +1255,7 @@ function renderCodeArea() {
     <div class="codeout">
       <p class="help" style="margin:0 0 .4rem">Your remote code is</p>
       <div class="code" id="codeText">${pretty}</div>
-      <p class="exp">Kept on our server until <b>${fmtDate(lastCode.expires)}</b> (30 days), then deleted.</p>
+      <p class="exp">Kept on our server until <b>${fmtDate(lastCode.expires)}</b> (${lastCode.days || 30} days after the last save), then deleted.</p>
       <div class="btns" style="justify-content:center">
         <button class="btn" id="copyCode">Copy code</button>
         <button class="btn" id="copyMsg">Copy a message to send</button>

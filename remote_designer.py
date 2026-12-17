@@ -173,6 +173,12 @@ details.adv[open] > summary { margin-bottom:.5rem; }
 .app.editing .tile { touch-action:none; }
 .tile.OUTLINED { background:var(--bg); border-color:color-mix(in srgb, var(--acc) 60%, transparent); }
 .tile.BOLD { background:color-mix(in srgb, var(--acc) 16%, var(--bg)); border-color:color-mix(in srgb, var(--acc) 55%, transparent); }
+.tile.PLAIN { background:transparent; border-color:transparent; }
+.app.editing .tile.PLAIN { border-color:color-mix(in srgb, var(--outline) 70%, transparent); border-style:dashed; }
+.app.hasbg { background-size:cover; background-position:center; }
+.bgrow { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+.bgrow .bgthumb { width:44px; height:64px; border-radius:6px; background:#222 center/cover; border:1px solid var(--line, #2a3340); }
+.bgrow input[type=range] { width:120px; }
 .app.editing .tile { cursor:grab; }
 .tile.sel { box-shadow:0 0 0 2px var(--onsurface); }
 .tile.dragging { opacity:.35; }
@@ -249,7 +255,7 @@ footer.site { max-width:76rem; margin:0 auto; padding:1.5rem; color:var(--muted)
 
 <section class="intro">
   <h1>Design a Custom Remote, then send it to the app with a code</h1>
-  <p>Build the remote here the same way you would in the app. When it looks right, get a 12-character remote code and type it into Easy BACnet on the phone. The remote stays on our server for 30 days, so you can send the code to a technician and they can download it any time in that window.</p>
+  <p>Build the remote here the same way you would in the app. When it looks right, get a 12-character remote code and type it into Easy BACnet on the phone. The remote stays on our server for 7, 14 or 30 days (you pick), so you can send the code to a technician and they can download it any time in that window.</p>
   <ol class="steps">
     <li><b>1</b>Pick the device</li>
     <li><b>2</b>Add controls and arrange them</li>
@@ -322,7 +328,7 @@ footer.site { max-width:76rem; margin:0 auto; padding:1.5rem; color:var(--muted)
     <section class="panel">
       <h2><span class="n">3</span>Get your remote code</h2>
       <div id="codeArea">
-        <p class="help">Your remote is locked with the code before it leaves this page, so our server can't read it. Keep the code: anyone with it can download this remote for 30 days.</p>
+        <p class="help">Your remote is locked with the code before it leaves this page, so our server can't read it. Keep the code: anyone with it can download this remote until it expires.</p>
         <div class="btns"><button class="btn primary" id="getCode">Get remote code</button></div>
       </div>
       <p class="msg" id="codeMsg" role="status"></p>
@@ -369,7 +375,7 @@ footer.site { max-width:76rem; margin:0 auto; padding:1.5rem; color:var(--muted)
 </dialog>
 
 <footer class="site">
-  Easy BACnet Remote Designer is a beta. Remote codes and the remotes behind them are deleted 30 days after they were last saved.
+  Easy BACnet Remote Designer is a beta. Remote codes and the remotes behind them are deleted 7, 14 or 30 days (the maker's pick) after they were last saved.
   See the <a href="../privacy.html">privacy policy</a> and <a href="../terms.html">terms</a>. Questions: <a href="../support.html">support</a>.
 </footer>
 
@@ -514,7 +520,15 @@ _GRID = """      <div class="row gridsz">
       </div>
       <p class="help" id="gridNote" hidden>5 or 6 across needs Easy BACnet 1.6.0 or newer on the phone. Older versions squeeze the remote to 4 across.</p>
 """
-_ADV = _GRID + _ADV
+_BG = """      <div class="f"><span class="help" style="margin:0">Background picture <span class="muted">(optional)</span></span>
+        <div class="bgrow"><span class="bgthumb" id="bgThumb" hidden></span>
+          <label class="btn" style="cursor:pointer">Choose picture<input type="file" id="bgFile" accept="image/*" hidden></label>
+          <button type="button" class="btn" id="bgRemove" hidden>Remove</button>
+          <label class="f" id="bgDimBox" hidden style="flex-direction:row;align-items:center;gap:.4rem">Darken <input type="range" id="bgDim" min="0" max="80" step="5"></label></div>
+        <p class="help" id="bgNote" hidden>Pictures need Easy BACnet 1.6.0 or newer on the phone.</p>
+      </div>
+"""
+_ADV = _GRID + _BG + _ADV
 _FILES = PAGE[PAGE.index('      <div class="btns">\n        <button class="btn" id="dlFile">'):PAGE.index('    </section>\n  </div>\n</main>')]
 
 
