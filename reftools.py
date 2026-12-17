@@ -518,7 +518,8 @@ list for your equipment</a>.</p></div>
 
 def PL_COUNT():
     return sum(1 for p in PL.LASTMOD if p.startswith(PL.ROOT + "/") and p.count("/") == 2
-               and not p.endswith("index.html") and not p.endswith("-alarm-codes.html"))
+               and not p.endswith("index.html") and not p.endswith("-alarm-codes.html")
+               and not p.endswith("/which-carrier-list-do-i-have.html"))
 
 
 def build(write):

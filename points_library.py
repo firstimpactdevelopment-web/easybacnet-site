@@ -32,6 +32,7 @@ import shutil
 import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+import carrier_insights
 import device_remotes
 DATA_DIR = os.path.join(HERE, "points_data")
 BASE_URL = "https://easybacnet.com"
@@ -1790,9 +1791,9 @@ writable &mdash; with each object&rsquo;s type, instance number, name, engineeri
   <a class="btn" href="/bacnet-points-list-compare.html?list=%(rel)s">Compare with your scan</a>
   <a class="btn app" href="%(play_pdf)s" rel="noopener" target="_blank">Download Easy BACnet Mobile App <small>Google Play</small></a>
 </div>
-%(devremote)s<p class="count">Reference only, provided as-is: verify against %(mfr)s&rsquo;s current documentation and the live
+%(picker)s%(devremote)s<p class="count">Reference only, provided as-is: verify against %(mfr)s&rsquo;s current documentation and the live
 device before use. Not official %(mfr)s information. <a href="/terms.html#content">Terms of use</a>.</p>
-%(guide)s%(integ)s
+%(guide)s%(errata)s%(integ)s
 <h2 id="points">%(full)s BACnet objects</h2>
 <p class="count">Type: <abbr title="Analog Input">AI</abbr>, AO, AV, BI, BO, BV, MI/MO/MV (multi-state) &middot;
 Access: <span class="acc">Read</span> read-only, <span class="acc W">Write</span> writable,
@@ -1801,7 +1802,7 @@ Access: <span class="acc">Read</span> read-only, <span class="acc W">Write</span
 %(table)s
 <p class="fnone" id="pts-none" hidden>No points match these filters. <button type="button" class="linkbtn" data-reset>Clear filters</button></p>
 %(ids)s
-%(notes)s
+%(notes)s%(carsib)s
 <div class="callout"><p><strong>Check it against the live device.</strong> A points list tells you what the
 controller <em>can</em> expose; the unit in front of you may differ by firmware or installed options. This list is
 provided as-is for reference only and may contain mistakes &mdash; confirming it before you write,
@@ -1831,6 +1832,8 @@ Object names, instances and units are reproduced as published; descriptions are 
         "inferred": ('<p class="count"><strong>Note:</strong> the source document has no read/write column, so access '
                      'here is inferred from the object type (inputs read-only, values writable). Confirm on the live '
                      'controller before writing.</p>') if m.get("access_inferred") else "", "sib": sib_html, "srcline": source_line(m),
+        "picker": carrier_insights.picker_callout(m) if carrier_insights.is_carrier(m) else "",
+        "errata": carrier_insights.errata_html(m), "carsib": carrier_insights.siblings_html(m),
     }
 
     keywords = [model_title(m), "%s BACnet objects" % full_name(m),
@@ -1910,11 +1913,11 @@ Pick a model to see its full object table with types, instance numbers, units an
 and download it as CSV or EDE.</p>
 <div class="answer"><b>What&rsquo;s here</b><p>%(kinds)s. Each list is re-typed from %(name)s&rsquo;s own free
 documentation and links back to the original PDF.</p></div>
-<div class="tools"><input class="search" type="search" placeholder="Filter %(name)s models&hellip;"
+%(picker)s<div class="tools"><input class="search" type="search" placeholder="Filter %(name)s models&hellip;"
  aria-label="Filter models" data-filter="models"><span class="count" data-count-for="models">%(nm)d of %(nm)d shown</span></div>
 <ul class="grid" id="models">%(cards)s</ul>%(alarms)s
 %(gws)s
-""" % {"name": esc(name), "nm": len(models), "total": "{:,}".format(total), "alarms": alarm_section(alarm_sets),
+""" % {"name": esc(name), "nm": len(models), "total": "{:,}".format(total), "alarms": alarm_section(alarm_sets), "picker": carrier_insights.picker_callout() if mslug == carrier_insights.MFR else "",
        "gws": gateway_section(name, [g for g in gws if g["manufacturer_slug"] != mslug]),
        "kinds": esc("Covers " + ", ".join(k.lower() for k in kinds)) if kinds else "BACnet equipment",
        "cards": "".join(card(m) for m in models)}
@@ -2189,6 +2192,7 @@ def build(write):
         m["_index"] = indexable(m, traffic)
     LASTMOD.clear()
     NOINDEX_PATHS.clear()
+    carrier_insights.prepare(models)
     groups = by_manufacturer(models)
     seen = {}
     for m in models:
@@ -2245,6 +2249,7 @@ def build(write):
                 NOINDEX_PATHS.append(mfr_path(bslug))
                 LASTMOD[mfr_path(bslug)] = max(newest(gws), HUB_NOINDEX_SINCE)
                 hubs_noindex += 1
+    carrier_insights.build(write, paths, LASTMOD, datetime.date.today().isoformat())
     cats = group_by_category(models)
     for c, ms in cats:
         write(cat_path(c[0]), cat_page(c, ms, cats))
