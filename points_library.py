@@ -63,6 +63,7 @@ INDEX_FORCE = {
     "abb/ach550-e-clipse-bypass", "abb/fusionair-bacnet-smart-sensor", "abb/erh-ec-motor",
     "schneider-electric/altivar-hvac-ath600", "eaton/h-max", "weg/cfw500",
     "fuji-electric/frenic-hvac-aqua", "kuhse/kea-3x0-bacnet-gateway",
+    "danfoss/vlt-drivemotor-fcp-106-fcm-106", "yaskawa/z1000u", "mitsubishi-electric/fr-f700-na",
 }
 # Per-page "field quick reference" (points by job + commissioning checklist), hand-written
 # for the busiest lists: points_guides/<mfr>/<model>.json. Every ref is checked against the list.

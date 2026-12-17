@@ -1,0 +1,781 @@
+{
+  "manufacturer": "Mitsubishi Electric",
+  "manufacturer_slug": "mitsubishi-electric",
+  "model": "FR-F700-NA inverter (BACnet MS/TP)",
+  "model_slug": "fr-f700-na",
+  "aliases": [
+    "FR-F700-NA",
+    "FR-F700 NA",
+    "FR-F720-NA",
+    "FR-F740-NA",
+    "FR-F720",
+    "FR-F740",
+    "FR-F700 BACnet",
+    "IB(NA)-0600217ENG"
+  ],
+  "equipment_type": "Variable frequency drive (fan and pump inverter)",
+  "applies_to": "Mitsubishi FR-F720-00046 to 04750-NA and FR-F740-00023 to 12120-NA fan and pump inverters using BACnet MS/TP on the RS-485 terminals.",
+  "summary": "The North American FR-F700-NA runs BACnet MS/TP on its RS-485 terminals when Pr.549 = 2. Its object list is the older, shorter version of the FR-F800 list: terminal I/O, monitors, the Speed scale frequency command, network PID values, run/stop, direction and fault reset, plus a mailbox pair for reaching other registers. The drive is a BACnet Application Specific Controller and always runs as an MS/TP master.",
+  "bacnet_transport": [
+    "BACnet MS/TP"
+  ],
+  "firmware": null,
+  "default_device_instance": 0,
+  "access_inferred": false,
+  "notes": [
+    "The European FR-F700 EC manual (art. 166461) has no BACnet section; BACnet is in the NA version.",
+    "The manual marks every BACnet-related parameter (Pr.549, Pr.390, Pr.726-Pr.729 and others) as depending on the date the drive was built; older units may lack BACnet. Check the serial number per the manual.",
+    "BO 0-6 only drive their terminals when that terminal's function (Pr.190-Pr.196) is 82 or 182; AO 0/1 need Pr.54 = 85 / Pr.158 = 86.",
+    "BV 305 JOG, BV 307 STOP, BV 308 RES and BV 309 CS do nothing at the factory setting; reassign those signals with Pr.185, Pr.186, Pr.188 and Pr.189.",
+    "AV 398/399 mailbox: write a register number to AV 398, then read or write AV 399 (for example 41000 + parameter number).",
+    "Source is an Internet Archive copy; Mitsubishi's own download link for this manual was not reachable."
+  ],
+  "integration": {
+    "summary": "Set Pr.549 = 2 (BACnet MS/TP), the node number in Pr.331, the baud rate in Pr.332 and the device instance in Pr.728/Pr.729, and set Pr.390 as the 100 % frequency. With the drive in Network operation mode and NET as command and speed source, write AV 300 Speed scale and BV 400 Run/Stop, and read BV 0, AV 1, AV 2 and BV 99.",
+    "minimum_points": [
+      {
+        "ref": "BV 400",
+        "name": "Run/Stop",
+        "why": "Start/stop command (1 = start)"
+      },
+      {
+        "ref": "AV 300",
+        "name": "Speed scale",
+        "why": "Frequency command, % of Pr.390"
+      },
+      {
+        "ref": "BV 402",
+        "name": "Fault reset",
+        "why": "Clears the fault output"
+      },
+      {
+        "ref": "BV 0",
+        "name": "Inverter running",
+        "why": "Running status"
+      },
+      {
+        "ref": "BV 11",
+        "name": "Inverter operation ready",
+        "why": "Drive ready to run"
+      },
+      {
+        "ref": "AV 1",
+        "name": "Output frequency",
+        "why": "Output frequency, Hz"
+      },
+      {
+        "ref": "AV 2",
+        "name": "Output current",
+        "why": "Motor amps"
+      },
+      {
+        "ref": "AV 14",
+        "name": "Output power",
+        "why": "Output power, kW"
+      },
+      {
+        "ref": "BV 99",
+        "name": "Fault output",
+        "why": "Any active drive fault"
+      },
+      {
+        "ref": "AV 200",
+        "name": "Alarm history 1",
+        "why": "Latest fault record"
+      }
+    ],
+    "enable": "The manual says AV 300-312 and BV 400/401 can be written at any time but are only applied when the communication speed command source is NET. Command source and operation mode are set with Pr.338, Pr.339, Pr.340, Pr.550 and Pr.551 (manual p.203-204). The start command is written after Speed scale is applied.",
+    "heartbeat": "The BACnet section gives no BACnet-specific communication-loss timeout. It lists Pr.336 RS-485 communication check time interval and Pr.502 among related parameters, but does not say how they act under BACnet; test before relying on them.",
+    "remote_sensors": "AV 311 PID measured value CMD lets the BMS write the PID feedback (and AV 310 the setpoint) when Pr.128 = 60 or 61; AV 312 writes the deviation when Pr.128 = 50 or 51.",
+    "setup": [
+      "Pr.549 = 2 selects BACnet MS/TP; Pr.331 is the node number 0-127; Pr.332 is the baud rate x 100 (96, 192, 384 or 768).",
+      "Pr.726 Auto Baudrate/Max Master: bit 7 turns on auto baud, bits 0-6 are Max Master. The default 255 means auto baud on and Max Master 127. Pr.727 Max Info Frames, default 1.",
+      "Device instance = Pr.728 (upper 3 digits) and Pr.729 (lower 4 digits), 0 to 4194302, default 0.",
+      "MS/TP is fixed at 8 data bits, no parity, 1 stop bit; RS-485 terminals only (not the PU connector).",
+      "The drive has local bias resistors only, so at least one node on the segment must provide network bias (the manual shows two 510 ohm resistors).",
+      "Pr.52 = 81 shows BACnet reception status on the keypad."
+    ],
+    "gotchas": [
+      "The set frequency changes only when AV 300 is written, not when Pr.390 changes; it is held in RAM.",
+      "Auto baud rate writes the detected speed to Pr.332 in EEPROM regardless of Pr.342.",
+      "The drive does not transmit during auto baud recognition and cannot finish it unless traffic is on the bus.",
+      "Jog, automatic restart after power failure, start self-holding and reset cannot be controlled from the network at factory settings."
+    ]
+  },
+  "source": {
+    "title": "FR-F700-NA Inverter Instruction Manual, 4.19.8 BACnet MS/TP protocol",
+    "doc_number": "IB(NA)-0600217ENG-G",
+    "revision_date": "2010-07",
+    "url": "https://archive.org/download/manualsonline-id-f2797614-ffe4-4818-8cb7-2a5d7ce7bcd2/f2797614-ffe4-4818-8cb7-2a5d7ce7bcd2.pdf",
+    "unofficial": true,
+    "host": "archive.org (Internet Archive, ManualsOnline copy)"
+  },
+  "points": [
+    {
+      "type": "AI",
+      "instance": 0,
+      "name": "Terminal 1",
+      "description": "Terminal 1 input level (range per Pr.73/Pr.267)",
+      "units": "%",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AI",
+      "instance": 1,
+      "name": "Terminal 2",
+      "description": "Terminal 2 input level (range per Pr.73/Pr.267)",
+      "units": "%",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AI",
+      "instance": 2,
+      "name": "Terminal 4",
+      "description": "Terminal 4 input level (range per Pr.73/Pr.267)",
+      "units": "%",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 0,
+      "name": "Terminal CA",
+      "description": "Terminal CA output, 0-100 % (needs Pr.54 = 85)",
+      "units": "%",
+      "access": "C",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 1,
+      "name": "Terminal AM",
+      "description": "Terminal AM output, 0-100 % (needs Pr.158 = 86)",
+      "units": "%",
+      "access": "C",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 1,
+      "name": "Output frequency",
+      "description": "Output frequency monitor",
+      "units": "Hz",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 2,
+      "name": "Output current",
+      "description": "Output current monitor",
+      "units": "A",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 3,
+      "name": "Output voltage",
+      "description": "Output voltage monitor",
+      "units": "V",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 6,
+      "name": "Running speed",
+      "description": "Running speed monitor",
+      "units": "rpm",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 8,
+      "name": "Converter output voltage",
+      "description": "DC bus (converter output) voltage",
+      "units": "V",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 14,
+      "name": "Output power",
+      "description": "Output power monitor",
+      "units": "kW",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 17,
+      "name": "Load meter",
+      "description": "Load meter monitor",
+      "units": "%",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 20,
+      "name": "Cumulative energization time",
+      "description": "Hours powered",
+      "units": "h",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 23,
+      "name": "Actual operation time",
+      "description": "Hours running",
+      "units": "h",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 25,
+      "name": "Cumulative power",
+      "description": "Energy used",
+      "units": "kWh",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 52,
+      "name": "PID set point",
+      "description": "PID setpoint monitor",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 54,
+      "name": "PID deviation",
+      "description": "PID deviation monitor",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 67,
+      "name": "PID measured value 2",
+      "description": "PID measured value 2 monitor",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 200,
+      "name": "Alarm history 1",
+      "description": "Latest fault",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 201,
+      "name": "Alarm history 2",
+      "description": "Second-last fault",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 202,
+      "name": "Alarm history 3",
+      "description": "Third-last fault",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 203,
+      "name": "Alarm history 4",
+      "description": "Fourth-last fault",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 300,
+      "name": "Speed scale",
+      "description": "Frequency command, 0-100 % of Pr.390",
+      "units": "%",
+      "access": "C",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 310,
+      "name": "PID set point CMD",
+      "description": "PID setpoint from the network (Pr.128 = 60/61)",
+      "units": "",
+      "access": "C",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 311,
+      "name": "PID measured value CMD",
+      "description": "PID feedback from the network (Pr.128 = 60/61)",
+      "units": "",
+      "access": "C",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 312,
+      "name": "PID deviation CMD",
+      "description": "PID deviation from the network (Pr.128 = 50/51)",
+      "units": "%",
+      "access": "C",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 398,
+      "name": "Mailbox parameter",
+      "description": "Register number for indirect access",
+      "units": "",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 399,
+      "name": "Mailbox value",
+      "description": "Value of the register in AV 398",
+      "units": "",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 10007,
+      "name": "Acceleration time",
+      "description": "Pr.7 acceleration time",
+      "units": "s",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 10008,
+      "name": "Deceleration time",
+      "description": "Pr.8 deceleration time",
+      "units": "s",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "BI",
+      "instance": 0,
+      "name": "Terminal STF",
+      "description": "Input terminal STF state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 1,
+      "name": "Terminal STR",
+      "description": "Input terminal STR state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 2,
+      "name": "Terminal AU",
+      "description": "Input terminal AU state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 3,
+      "name": "Terminal RT",
+      "description": "Input terminal RT state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 4,
+      "name": "Terminal RL",
+      "description": "Input terminal RL state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 5,
+      "name": "Terminal RM",
+      "description": "Input terminal RM state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 6,
+      "name": "Terminal RH",
+      "description": "Input terminal RH state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 7,
+      "name": "Terminal JOG",
+      "description": "Input terminal JOG state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 8,
+      "name": "Terminal MRS",
+      "description": "Input terminal MRS state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 9,
+      "name": "Terminal STOP",
+      "description": "Input terminal STOP state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 10,
+      "name": "Terminal RES",
+      "description": "Input terminal RES state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 11,
+      "name": "Terminal CS",
+      "description": "Input terminal CS state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 100,
+      "name": "Terminal RUN",
+      "description": "Output terminal RUN state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 101,
+      "name": "Terminal SU",
+      "description": "Output terminal SU state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 102,
+      "name": "Terminal IPF",
+      "description": "Output terminal IPF state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 103,
+      "name": "Terminal OL",
+      "description": "Output terminal OL state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 104,
+      "name": "Terminal FU",
+      "description": "Output terminal FU state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 105,
+      "name": "Terminal ABC1",
+      "description": "Output terminal ABC1 state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BI",
+      "instance": 106,
+      "name": "Terminal ABC2",
+      "description": "Output terminal ABC2 state",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BO",
+      "instance": 0,
+      "name": "Terminal RUN CMD",
+      "description": "Drives terminal RUN (needs Pr.190 = 82 or 182)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BO",
+      "instance": 1,
+      "name": "Terminal SU CMD",
+      "description": "Drives terminal SU (needs Pr.191 = 82 or 182)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BO",
+      "instance": 2,
+      "name": "Terminal IPF CMD",
+      "description": "Drives terminal IPF (needs Pr.192 = 82 or 182)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BO",
+      "instance": 3,
+      "name": "Terminal OL CMD",
+      "description": "Drives terminal OL (needs Pr.193 = 82 or 182)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BO",
+      "instance": 4,
+      "name": "Terminal FU CMD",
+      "description": "Drives terminal FU (needs Pr.194 = 82 or 182)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BO",
+      "instance": 5,
+      "name": "Terminal ABC1 CMD",
+      "description": "Drives terminal ABC1 (needs Pr.195 = 82 or 182)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BO",
+      "instance": 6,
+      "name": "Terminal ABC2 CMD",
+      "description": "Drives terminal ABC2 (needs Pr.196 = 82 or 182)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 0,
+      "name": "Inverter running",
+      "description": "Running (RUN signal)",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 11,
+      "name": "Inverter operation ready",
+      "description": "Ready to run (RY signal)",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 98,
+      "name": "Alarm output",
+      "description": "Alarm output (LF signal)",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 99,
+      "name": "Fault output",
+      "description": "Fault output (ALM signal)",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 200,
+      "name": "Inverter running reverse",
+      "description": "Running in reverse",
+      "units": "",
+      "access": "R",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 300,
+      "name": "Control input instruction AU",
+      "description": "Turns on the signal assigned to terminal AU (Pr.184)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 301,
+      "name": "Control input instruction RT",
+      "description": "Turns on the signal assigned to terminal RT (Pr.183)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 302,
+      "name": "Control input instruction RL",
+      "description": "Turns on the signal assigned to terminal RL (Pr.180)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 303,
+      "name": "Control input instruction RM",
+      "description": "Turns on the signal assigned to terminal RM (Pr.181)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 304,
+      "name": "Control input instruction RH",
+      "description": "Turns on the signal assigned to terminal RH (Pr.182)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 305,
+      "name": "Control input instruction JOG",
+      "description": "Turns on the signal assigned to terminal JOG (Pr.185)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 306,
+      "name": "Control input instruction MRS",
+      "description": "Turns on the signal assigned to terminal MRS (Pr.187)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 307,
+      "name": "Control input instruction STOP",
+      "description": "Turns on the signal assigned to terminal STOP (Pr.188)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 308,
+      "name": "Control input instruction RES",
+      "description": "Turns on the signal assigned to terminal RES (Pr.189)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 309,
+      "name": "Control input instruction CS",
+      "description": "Turns on the signal assigned to terminal CS (Pr.186)",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    },
+    {
+      "type": "BV",
+      "instance": 400,
+      "name": "Run/Stop",
+      "description": "Start/stop command",
+      "units": "",
+      "access": "C",
+      "states": "1=Run, 0=Stop"
+    },
+    {
+      "type": "BV",
+      "instance": 401,
+      "name": "Forward/Reverse",
+      "description": "Rotation direction",
+      "units": "",
+      "access": "C",
+      "states": "1=Reverse, 0=Forward"
+    },
+    {
+      "type": "BV",
+      "instance": 402,
+      "name": "Fault reset",
+      "description": "Clears the fault output",
+      "units": "",
+      "access": "C",
+      "states": "1=Active, 0=Inactive"
+    }
+  ]
+}
