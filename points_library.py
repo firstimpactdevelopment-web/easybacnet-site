@@ -634,6 +634,7 @@ strong{color:#fff}
 .unoff:hover::after,.unoff:focus::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + .45rem);z-index:30;width:min(320px,calc(100vw - 3rem));white-space:normal;text-transform:none;letter-spacing:0;font-family:Manrope,system-ui,sans-serif;font-size:.86rem;font-weight:500;line-height:1.45;color:var(--fg);background:var(--panel);border:1px solid rgba(255,99,71,.55);border-radius:9px;padding:.7rem .85rem;box-shadow:0 10px 28px rgba(0,0,0,.45)}
 .unoff:focus{outline:2px solid var(--accent);outline-offset:2px}
 .unofftag{color:#ffb4a8}
+.vnote{opacity:.75;font-weight:400}
 .answer{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:12px;padding:1.1rem 1.3rem;margin:1.4rem 0;max-width:78ch}
 .answer > b{display:block;font-family:"IBM Plex Mono",monospace;font-size:.7rem;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin-bottom:.4rem}
 .answer p:last-child{margin:0}
@@ -1377,6 +1378,33 @@ def source_line(m):
     return " &middot; ".join(bits)
 
 
+def versions_html(m):
+    """Optional m["versions"]: other revisions of this list's source document.
+    Each entry: title, doc_number, revision_date, url (null when not posted online), changes (own words)."""
+    vs = [v for v in m.get("versions") or [] if v.get("title") and v.get("changes")]
+    if not vs:
+        return ""
+    items = []
+    for v in vs:
+        bits = [esc(v["title"])]
+        if v.get("doc_number"):
+            bits.append(esc(v["doc_number"]))
+        if v.get("revision_date"):
+            bits.append("rev. " + esc(v["revision_date"]))
+        head = " &middot; ".join(bits)
+        if v.get("url"):
+            head = '<a href="%s" rel="nofollow noopener" target="_blank">%s</a>' % (esc(v["url"]), head)
+        else:
+            head += ' <span class="vnote">(not posted online by %s as far as we know)</span>' % esc(m["manufacturer"])
+        items.append("<li><b>%s</b><br>%s</li>" % (head, esc(v["changes"])))
+    return ('<h2 id="versions">Other versions of this document</h2>'
+            '<p>%s has published this %s BACnet list in more than one version. The table on this page follows '
+            '<a href="%s" rel="nofollow noopener" target="_blank">%s</a>. Other versions we know of:</p>'
+            '<ul class="notes">%s</ul>'
+            '<p class="count">Check which version matches the firmware or program on your unit before mapping points.</p>'
+            % (esc(m["manufacturer"]), esc(m["model"]), esc(m["source"]["url"]), source_line(m), "".join(items)))
+
+
 def is_unofficial(m):
     """source.unofficial = true: the maker doesn't host the doc; we used a third-party copy
     (distributor, rep or manual site). source.host names that site."""
@@ -1749,6 +1777,8 @@ def model_page(m, siblings):
                   % (esc(s["url"]), source_line(m),
                      (' <span class="unofftag">(unofficial copy, hosted by %s)</span>'
                       % esc(unofficial_host(m))) if is_unofficial(m) else "")))
+    if m.get("versions"):
+        facts.append(("Other versions", '<a href="#versions">%d more &darr;</a>' % len(m["versions"])))
     facts_html = '<dl class="facts">%s</dl>' % "".join(
         "<div><dt>%s</dt><dd>%s</dd></div>" % (k, v) for k, v in facts)
 
@@ -1793,7 +1823,7 @@ writable &mdash; with each object&rsquo;s type, instance number, name, engineeri
 </div>
 %(picker)s%(devremote)s<p class="count">Reference only, provided as-is: verify against %(mfr)s&rsquo;s current documentation and the live
 device before use. Not official %(mfr)s information. <a href="/terms.html#content">Terms of use</a>.</p>
-%(guide)s%(errata)s%(integ)s
+%(versions)s%(guide)s%(errata)s%(integ)s
 <h2 id="points">%(full)s BACnet objects</h2>
 <p class="count">Type: <abbr title="Analog Input">AI</abbr>, AO, AV, BI, BO, BV, MI/MO/MV (multi-state) &middot;
 Access: <span class="acc">Read</span> read-only, <span class="acc W">Write</span> writable,
@@ -1828,7 +1858,7 @@ Object names, instances and units are reproduced as published; descriptions are 
         "calc": calc_callout(m), "also": crosslink_html(m), "rel": esc(m["manufacturer_slug"] + "/" + m["model_slug"]),
         "devremote": (device_remotes.button_html(m, m["_remote"]) if m.get("_remote") else ""),
         "base": base, "src": esc(s["url"]), "play_pdf": PLAY_URL % "pdf", "fbar": filter_bar(m), "table": points_table(m),
-        "notes": notes_html, "faq": faq_html, "integ": integration_html(m), "guide": guide_html(m), "ids": id_index(m),
+        "notes": notes_html, "faq": faq_html, "integ": integration_html(m), "versions": versions_html(m), "guide": guide_html(m), "ids": id_index(m),
         "inferred": ('<p class="count"><strong>Note:</strong> the source document has no read/write column, so access '
                      'here is inferred from the object type (inputs read-only, values writable). Confirm on the live '
                      'controller before writing.</p>') if m.get("access_inferred") else "", "sib": sib_html, "srcline": source_line(m),
