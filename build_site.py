@@ -522,7 +522,7 @@ def write(relpath, content):
         else:
             content = content.replace("<head>", "<head>" + snippet, 1)
     content = _clean_internal_urls(content)
-    if relpath.endswith(".html"):
+    if relpath.endswith(".html") and "<!--no-mobile-layout-->" not in content:
         content = mobile_layout.transform(content)   # phone layout: cards, long-list clipping, tap targets
     full = os.path.join(HERE, relpath)
     os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -5767,7 +5767,10 @@ def main(ping=False):
             out = re.sub(r'<meta name="google-site-verification"[^>]*>\n', "", out)
         return site_i18n.localize(out, lang, "index.html")
 
-    write("index.html", home_page("en"))
+    # English homepage: hand-built design in home_en.html (its own phone layout).
+    # de/es keep the generated page above until they are translated.
+    home_en = io.open(os.path.join(HERE, "home_en.html"), encoding="utf-8").read()
+    write("index.html", home_en.replace("{{HEADLINKS}}", site_i18n.head_links("index.html")))
     for lang in site_i18n.LANGS:
         if site_i18n.has(lang, "index.html"):
             write(site_i18n.path(lang, "index.html"), home_page(lang))
