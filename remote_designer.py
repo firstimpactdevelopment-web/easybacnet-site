@@ -161,7 +161,7 @@ details.adv[open] > summary { margin-bottom:.5rem; }
 .app .status .dot::before { content:"\25CF"; margin-right:6px; }
 .app .status .last { color:var(--variant); }
 .app .hint { margin:8px 12px 10px; padding:7px 12px; font-size:13.5px; color:var(--variant); border:1px solid var(--outline); border-radius:10px; }
-.grid { position:relative; margin:0 12px; display:grid; grid-template-columns:repeat(4, 1fr);
+.grid { position:relative; margin:0 12px; display:grid; grid-template-columns:repeat(var(--cols, 4), 1fr);
         grid-auto-rows:98px; gap:0; }
 .app.editing .grid { border-left:1px solid var(--outline); border-top:1px solid var(--outline); }
 .app.editing .grid .cell { border-right:1px solid var(--outline); border-bottom:1px solid var(--outline); }
@@ -188,6 +188,15 @@ details.adv[open] > summary { margin-bottom:.5rem; }
 .sp .v { font-size:24px; font-weight:700; flex:1; text-align:center; white-space:nowrap; overflow:hidden; }
 .tile.big .sp .v { font-size:30px; }
 .tile[data-w="1"] .sp .pm { width:26px; }
+/* 5 or 6 across: narrower cells, so tighter tiles (the app's control panels do the same) */
+.grid[data-cols="5"] .tile, .grid[data-cols="6"] .tile { padding:7px 5px; margin:3px; }
+.grid[data-cols="5"] .tile .lbl, .grid[data-cols="6"] .tile .lbl { font-size:9.5px; letter-spacing:.03em; }
+.grid[data-cols="5"] .tile .val, .grid[data-cols="6"] .tile .val { font-size:18px; }
+.grid[data-cols="5"] .tile .val.small, .grid[data-cols="6"] .tile .val.small { font-size:13px; }
+.grid[data-cols="5"] .sp, .grid[data-cols="6"] .sp { gap:2px; }
+.grid[data-cols="5"] .sp .pm, .grid[data-cols="6"] .sp .pm { width:22px; height:30px; font-size:16px; }
+.grid[data-cols="5"] .sp .v, .grid[data-cols="6"] .sp .v { font-size:17px; }
+.grid[data-cols="6"] .tile[data-w="1"] .sp .pm { width:15px; }
 .ind { display:flex; flex-direction:column; align-items:center; gap:2px; margin:auto 0 0; font-size:12px; }
 .lamp { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
 .lamp i { width:20px; height:20px; border-radius:50%; display:block; }
@@ -284,7 +293,7 @@ footer.site { max-width:76rem; margin:0 auto; padding:1.5rem; color:var(--muted)
       <h2><span class="n">1</span>Device</h2>
       <p class="help">The remote is for one BACnet device. The app finds it by its Device ID, so the ID must match the device on site.</p>
       <div class="row">
-        <label class="f">Remote name<input type="text" id="rName" maxlength="60" placeholder="Custom Remote"></label>
+        <label class="f">Remote Name<input type="text" id="rName" maxlength="60" required aria-required="true"></label>
         <label class="f">Device ID (instance)<input type="number" id="rDev" min="0" max="4194302" placeholder="e.g. 1001"></label>
       </div>
       <div class="row">
@@ -379,6 +388,31 @@ footer.site { max-width:76rem; margin:0 auto; padding:1.5rem; color:var(--muted)
 # js/remote-designer.js reads <body data-layout> and adapts; the element ids are shared.
 
 LAYOUT_CSS = r"""
+.warnbox { margin:.6rem 0; padding:.55rem .7rem; border:1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-left:4px solid var(--accent);
+  border-radius:8px; background:color-mix(in srgb, var(--accent) 7%, transparent); font-size:.8rem; line-height:1.45; }
+.warnbox.strong { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 16%, transparent); }
+/* Size and position: buttons + a map of the remote */
+.szrow { display:flex; align-items:center; gap:.6rem; margin-bottom:.55rem; }
+.szrow.top { align-items:flex-start; }
+.szl { flex:none; width:4.2rem; font-size:.74rem; font-weight:600; color:var(--muted); }
+.szseg { flex-wrap:nowrap; }
+.szseg button { min-width:2.1rem; padding:.3rem .5rem; font-variant-numeric:tabular-nums; }
+.szseg button:disabled { opacity:.3; cursor:not-allowed; }
+.szu { font-size:.72rem; color:var(--muted); white-space:nowrap; }
+.mmwrap .szu { white-space:normal; }
+.mmwrap { display:flex; flex-direction:column; gap:.3rem; flex:1; min-width:0; }
+.minimap { display:grid; grid-template-columns:repeat(var(--mc), 1fr); gap:3px; max-width:11.5rem; max-height:14rem; overflow:auto;
+  padding:5px; background:var(--code); border:1px solid var(--line); border-radius:9px; }
+.minimap .mc { aspect-ratio:1.55; padding:0; border:1px dashed var(--line); border-radius:3px; background:none; cursor:default; }
+.minimap .mc.free { cursor:pointer; }
+.minimap .mc.free:hover, .minimap .mc.free:focus-visible { background:color-mix(in srgb, var(--accent) 28%, transparent); border:1px solid var(--accent); outline:none; }
+.minimap .mc.oc { background:var(--line); border-color:transparent; }
+.minimap .mc.me { background:var(--accent); border-color:var(--accent); }
+.dpad { flex:none; display:grid; grid-template-columns:repeat(3, 1.9rem); grid-auto-rows:1.9rem; gap:3px; }
+.dpad button { border:1px solid var(--line); background:var(--box); color:inherit; border-radius:7px; cursor:pointer; font-size:.9rem; }
+.dpad button:hover { border-color:var(--accent); color:var(--accent); }
+#tplBox { display:none !important; }   /* templates off for now (Tim 2026-12-16) */
+#rName:invalid { border-color:var(--accent); }
 .layouts { display:inline-flex; gap:.3rem; margin-left:.6rem; font-family:"Manrope",sans-serif; font-weight:600; font-size:.8rem; }
 .layouts a { color:var(--muted); text-decoration:none; border:1px solid var(--line); border-radius:999px; padding:.12rem .6rem; }
 .layouts a:hover { border-color:var(--accent); color:var(--fg); }
@@ -469,6 +503,13 @@ _HEAD = PAGE[:PAGE.index("<body>")]
 _PHONE = PAGE[PAGE.index('  <div class="phonecol">'):PAGE.index('  <div class="side">')]
 _DIALOGS_FOOT = PAGE[PAGE.index('<dialog class="appdlg" id="dlgPoint">'):]
 _ADV = PAGE[PAGE.index('      <details id="advBox" class="adv">'):PAGE.index('      <details id="tplBox">')]
+_GRID = """      <div class="row gridsz">
+        <label class="f">Grid width<select id="gridCols"><option value="4">4 across</option><option value="5">5 across</option><option value="6">6 across</option></select></label>
+        <label class="f">Grid height<select id="gridRows"></select></label>
+      </div>
+      <p class="help" id="gridNote" hidden>5 or 6 across needs Easy BACnet 1.6.0 or newer on the phone. Older versions squeeze the remote to 4 across.</p>
+"""
+_ADV = _GRID + _ADV
 _FILES = PAGE[PAGE.index('      <div class="btns">\n        <button class="btn" id="dlFile">'):PAGE.index('    </section>\n  </div>\n</main>')]
 
 
@@ -485,7 +526,7 @@ def _header(on):
             '</header>\n') % sw
 
 
-_DEVICE_FIELDS = """        <label class="f">Remote name<input type="text" id="rName" maxlength="60" placeholder="Custom Remote"></label>
+_DEVICE_FIELDS = """        <label class="f">Remote Name<input type="text" id="rName" maxlength="60" required aria-required="true"></label>
         <label class="f">Device ID (instance)<input type="number" id="rDev" min="0" max="4194302" placeholder="e.g. 1001"></label>
         <label class="f">Device name <small>(optional)</small><input type="text" id="rDevName" maxlength="80" placeholder="e.g. AHU-1"></label>
 """
@@ -601,12 +642,12 @@ body[data-layout="f"]:not(.has-sel) #ctlPanel { display:none; }
 .kindtag.mono { font-family:"IBM Plex Mono",monospace; color:var(--accent); border-color:color-mix(in srgb, var(--accent) 45%, var(--line)); }
 @container (min-width: 520px) {
   #ctlBody { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); column-gap:1.4rem;
-    grid-template-areas:"point look" "point size" "act act" "msg msg"; align-items:start; }
+    grid-template-areas:"point look" "size look" "act act" "msg msg"; align-items:start; }
   #ctlBody .seg.tabs { display:none; }
   #ctlBody .sec { display:block !important; }
   #ctlBody .sec[data-sec="point"] { grid-area:point; }
   #ctlBody .sec[data-sec="look"] { grid-area:look; }
-  #ctlBody .sec[data-sec="size"] { grid-area:size; margin-top:.4rem; }
+  #ctlBody .sec[data-sec="size"] { grid-area:size; margin-top:.8rem; }
   #ctlBody > .btns { grid-area:act; border-top:1px solid var(--line); padding-top:.6rem; margin-top:.3rem !important; }
   #ctlBody > #ctlMsg { grid-area:msg; }
   .sech { display:block; }
@@ -624,7 +665,8 @@ body[data-layout="f"]:not(.has-sel) #ctlPanel { display:none; }
 .work-f .insp .stfoot .presel { flex:1; min-width:0; }
 .work-f .insp .tip { color:var(--muted); font-size:.82rem; margin:0 0 .7rem; padding:.45rem .65rem; border:1px dashed var(--line); border-radius:9px; }
 .work-f .insp .codeout { padding-top:0; }
-/* Device ID still empty: make it the obvious next step */
+/* Remote Name and Device ID still empty: make them the obvious next step */
+.fbar #rName:invalid { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
 .fbar #rDev:placeholder-shown { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
 .fbar .btn.primary { box-shadow:0 4px 14px color-mix(in srgb, var(--accent) 30%, transparent); }
 /* toolbox parts: a little lift on hover */
@@ -658,7 +700,7 @@ PAGE_F = (_HEAD.replace("<title>Remote Designer (beta)", "<title>Remote Designer
   <div class="seg" role="group" aria-label="Mode"><button id="modeEdit" class="on">Edit</button><button id="modeTry">Try it</button></div>
   <div class="seg" role="group" aria-label="Theme"><button id="thDark" class="on">Dark</button><button id="thLight">Light</button></div>
   <span class="sep"></span>
-  <label class="fl">Remote<input type="text" id="rName" maxlength="60" placeholder="Custom Remote"></label>
+  <label class="fl">Remote Name<input type="text" id="rName" maxlength="60" required aria-required="true"></label>
   <label class="fl">Device ID<input type="number" id="rDev" min="0" max="4194302" placeholder="e.g. 1001"></label>
   <span class="grow"></span>
   <details class="tpl" id="tplBox"><summary class="btn">Templates &#9662;</summary><div class="pop">
@@ -674,7 +716,7 @@ PAGE_F = (_HEAD.replace("<title>Remote Designer (beta)", "<title>Remote Designer
       <div class="parts" id="parts" title="Drag onto the phone, or click to add"></div>
     </section>
     <section class="panel">
-      <h2 class="cap">Layers</h2>
+      <h2 class="cap">Controls</h2>
       <ul class="layers" id="layers"></ul>
     </section>
     <div class="lcode">
@@ -820,7 +862,7 @@ PAGE_B3 = (_HEAD.replace("<title>Remote Designer (beta)", "<title>Remote Designe
 
 """ + _DIALOGS_FOOT)
 
-PAGE_CLASSIC = PAGE.replace("</style>", LAYOUT_CSS + "</style>").replace(
+PAGE_CLASSIC = PAGE.replace('      <details id="advBox" class="adv">', _GRID + '      <details id="advBox" class="adv">', 1).replace("</style>", LAYOUT_CSS + "</style>").replace(
     PAGE[PAGE.index('<header class="site">'):PAGE.index('</header>') + len('</header>\n')], _header("classic"))
 
 

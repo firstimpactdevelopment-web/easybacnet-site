@@ -16,8 +16,8 @@ const API = LOCAL ? (new URLSearchParams(location.search).get("api") || "http://
 // beside the tile) or "f" (toolbox + layers, phone, inspector). Same engine for all.
 const LAYOUT = document.body.dataset.layout || "classic";
 
-const COLS = 4;                 // the phone's remote grid (RemoteCanvasView.columns)
-const MAX_ROWS = 60;            // RemoteLayout.MAX_ROWS
+const MAX_ROWS = 32;            // designer limit (the app allows 60)
+const GRID_WIDTHS = [4, 5, 6];  // RemoteLayout.phoneColumns; 5-6 need app 1.6.0+
 const MAX_INSTANCE = 4194303;   // BACnet instance numbers are 0..4194302
 const DRAFT_KEY = "ebRemoteDesigner.draft";
 const CODES_KEY = "ebRemoteDesigner.codes";
@@ -43,9 +43,10 @@ const KINDS = {
   BUTTON: "Button — sends one fixed value",
   MULTISTATE: "Multi-state — pick a named state",
   RELEASE: "Release — hands a point back to auto",
+  CONNECTION: "Connection status — green when the device answers",
 };
 const KIND_SHORT = { READOUT: "Readout", INDICATOR: "Indicator", SETPOINT: "Setpoint", TOGGLE: "Toggle",
-  BUTTON: "Button", MULTISTATE: "Multi-state", RELEASE: "Release" };
+  BUTTON: "Button", MULTISTATE: "Multi-state", RELEASE: "Release", CONNECTION: "Connection" };
 const ACCENTS = [
   ["DEFAULT", "Theme default"], ["BLUE", "Blue"], ["GREEN", "Green — running / normal"], ["AMBER", "Amber — caution"],
   ["RED", "Red — stops equipment"], ["PURPLE", "Purple"], ["TEAL", "Teal"], ["ORANGE", "Orange"], ["PINK", "Pink"], ["SLATE", "Slate grey"],
@@ -72,11 +73,21 @@ function newWidget(kind, type, inst, label) {
   };
   if (kind === "MULTISTATE") { w.gw = 4; w.states = ["State 1", "State 2", "State 3"]; }
   if (kind === "RELEASE") { w.accent = "AMBER"; }
+  if (kind === "CONNECTION") { w.objectType = 8; w.objectInstance = model.deviceInstance ?? 0; if (!w.label) w.label = "Connection"; }
   return w;
 }
 
 function blank() {
-  return { name: "", deviceInstance: null, deviceName: "", deviceIp: "", devicePort: 47808, widgets: [], id: uuid() };
+  return { name: "", deviceInstance: null, deviceName: "", deviceIp: "", devicePort: 47808, widgets: [], id: uuid(), cols: 4, rows: 0 };
+}
+/** Grid width on the phone (4 standard, up to 6). */
+const gridCols = () => (GRID_WIDTHS.includes(model.cols) ? model.cols : 4);
+/** Empty rows to show while editing: the chosen height, or what fits the screen (5 or 6). */
+const fitRows = () => model.rows || (innerHeight >= 1000 ? 6 : 5);
+/** Rows the edit grid shows: at least the chosen height, plus one free row under the last control. */
+function shownRows() {
+  const used = model.widgets.reduce((m, w) => Math.max(m, w.gy + w.gh), 0);
+  return Math.min(MAX_ROWS, Math.max(used + 1, fitRows()));
 }
 
 let model = blank();
@@ -88,16 +99,18 @@ let lastCode = null;        // { code, editKey, expires, savedJson }
 /** The layout JSON the app reads (RemoteLayout.fromJson). */
 function toLayoutJson() {
   const o = {
-    id: model.id, deviceInstance: model.deviceInstance ?? -1, name: model.name.trim(), columns: COLS,
+    id: model.id, deviceInstance: model.deviceInstance ?? -1, name: model.name.trim(), columns: gridCols(), phoneColumns: gridCols(),
     createdMs: 0, deviceName: model.deviceName.trim(), deviceIp: model.deviceIp.trim(),
     devicePort: model.devicePort || 47808, deviceMacHex: "", extraDevices: [],
     widgets: model.widgets.map((w) => {
       const x = { ...w };
-      if (x.minValue === null || x.minValue === undefined) delete x.minValue;
-      if (x.maxValue === null || x.maxValue === undefined) delete x.maxValue;
+      if (x.kind === "CONNECTION") { x.objectType = 8; x.objectInstance = model.deviceInstance ?? 0; }
+      // The designer has no Lowest/Highest fields: never send limits nobody can see.
+      delete x.minValue; delete x.maxValue;
       return x;
     }),
   };
+  if (model.rows) o.phoneRows = model.rows;   // designer only; the app ignores it
   return o;
 }
 
@@ -113,7 +126,10 @@ function fromLayoutJson(o) {
   m.deviceName = String(o.deviceName || "").slice(0, 80);
   m.deviceIp = o.deviceNetwork ? "" : String(o.deviceIp || "");   // routed devices need a scan in the app
   m.devicePort = Number(o.devicePort) || 47808;
-  for (const src of o.widgets.slice(0, MAX_ROWS * COLS)) {
+  // Older files and PC layouts have no phoneColumns: the phone shows them 4 wide.
+  m.cols = GRID_WIDTHS.includes(o.phoneColumns) ? o.phoneColumns : 4;
+  m.rows = Number.isInteger(o.phoneRows) && o.phoneRows >= 4 && o.phoneRows <= MAX_ROWS ? o.phoneRows : 0;
+  for (const src of o.widgets.slice(0, MAX_ROWS * m.cols)) {
     const kind = KINDS[src.kind] ? src.kind : "READOUT";
     const w = { ...newWidget(kind, Number(src.objectType) || 0, Number(src.objectInstance) || 0, ""), ...src, kind };
     w.id = typeof w.id === "string" && w.id ? w.id : uuid();
@@ -121,11 +137,11 @@ function fromLayoutJson(o) {
     w.states = Array.isArray(w.states) ? w.states.map(String) : [];
     m.widgets.push(w);
   }
-  fitTo(m, COLS);
+  fitTo(m, m.cols);
   return m;
 }
 
-/** Same as RemoteLayout.fitTo: squeeze a wider (PC) layout into 4 columns. */
+/** Same as RemoteLayout.fitTo: squeeze a wider (PC) layout into the grid width. */
 function fitTo(m, cols) {
   for (const w of m.widgets) {
     w.gw = Math.max(1, Math.min(cols, w.gw | 0 || 2));
@@ -145,12 +161,12 @@ function fitTo(m, cols) {
 
 const overlaps = (w, x, y, ww, hh) => x < w.gx + w.gw && w.gx < x + ww && y < w.gy + w.gh && w.gy < y + hh;
 function fits(x, y, ww, hh, ignoreId) {
-  if (x < 0 || y < 0 || x + ww > COLS || y + hh > MAX_ROWS) return false;
+  if (x < 0 || y < 0 || x + ww > gridCols() || y + hh > MAX_ROWS) return false;
   return !model.widgets.some((w) => w.id !== ignoreId && overlaps(w, x, y, ww, hh));
 }
 function freeSlot(list, ww, hh) {
   for (let y = 0; y < MAX_ROWS; y++) {
-    for (let x = 0; x <= COLS - ww; x++) {
+    for (let x = 0; x <= gridCols() - ww; x++) {
       if (!list.some((w) => overlaps(w, x, y, ww, hh))) return [x, y];
     }
   }
@@ -192,17 +208,17 @@ function redo() {
 function sampleValue(w) {
   const s = sim[w.id];
   switch (w.kind) {
-    case "SETPOINT": return s ?? (w.minValue != null ? Math.max(w.minValue, Math.min(w.maxValue ?? 72, 72)) : 72);
+    case "SETPOINT": return s ?? 72;
     case "TOGGLE": return s ?? true;
     case "MULTISTATE": return s ?? 1;
-    case "INDICATOR": return s ?? true;
+    case "INDICATOR": case "CONNECTION": return s ?? true;
     default: return s;
   }
 }
 
 function lampHtml(w, lit) {
   const c = `var(--a-${lit ? w.onColor : w.offColor}, var(--a-GREEN))`;
-  const text = lit ? "Active" : "Inactive";
+  const text = w.kind === "CONNECTION" ? (lit ? "Connected" : "No connection") : lit ? "Active" : "Inactive";
   switch (w.indicatorStyle) {
     case "PILL": return `<div class="ind"><span class="pill" style="background:${c}">${text}</span></div>`;
     case "BAR": return `<div class="ind" style="width:100%"><span class="indbar" style="background:${c}"></span><span>${text}</span></div>`;
@@ -224,7 +240,7 @@ function tileInner(w) {
     case "BUTTON": body = `<div class="val small">Tap to send</div>`; break;
     case "RELEASE": body = `<div class="val small">Tap to release</div>`; break;
     case "MULTISTATE": body = `<div class="val">${esc(w.states[(v || 1) - 1] || `State ${v || 1}`)}</div>`; break;
-    case "INDICATOR": body = lampHtml(w, !!v); break;
+    case "INDICATOR": case "CONNECTION": body = lampHtml(w, !!v); break;
     default:
       body = `<div class="val">${isBinary(w.objectType) ? "Active" : isMulti(w.objectType) ? "1" : "72.4"}</div>`;
   }
@@ -247,18 +263,20 @@ function render() {
   $("appEmpty").hidden = model.widgets.length > 0;
   $("appEmpty").textContent = mode !== "edit" ? "No controls yet. Tap Edit to add some."
     : LAYOUT === "b3" ? "Drag a part up from the dock below, or tap one."
-    : LAYOUT === "classic" ? "Tap Add Control to place your first control, or pick a template in step 1."
-    : "Drag a part onto the phone, or pick a template.";
+    : LAYOUT === "classic" ? "Tap Add Control to place your first control."
+    : "Drag a part onto the phone.";
   $("previewNote").textContent = mode === "edit"
     ? "Values here are examples. Nothing is sent to any device from this page."
     : "Try it: tap the controls to see how they behave. This is a simulation; nothing is sent.";
 
   const grid = $("grid");
   const used = model.widgets.reduce((m, w) => Math.max(m, w.gy + w.gh), 0);
-  const rows = mode === "edit" ? Math.min(MAX_ROWS, Math.max(used + 1, 3)) : used;
+  const rows = mode === "edit" ? shownRows() : used;
+  grid.style.setProperty("--cols", gridCols());
+  grid.dataset.cols = gridCols();
   let html = "";
   if (mode === "edit") {
-    for (let y = 0; y < rows; y++) for (let x = 0; x < COLS; x++) {
+    for (let y = 0; y < rows; y++) for (let x = 0; x < gridCols(); x++) {
       html += `<div class="cell" data-x="${x}" data-y="${y}" style="grid-column:${x + 1};grid-row:${y + 1}"></div>`;
     }
   }
@@ -323,10 +341,11 @@ function renderQuickBar() {
   if (!(bar.dataset.for === w.id && bar.contains(document.activeElement))) {
     bar.dataset.for = w.id;
     const opt = (list, cur) => list.map(([v, n]) => `<option value="${v}"${String(v) === String(cur) ? " selected" : ""}>${esc(n)}</option>`).join("");
-    const widths = [[1, "¼"], [2, "½"], [3, "¾"], [4, "Full"]].filter(([v]) => v >= minWidth(w));
+    const widths = (gridCols() === 4 ? [[1, "¼"], [2, "½"], [3, "¾"], [4, "Full"]]
+      : Array.from({ length: gridCols() }, (_, i) => [i + 1, i + 1 === gridCols() ? "Full" : `${i + 1}/${gridCols()}`])).filter(([v]) => v >= minWidth(w));
     const acc = w.accent === "DEFAULT" ? "linear-gradient(135deg,#5AA9F0 50%,#0B5CAD 50%)" : `var(--a-${w.accent})`;
     bar.innerHTML = `<div class="qrow">
-      <input type="text" data-q="label" maxlength="40" value="${esc(w.label)}" placeholder="${esc(`${typeName(w.objectType)} ${w.objectInstance}`)}" title="Name on the phone" aria-label="Name on the phone">
+      <input type="text" data-q="label" maxlength="40" value="${esc(w.label)}" placeholder="${esc(`${typeName(w.objectType)} ${w.objectInstance}`)}" title="Name of control" aria-label="Name of control">
       <select data-q="objectType" title="Object type" aria-label="Object type">${opt(TYPES.map(([t, n]) => [t, TYPE_SHORT[t]]), w.objectType)}</select>
       <input type="number" data-q="objectInstance" min="0" max="4194302" value="${w.objectInstance}" title="Object instance" aria-label="Object instance">
       <span class="vs"></span>
@@ -354,7 +373,7 @@ function renderQuickBar() {
         }
         if (k === "objectType") { w.objectType = v; bar.dataset.for = ""; commit(); return; }
         if (k === "gw") {
-          const x = Math.min(w.gx, COLS - v);
+          const x = Math.min(w.gx, gridCols() - v);
           if (!fits(x, w.gy, v, w.gh, w.id)) { el.value = w.gw; $("qMsg").textContent = "No room for that width here. Move it first."; return; }
           w.gx = x; w.gw = v; bar.dataset.for = ""; commit();
         }
@@ -426,10 +445,10 @@ $("grid").addEventListener("pointermove", (e) => {
   drag.moved = true;
   drag.tile.classList.add("dragging");
   const g = $("grid").getBoundingClientRect();
-  const colW = g.width / COLS, rowH = parseFloat(getComputedStyle($("grid")).gridAutoRows) || 98;
+  const colW = g.width / gridCols(), rowH = parseFloat(getComputedStyle($("grid")).gridAutoRows) || 98;
   const x = Math.round((e.clientX - drag.offX - 4 - g.left) / colW);
   const y = Math.round((e.clientY - drag.offY - 4 - g.top) / rowH);
-  const tx = Math.max(0, Math.min(COLS - drag.w.gw, x)), ty = Math.max(0, y);
+  const tx = Math.max(0, Math.min(gridCols() - drag.w.gw, x)), ty = Math.max(0, y);
   drag.target = [tx, ty, fits(tx, ty, drag.w.gw, drag.w.gh, drag.w.id)];
   for (const c of $("grid").querySelectorAll(".cell")) {
     const cx = +c.dataset.x, cy = +c.dataset.y;
@@ -453,10 +472,8 @@ function tryTap(w, act) {
   if (w.kind === "SETPOINT") {
     const step = w.step > 0 ? w.step : 1;
     let n = v + (act === "minus" ? -step : act === "plus" ? step : 0);
-    if (w.minValue != null) n = Math.max(w.minValue, n);
-    if (w.maxValue != null) n = Math.min(w.maxValue, n);
     sim[w.id] = Math.round(n * 1000) / 1000;
-  } else if (w.kind === "TOGGLE" || w.kind === "INDICATOR") sim[w.id] = !v;
+  } else if (w.kind === "TOGGLE" || w.kind === "INDICATOR" || w.kind === "CONNECTION") sim[w.id] = !v;
   else if (w.kind === "MULTISTATE") sim[w.id] = (v % Math.max(1, w.states.length)) + 1;
   else if (w.kind === "BUTTON") flash(`Would send ${plain(w.buttonValue)} at priority ${w.priority}.`);
   else if (w.kind === "RELEASE") flash(`Would release ${w.label || typeName(w.objectType)} at priority ${w.priority} (hands it back to auto).`);
@@ -522,6 +539,7 @@ function fillDeviceForm() {
   $("rPort").value = model.devicePort || 47808;
   // Advanced (IP/port) stays folded unless this remote uses it.
   $("advBox").open = !!model.deviceIp || (model.devicePort || 47808) !== 47808;
+  fillGridForm();
   checkDevice();
 }
 const ipOk = (s) => s === "" || /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(s) && s.split(".").every((o) => +o <= 255);
@@ -531,6 +549,30 @@ function checkDevice() {
   $("rIp").classList.toggle("bad", !ipOk($("rIp").value.trim()));
   if (!ipOk($("rIp").value.trim())) $("advBox").open = true;
 }
+// ---------------------------------------------------------------- grid size
+
+$("gridRows").innerHTML = `<option value="0">Fit the screen</option>` +
+  Array.from({ length: MAX_ROWS - 3 }, (_, i) => `<option value="${i + 4}">${i + 4} rows</option>`).join("");
+function fillGridForm() {
+  $("gridCols").value = String(gridCols());
+  $("gridRows").value = String(model.rows || 0);
+  $("gridNote").hidden = gridCols() === 4;
+}
+$("gridCols").onchange = () => {
+  const n = +$("gridCols").value;
+  if (!GRID_WIDTHS.includes(n) || n === gridCols()) return;
+  const narrower = n < gridCols();
+  model.cols = n;
+  if (narrower) fitTo(model, n);   // tiles past the new edge move to the first free spot
+  fillGridForm(); commit();
+  if (narrower) flash("Grid made narrower: controls that no longer fit moved to the first free spot.");
+};
+$("gridRows").onchange = () => {
+  const n = +$("gridRows").value;
+  model.rows = n >= 4 && n <= MAX_ROWS ? n : 0;
+  commit();
+};
+
 let devTimer;
 for (const id of ["rName", "rDev", "rDevName", "rIp", "rPort"]) {
   $(id).addEventListener("input", () => {
@@ -553,7 +595,7 @@ for (const id of ["rName", "rDev", "rDevName", "rIp", "rPort"]) {
 
 $("dpType").innerHTML = TYPES.map(([t, n]) => `<option value="${t}">${t} — ${esc(n)}</option>`).join("");
 $("addBtn").onclick = () => {
-  if (model.widgets.length >= MAX_ROWS * COLS) return;
+  if (model.widgets.length >= MAX_ROWS * gridCols()) return;
   $("dpType").value = "2"; $("dpInst").value = ""; $("dpName").value = ""; $("dpErr").textContent = "";
   $("dlgPoint").showModal();
   $("dpInst").focus();
@@ -578,6 +620,7 @@ const ICONS = {
   BUTTON: '<rect x="5" y="11" width="30" height="18" rx="6" fill="#5AA9F0"/><circle cx="20" cy="20" r="3" fill="#04263F"/>',
   MULTISTATE: '<rect x="4" y="9" width="32" height="6" rx="2" fill="#5AA9F0"/><rect x="4" y="17" width="32" height="6" rx="2" fill="none" stroke="currentColor"/><rect x="4" y="25" width="32" height="6" rx="2" fill="none" stroke="currentColor"/>',
   RELEASE: '<path d="M12 22a9 9 0 1 0 3-8" fill="none" stroke="#FFB74D" stroke-width="2.4"/><path d="M10 9v6h6" fill="none" stroke="#FFB74D" stroke-width="2.4"/>',
+  CONNECTION: '<path d="M8 17a17 17 0 0 1 24 0M12 21.5a11 11 0 0 1 16 0" fill="none" stroke="#66BB6A" stroke-width="2.4" stroke-linecap="round"/><circle cx="20" cy="27" r="3.4" fill="#66BB6A"/>',
 };
 function suggested(type) {
   if (isInput(type)) return isBinary(type) ? "INDICATOR" : "READOUT";
@@ -587,7 +630,7 @@ function suggested(type) {
 }
 function chooseKind(type, inst, label) {
   const sug = suggested(type);
-  $("kindList").innerHTML = Object.keys(KINDS).map((k) =>
+  $("kindList").innerHTML = Object.keys(KINDS).filter((k) => k !== "CONNECTION").map((k) =>
     `<li><button value="${k}"><svg viewBox="0 0 40 40">${ICONS[k]}</svg><span>${esc(KINDS[k])}</span>${k === sug ? '<span class="sug">Suggested</span>' : ""}</button></li>`).join("");
   $("dlgKind").onclose = () => {
     const k = $("dlgKind").returnValue;
@@ -611,15 +654,17 @@ function chooseKind(type, inst, label) {
 // object type; the settings open with the cursor in Object instance.
 
 const PARTS = [["READOUT", "Readout"], ["SETPOINT", "Setpoint"], ["TOGGLE", "On / off"], ["MULTISTATE", "Multi-state"],
-  ["INDICATOR", "Status light"], ["BUTTON", "Button"], ["RELEASE", "Release"]];
-const PART_TYPE = { READOUT: 0, INDICATOR: 3, SETPOINT: 2, TOGGLE: 5, BUTTON: 5, MULTISTATE: 19, RELEASE: 2 };
+  ["INDICATOR", "Status light"], ["BUTTON", "Button"], ["RELEASE", "Release"], ["CONNECTION", "Connection"]];
+const PART_TYPE = { READOUT: 0, INDICATOR: 3, SETPOINT: 2, TOGGLE: 5, BUTTON: 5, MULTISTATE: 19, RELEASE: 2, CONNECTION: 8 };
 
 function addPart(kind, at) {
-  if (model.widgets.length >= MAX_ROWS * COLS) return;
+  if (model.widgets.length >= MAX_ROWS * gridCols()) return;
   const sel = model.widgets.find((x) => x.id === selected);
   let type = PART_TYPE[kind], inst, label = "", copied = false;
   // Release goes with the control you had selected (it hands that point back to auto).
-  if (kind === "RELEASE" && sel && !["READOUT", "INDICATOR", "RELEASE"].includes(sel.kind)) {
+  if (kind === "CONNECTION") {
+    inst = model.deviceInstance ?? 0;
+  } else if (kind === "RELEASE" && sel && !["READOUT", "INDICATOR", "RELEASE", "CONNECTION"].includes(sel.kind)) {
     type = sel.objectType; inst = sel.objectInstance; label = sel.label; copied = true;
   } else {
     const used = new Set(model.widgets.filter((x) => x.objectType === type).map((x) => x.objectInstance));
@@ -629,7 +674,7 @@ function addPart(kind, at) {
   let spot = null;
   if (at) {
     for (const gw of [w.gw, minWidth(w)]) {
-      const x = Math.max(0, Math.min(COLS - gw, at[0]));
+      const x = Math.max(0, Math.min(gridCols() - gw, at[0]));
       if (fits(x, at[1], gw, 1, null)) { spot = [x, at[1]]; w.gw = gw; break; }
     }
     if (!spot) { flash("No room there. Drop it on an empty spot."); return; }
@@ -640,7 +685,7 @@ function addPart(kind, at) {
   inspTab = "point";
   focusInst = !copied;
   setCtlMsg(copied ? `Releases ${label || `${typeName(type)} ${inst}`}, the control you had selected.`
-    : "Set the object instance to the point on your device's points list.");
+ : "");
   commit();
   $("grid").querySelector(`.tile[data-id="${w.id}"]`)?.scrollIntoView({ block: "nearest" });
 }
@@ -674,16 +719,16 @@ function addPart(kind, at) {
     pd.ghost.style.left = e.clientX + 8 + "px"; pd.ghost.style.top = e.clientY + 8 + "px";
     const g = $("grid").getBoundingClientRect();
     const cells = $("grid").querySelectorAll(".cell");
-    const rows = cells.length / COLS;
-    const rowH = g.height / Math.max(1, rows), colW = g.width / COLS;
+    const rows = cells.length / gridCols();
+    const rowH = g.height / Math.max(1, rows), colW = g.width / gridCols();
     clearCells();
     pd.target = null;
     if (e.clientX < g.left - 20 || e.clientX > g.right + 20 || e.clientY < g.top - 20 || e.clientY > g.bottom + rowH) return;
     const gw = pd.kind === "MULTISTATE" ? 4 : 2;
-    const tx = Math.max(0, Math.min(COLS - gw, Math.floor((e.clientX - g.left) / colW)));
+    const tx = Math.max(0, Math.min(gridCols() - gw, Math.floor((e.clientX - g.left) / colW)));
     const ty = Math.max(0, Math.min(rows - 1, Math.floor((e.clientY - g.top) / rowH)));
-    const okW = fits(tx, ty, gw, 1, null) ? gw : fits(Math.min(tx, COLS - 2), ty, 2, 1, null) ? 2 : 0;
-    const x0 = okW === 2 && gw === 4 ? Math.min(tx, COLS - 2) : tx;
+    const okW = fits(tx, ty, gw, 1, null) ? gw : fits(Math.min(tx, gridCols() - 2), ty, 2, 1, null) ? 2 : 0;
+    const x0 = okW === 2 && gw === 4 ? Math.min(tx, gridCols() - 2) : tx;
     pd.target = [x0, ty, !!okW];
     for (const c of cells) {
       const cx = +c.dataset.x, cy = +c.dataset.y;
@@ -755,22 +800,12 @@ function renderControlPanel() {
   if (body.dataset.for === w.id && body.contains(document.activeElement)) { refreshSwatches(w); return; }
   body.dataset.for = w.id;
   const opt = (list, cur) => list.map(([v, n]) => `<option value="${v}"${String(v) === String(cur) ? " selected" : ""}>${esc(n)}</option>`).join("");
-  const writes = !(w.kind === "READOUT" || w.kind === "INDICATOR");
-  const widths = []; for (let i = minWidth(w); i <= COLS; i++) widths.push([i, String(i)]);
-  const rowsOpt = []; for (let i = 1; i <= Math.min(MAX_ROWS, model.widgets.reduce((m, x) => Math.max(m, x.gy + x.gh), 0) + 1); i++) rowsOpt.push([i - 1, String(i)]);
-  const cols = []; for (let i = 0; i <= COLS - w.gw; i++) cols.push([i, String(i + 1)]);
-  const sizeHtml = `<div class="row">
-      <label class="f">Width <small>(of 4)</small><select data-k="gw" data-num>${opt(widths, w.gw)}</select></label>
-      <label class="f">Height<select data-k="gh" data-num>${opt([[1, "1"], [2, "2"], [3, "3"]], w.gh)}</select></label>
-    </div>
-    ${LAYOUT === "f" ? `<div class="row">
-      <label class="f">Column<select data-k="gx" data-num>${opt(cols, w.gx)}</select></label>
-      <label class="f">Row<select data-k="gy" data-num>${opt(rowsOpt, w.gy)}</select></label>
-    </div>` : ""}
-    <div class="btns" style="margin-bottom:.7rem">
-      <button class="btn" data-mv="-1,0" title="Move left">&larr;</button><button class="btn" data-mv="0,-1" title="Move up">&uarr;</button>
-      <button class="btn" data-mv="0,1" title="Move down">&darr;</button><button class="btn" data-mv="1,0" title="Move right">&rarr;</button>
-    </div>`;
+  const writes = !(w.kind === "READOUT" || w.kind === "INDICATOR" || w.kind === "CONNECTION");
+  const conn = w.kind === "CONNECTION";
+  const widths = []; for (let i = minWidth(w); i <= gridCols(); i++) widths.push([i, String(i)]);
+  const rowsOpt = []; for (let i = 1; i <= shownRows(); i++) rowsOpt.push([i - 1, String(i)]);
+  const cols = []; for (let i = 0; i <= gridCols() - w.gw; i++) cols.push([i, String(i + 1)]);
+  const sizeHtml = sizeEditor(w);
   const tabs = LAYOUT === "f" ? `<div class="seg tabs" role="tablist">${[["point", "Point"], ["look", "Look"], ["size", "Size"]].map(([v, n]) =>
     `<button type="button" role="tab" data-tab="${v}" class="${inspTab === v ? "on" : ""}">${n}</button>`).join("")}</div>` : "";
   body.dataset.tab = LAYOUT === "f" ? inspTab : "";
@@ -778,23 +813,20 @@ function renderControlPanel() {
     <div class="sec" data-sec="point">${LAYOUT === "f" ? `<h3 class="sech">Point</h3>` : ""}
     <div class="row">
       <label class="f">Control type<select data-k="kind">${opt(Object.keys(KINDS).map((k) => [k, KIND_SHORT[k]]), w.kind)}</select></label>
-      <label class="f">${LAYOUT === "classic" ? "Rename control" : "Name on the phone"}<input type="text" data-k="label" maxlength="40" value="${esc(w.label)}"></label>
+      <label class="f">${LAYOUT === "classic" ? "Rename control" : "Name of control"}<input type="text" data-k="label" maxlength="40" value="${esc(w.label)}"></label>
     </div>
-    <div class="row">
+    ${conn ? `<p class="help">Green while the phone gets answers from Device ID <b>${model.deviceInstance ?? "(not set)"}</b>, red when it stops answering. Needs Easy BACnet 1.6.0 or newer on the phone.</p>` : `<div class="row">
       <label class="f">Object type<select data-k="objectType" data-num>${opt(TYPES.map(([t, n]) => [t, `${TYPE_SHORT[t]} — ${n}`]), w.objectType)}</select></label>
       <label class="f">Object instance<input type="number" data-k="objectInstance" data-num min="0" max="4194302" value="${w.objectInstance}"></label>
       ${LAYOUT === "f" && writes ? `<label class="f" title="The app writes at priority 8 unless you change it. Use the priority your site's control sequence expects.">Write priority<select data-k="priority" data-num>${opt(Array.from({ length: 16 }, (_, i) => [i + 1, String(i + 1)]), w.priority)}</select></label>` : ""}
-    </div>
+    </div>`}
     ${LAYOUT === "f" ? "" : LAYOUT === "classic" ? `<div class="row">
       <label class="f">Width<select data-k="gw" data-num>${opt(widths, w.gw)}</select></label>
       <label class="f">Height<select data-k="gh" data-num>${opt([[1, "1"], [2, "2"], [3, "3"]], w.gh)}</select></label>
       ${writes ? `<label class="f">Write priority<select data-k="priority" data-num>${opt(Array.from({ length: 16 }, (_, i) => [i + 1, String(i + 1)]), w.priority)}</select></label>` : ""}
     </div>` : writes ? `<div class="row"><label class="f">Write priority<select data-k="priority" data-num>${opt(Array.from({ length: 16 }, (_, i) => [i + 1, String(i + 1)]), w.priority)}</select></label></div>` : ""}
-    ${writes ? `<p class="help">${LAYOUT === "f" ? "Priority 8 is the app's default. Use the priority your site's control sequence expects." : "The app writes at priority 8 unless you change it. Use the priority your site's control sequence expects."}</p>` : ""}
     ${w.kind === "SETPOINT" ? `<div class="row">
       <label class="f">Step size<input type="number" data-k="step" data-num step="any" min="0" value="${plain(w.step)}"></label>
-      <label class="f">Lowest value <small>(optional)</small><input type="number" data-k="minValue" data-num data-opt step="any" value="${plain(w.minValue)}"></label>
-      <label class="f">Highest value <small>(optional)</small><input type="number" data-k="maxValue" data-num data-opt step="any" value="${plain(w.maxValue)}"></label>
     </div>` : ""}
     ${w.kind === "TOGGLE" ? `<div class="row">
       <label class="f">Value sent for ON<input type="number" data-k="onValue" data-num step="1" value="${w.onValue}"></label>
@@ -805,12 +837,12 @@ function renderControlPanel() {
     ${w.kind === "MULTISTATE" ? statesEditor(w) : ""}
     </div>
     <div class="sec" data-sec="look">${LAYOUT === "f" ? `<h3 class="sech">Look</h3>` : ""}
-    ${w.kind === "INDICATOR" ? `<div class="row">
+    ${w.kind === "INDICATOR" || conn ? `<div class="row">
       <label class="f">Indicator style<select data-k="indicatorStyle">${opt(IND_STYLES, w.indicatorStyle)}</select></label>
-      <label class="f">On at / above<input type="number" data-k="onThreshold" data-num step="any" value="${plain(w.onThreshold)}"></label>
+      ${conn ? "" : `<label class="f">On at / above<input type="number" data-k="onThreshold" data-num step="any" value="${plain(w.onThreshold)}"></label>`}
     </div>
-    <div class="row"><div class="f"><span class="help" style="margin:0">On colour</span><div class="swatches" data-sw="onColor"></div></div>
-      <div class="f"><span class="help" style="margin:0">Off colour</span><div class="swatches" data-sw="offColor"></div></div></div>` : ""}
+    <div class="row"><div class="f"><span class="help" style="margin:0">${conn ? "Connected colour" : "On colour"}</span><div class="swatches" data-sw="onColor"></div></div>
+      <div class="f"><span class="help" style="margin:0">${conn ? "No connection colour" : "Off colour"}</span><div class="swatches" data-sw="offColor"></div></div></div>` : ""}
     <div class="row" style="grid-template-columns:1fr"><div class="f"><span class="help" style="margin:0">Colour</span><div class="swatches" data-sw="accent"></div></div></div>
     <div class="row">
       <div class="f"><span class="help" style="margin:0">Card style</span><div class="seg" data-seg="style">${STYLES.map(([v, n]) => `<button type="button" data-v="${v}" class="${w.style === v ? "on" : ""}">${n}</button>`).join("")}</div></div>
@@ -849,7 +881,7 @@ function renderControlPanel() {
       el.classList.remove("bad");
       if (k === "gw" || k === "gh" || k === "gx" || k === "gy") {
         const nw = k === "gw" ? v : w.gw, nh = k === "gh" ? v : w.gh;
-        const x = k === "gx" ? v : Math.min(w.gx, COLS - nw), y = k === "gy" ? v : w.gy;
+        const x = k === "gx" ? v : Math.min(w.gx, gridCols() - nw), y = k === "gy" ? v : w.gy;
         if (!fits(x, y, nw, nh, w.id)) {
           setCtlMsg(k === "gx" || k === "gy" ? "Another control is in that spot." : "No room at that size. Move the control first.");
           el.value = w[k]; return;
@@ -859,18 +891,15 @@ function renderControlPanel() {
       }
       if (k === "kind") {
         w.kind = v;
+        if (v === "CONNECTION") { w.objectType = 8; w.objectInstance = model.deviceInstance ?? 0; }
         if (v === "MULTISTATE" && !w.states.length) w.states = ["State 1", "State 2", "State 3"];
         if (w.gw < minWidth(w)) {
-          const x = Math.min(w.gx, COLS - 2);
+          const x = Math.min(w.gx, gridCols() - 2);
           if (fits(x, w.gy, 2, w.gh, w.id)) { w.gx = x; w.gw = 2; }
         }
         body.dataset.for = ""; commit(); return;
       }
       w[k] = v;
-      if (k === "minValue" || k === "maxValue") {
-        if (w.minValue != null && w.maxValue != null && w.minValue > w.maxValue) setCtlMsg("Lowest value is above the highest value.");
-        else setCtlMsg("");
-      }
       // Text edits are one undo step after a pause.
       if (ev === "input") { clearTimeout(typing); typing = setTimeout(() => commit(), 500); render(); }
       else commit();
@@ -879,6 +908,17 @@ function renderControlPanel() {
   wireStates(w, body);
   body.querySelectorAll("[data-seg] button").forEach((b) => b.onclick = () => { w.style = b.dataset.v; body.dataset.for = ""; commit(); });
   body.querySelectorAll("[data-mv]").forEach((b) => b.onclick = () => { const [dx, dy] = b.dataset.mv.split(",").map(Number); move(w, dx, dy); });
+  body.querySelectorAll("[data-sz]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.sz, n = +b.dataset.v;
+    const nw = k === "gw" ? n : w.gw, nh = k === "gh" ? n : w.gh, x = Math.min(w.gx, gridCols() - nw);
+    if (!fits(x, w.gy, nw, nh, w.id)) { setCtlMsg("No room at that size. Move the control first."); render(); return; }
+    w.gx = x; w.gw = nw; w.gh = nh; setCtlMsg(""); body.dataset.for = ""; commit();
+  });
+  body.querySelectorAll("[data-mx]").forEach((b) => b.onclick = () => {
+    const x = Math.min(+b.dataset.mx, gridCols() - w.gw), y = +b.dataset.my;
+    if (!fits(x, y, w.gw, w.gh, w.id)) { setCtlMsg("Another control is in that spot."); render(); return; }
+    w.gx = x; w.gy = y; setCtlMsg(""); body.dataset.for = ""; commit();
+  });
   $("delBtn").onclick = () => removeWidget(w);
   $("dupBtn").onclick = () => {
     const c = JSON.parse(JSON.stringify(w)); c.id = uuid();
@@ -899,6 +939,33 @@ const STATE_PRESETS = [
   ["Heat", "Cool", "Auto"],
   ["Auto", "Heat", "Cool", "Fan only", "Off"],
 ];
+/** Size and position: width/height as buttons, and a map of the remote to click a new spot. */
+function sizeEditor(w) {
+  const C = gridCols(), R = shownRows();
+  const seg = (k, max, label) => `<div class="szrow"><span class="szl">${label}</span><div class="seg szseg" role="group" aria-label="${label}">${
+    Array.from({ length: max }, (_, i) => i + 1).map((n) => {
+      const nw = k === "gw" ? n : w.gw, nh = k === "gh" ? n : w.gh;
+      const ok = (k !== "gw" || n >= minWidth(w)) && fits(Math.min(w.gx, C - nw), w.gy, nw, nh, w.id);
+      return `<button type="button" data-sz="${k}" data-v="${n}" class="${w[k] === n ? "on" : ""}"${ok || w[k] === n ? "" : " disabled"}>${n}</button>`;
+    }).join("")}</div><span class="szu">${k === "gw" ? `of ${C} across` : n1(w.gh, "row")}</span></div>`;
+  let cells = "";
+  for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) {
+    const me = x >= w.gx && x < w.gx + w.gw && y >= w.gy && y < w.gy + w.gh;
+    const other = !me && model.widgets.some((o) => o.id !== w.id && x >= o.gx && x < o.gx + o.gw && y >= o.gy && y < o.gy + o.gh);
+    const can = !me && !other && fits(Math.min(x, C - w.gw), y, w.gw, w.gh, w.id);
+    cells += `<button type="button" class="mc${me ? " me" : other ? " oc" : can ? " free" : ""}" data-mx="${x}" data-my="${y}"${can ? "" : " tabindex=\"-1\""} title="${me ? "This control" : other ? "Another control" : `Column ${x + 1}, row ${y + 1}`}"></button>`;
+  }
+  return `${seg("gw", C, "Width")}${seg("gh", 3, "Height")}
+    <div class="szrow top"><span class="szl">Position</span>
+      <div class="mmwrap"><div class="minimap" style="--mc:${C}">${cells}</div>
+        <span class="szu">Column ${w.gx + 1}, row ${w.gy + 1}. Click a free spot to move it.</span></div>
+      <div class="dpad"><span></span><button type="button" data-mv="0,-1" title="Move up">&uarr;</button><span></span>
+        <button type="button" data-mv="-1,0" title="Move left">&larr;</button><span></span><button type="button" data-mv="1,0" title="Move right">&rarr;</button>
+        <span></span><button type="button" data-mv="0,1" title="Move down">&darr;</button><span></span></div>
+    </div>`;
+}
+const n1 = (n, word) => `${n} ${word}${n === 1 ? "" : "s"} tall`;
+
 function statesEditor(w) {
   const n = w.states.length;
   const rows = w.states.map((name, i) => `<div class="st">
@@ -976,6 +1043,7 @@ for (const [k, v] of Object.entries({ BLUE: "#5AA9F0", GREEN: "#66BB6A", AMBER: 
 // ---------------------------------------------------------------- remote code
 
 function readyProblem() {
+  if (!model.name.trim()) { $("rName").focus(); return "Enter a Remote Name first."; }
   if (model.deviceInstance == null) return LAYOUT === "classic" ? "Enter the Device ID first (step 1)." : (LAYOUT === "b" || LAYOUT === "b3" ? "Enter the Device ID first (top of the page)." : "Enter the Device ID first (top bar).");
   if (!ipOk(model.deviceIp)) return "The IP address isn't valid. Fix it or leave it blank.";
   if (!model.widgets.length) return "Add at least one control first.";
@@ -1071,6 +1139,7 @@ function renderCodeArea() {
   const area = $("codeArea");
   if (!lastCode) {
     area.innerHTML = `<p class="help">Your remote is locked with the code before it leaves this page, so our server can't read it. Keep the code: anyone with it can download this remote for 30 days.</p>
+      <div class="warnbox"><b>A code is a copy, not a live link.</b> The phone saves its own copy of the remote when the code is typed in. Changes you make here later do not show up on that phone by themselves.</div>
       <div class="btns"><button class="btn primary" id="getCode"${busy ? " disabled" : ""}>Get remote code</button></div>`;
     $("getCode").onclick = getCode;
     return;
@@ -1092,7 +1161,9 @@ function renderCodeArea() {
       <li>Tap the <b>&#8942;</b> menu, then <b>Get remote by code</b>.</li>
       <li>Type <b>${pretty}</b> and tap <b>Download</b>. The remote appears in My Remotes.</li>
     </ol>
-    ${changed ? `<p class="msg">You changed the remote after getting this code.</p>` : ""}
+    ${changed
+      ? `<div class="warnbox strong"><b>Your changes are not in ${pretty} yet.</b> Nobody gets them until you tap <b>Save changes</b>. Phones that already downloaded this remote keep their old copy: download it again on each phone (Get remote by code, same code) to get the new version.</div>`
+      : `<div class="warnbox"><b>Not a live remote.</b> Phones keep the version they downloaded. If you change the remote later, save the changes to this code and download it again on each phone.</div>`}
     <div class="btns" style="margin-top:.6rem">
       ${changed ? `<button class="btn primary" id="saveCode"${busy ? " disabled" : ""}>Save changes to ${pretty}</button>` : ""}
       <button class="btn" id="newCode"${busy ? " disabled" : ""}>Get a new code</button>
@@ -1103,7 +1174,8 @@ function renderCodeArea() {
   $("copyMsg").onclick = () => copy(
     `Here's an Easy BACnet remote for ${model.deviceName.trim() || "device " + model.deviceInstance}. ` +
     `In the Easy BACnet app: Custom Remotes > menu > Get remote by code, then type ${pretty}. ` +
-    `The code works until ${fmtDate(lastCode.expires)}.`, "Message");
+    `The code works until ${fmtDate(lastCode.expires)}. ` +
+    `It downloads a copy: if the remote is changed later, download it again with the same code.`, "Message");
   if ($("saveCode")) $("saveCode").onclick = saveChanges;
   $("newCode").onclick = () => { lastCode = null; getCode(); };
   $("delCode").onclick = () => deleteCode(lastCode);
@@ -1169,8 +1241,8 @@ $("newRemote").onclick = () => {
 const T = (kind, type, inst, label, gx, gy, gw, extra = {}) => ({ ...newWidget(kind, type, inst, label), gx, gy, gw, ...extra });
 const TEMPLATES = [
   { name: "Rooftop unit", desc: "Setpoints, occupancy, fan, temps", build: () => [
-    T("SETPOINT", 2, 1, "Cooling setpoint", 0, 0, 2, { minValue: 60, maxValue: 85 }),
-    T("SETPOINT", 2, 2, "Heating setpoint", 2, 0, 2, { minValue: 55, maxValue: 80 }),
+    T("SETPOINT", 2, 1, "Cooling setpoint", 0, 0, 2),
+    T("SETPOINT", 2, 2, "Heating setpoint", 2, 0, 2),
     T("READOUT", 0, 1, "Space temp", 0, 1, 2, { style: "OUTLINED" }),
     T("READOUT", 0, 2, "Supply air temp", 2, 1, 2, { style: "OUTLINED" }),
     T("MULTISTATE", 19, 1, "Occupancy", 0, 2, 4, { states: ["Occupied", "Unoccupied", "Standby"] }),
@@ -1193,14 +1265,14 @@ const TEMPLATES = [
     T("RELEASE", 4, 1, "Fan coil on/off", 2, 2, 2)] },
   { name: "Lighting zone", desc: "On/off, level, override", build: () => [
     T("TOGGLE", 4, 1, "Lights", 0, 0, 2, { style: "BOLD", accent: "AMBER", bigValue: true }),
-    T("SETPOINT", 54, 1, "Level %", 2, 0, 2, { step: 10, minValue: 0, maxValue: 100 }),
+    T("SETPOINT", 54, 1, "Level %", 2, 0, 2, { step: 10 }),
     T("BUTTON", 2, 1, "After-hours override", 0, 1, 2, { buttonValue: 1, accent: "TEAL" }),
     T("INDICATOR", 3, 1, "Occupancy sensor", 2, 1, 2),
     T("RELEASE", 4, 1, "Lights", 0, 2, 4)] },
   { name: "Pump / fan start-stop", desc: "Command, status, speed", build: () => [
     T("TOGGLE", 4, 1, "Start / stop", 0, 0, 2, { style: "BOLD", accent: "GREEN", bigValue: true }),
     T("INDICATOR", 3, 1, "Run status", 2, 0, 2, { indicatorStyle: "PILL" }),
-    T("SETPOINT", 1, 1, "Speed %", 0, 1, 2, { step: 5, minValue: 0, maxValue: 100 }),
+    T("SETPOINT", 1, 1, "Speed %", 0, 1, 2, { step: 5 }),
     T("INDICATOR", 3, 2, "Fault", 2, 1, 2, { onColor: "RED", offColor: "SLATE" }),
     T("RELEASE", 4, 1, "Start / stop", 0, 2, 2),
     T("RELEASE", 1, 1, "Speed %", 2, 2, 2)] },
