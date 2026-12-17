@@ -1,0 +1,596 @@
+{
+ "manufacturer": "ABB",
+ "manufacturer_slug": "abb",
+ "model": "ACH550 E-Clipse bypass (bypass BACnet objects)",
+ "model_slug": "ach550-e-clipse-bypass",
+ "short_model": "ACH550 E-Clipse Bypass",
+ "aliases": [
+  "ACH550 E-Clipse",
+  "ACH550-BCR",
+  "ACH550-BDR",
+  "ACH550-VCR",
+  "ACH550-VDR",
+  "ACH550 E-Clipse Bypass",
+  "3AUA0000081823"
+ ],
+ "equipment_type": "Variable frequency drive bypass controller (HVAC)",
+ "applies_to": "ABB ACH550-BCR/BDR/VCR/VDR drives with the E-Clipse bypass (US); this list covers the bypass controller's own BACnet MS/TP objects.",
+ "summary": "The ACH550 E-Clipse bypass has its own controller and its own BACnet MS/TP node next to the drive's. Its objects give bypass relay and digital input status, system run, fault, alarm and mode flags, start/stop, override, run enable, start enable and reset commands, and current, voltage, energy and run-time values. With bypass parameter 1625 COMM CTL = SYSTEM, start/stop and enables go through these bypass objects instead of the drive's.",
+ "bacnet_transport": [
+  "BACnet MS/TP"
+ ],
+ "firmware": null,
+ "default_device_instance": null,
+ "access_inferred": false,
+ "notes": [
+  "The drive's own objects in the same manual match the ACH550 drive list, which is a separate entry.",
+  "With 1625 COMM CTL = DRIVE ONLY the bypass control objects (BV10-BV12, BV14-BV18) are not valid; with 1625 = SYSTEM the drive's BV10, BV12, BV20 and BV21 are not available on the drive's address.",
+  "AV12 is printed as 'C-B VOLT' but described as phase C to phase A voltage; kept as printed.",
+  "AV5 ALARM WORD 2 is described in the manual as the 'first' alarm word, apparently a copy error; it maps to parameter 0309.",
+  "The later ACH580 E-Clipse bypass uses the same instance layout with WARNING in place of ALARM in a few names."
+ ],
+ "source": {
+  "title": "ACH550 User's Manual (consolidated, US): ACH550-UH, E-Clipse Bypass, PCR/PDR",
+  "doc_number": "3AUA0000081823 Rev F",
+  "revision_date": "2019-03-27",
+  "url": "https://library.e.abb.com/public/403befcc8eb542d4a0bfd91485393dde/3AUA0000081823_REVF.pdf"
+ },
+ "integration": {
+  "summary": "Set bypass parameter 9802 COMM PROTOCOL SEL = BACNET (5), hold the channel in reset with 5302 = 0, set the baud (5303) and device instance (5311/5317), then give 5302 a unique MAC. Set 1625 COMM CTL = SYSTEM and 1601 = COMM, command BV10 and read BV0, BV3, BV4 and AV0.",
+  "minimum_points": [
+   {
+    "ref": "BV 10",
+    "name": "RUN/STOP CMD",
+    "why": "System run / stop command"
+   },
+   {
+    "ref": "BV 12",
+    "name": "RUN ENA CMD",
+    "why": "Run permissive command"
+   },
+   {
+    "ref": "BV 14",
+    "name": "FAULT RESET",
+    "why": "Reset a bypass fault"
+   },
+   {
+    "ref": "BV 0",
+    "name": "SYS RUN ACT",
+    "why": "System running"
+   },
+   {
+    "ref": "BV 4",
+    "name": "SYSTEM MODE",
+    "why": "Motor on bypass or drive"
+   },
+   {
+    "ref": "AV 1",
+    "name": "BYPASS MODE",
+    "why": "Hand / off / auto: 0 off, 1 hand, 2 auto"
+   },
+   {
+    "ref": "AV 0",
+    "name": "CURRENT",
+    "why": "Output current, A"
+   },
+   {
+    "ref": "BV 3",
+    "name": "SYS FLT ACT",
+    "why": "System fault"
+   },
+   {
+    "ref": "AV 3",
+    "name": "LAST FLT",
+    "why": "Last bypass fault code"
+   }
+  ],
+  "enable": "Bypass parameter 1625 COMM CTL = (1) SYSTEM sends start/stop and enables to the system (drive or bypass, whichever the keypad mode selects); 1625 = (0) DRIVE ONLY sends them to the drive only. 1601 START/STOP = COMM is needed for BV10, and each other command needs its own source parameter set to COMM (1602 run enable, 1603-1606 start enables, 1607 reset, 1701 override). BV20 puts the bypass in BACnet control override; panel HAND mode still has priority.",
+  "heartbeat": "Bypass parameter 3004 COMM LOSS picks the reaction (not selected, fault, constant speed 7 or last speed) and 3005 COMM FAULT TIME the delay. If the system is in bypass when communication is lost, the constant-speed and last-speed choices leave the bypass contactor as it is.",
+  "remote_sensors": null,
+  "setup": [
+   "9802 COMM PROTOCOL SEL = BACNET (5); 5301 should then read x5xx.",
+   "5302 EFB STATION ID is the MS/TP MAC (default 128); 0 holds the channel in reset. MACs 1-127 act as master, 128-254 as slave only.",
+   "5303 sets the baud (default 38400), 5304 the character format.",
+   "Device instance: 5311 alone for 1-65,535, or 5311 + 10,000 x 5317 above that; 5311 = 5317 = 0 uses the MAC as the instance.",
+   "Group 53 changes take effect after a power cycle, setting 5302 to 0 and back, or ReinitializeDevice.",
+   "Only the Device object name is writable; set it from the BMS so it is unique."
+  ],
+  "gotchas": [
+   "The bypass control objects do nothing while 1625 COMM CTL = DRIVE ONLY.",
+   "Panel HAND mode beats BACnet control override (BV20).",
+   "The drive and the bypass are two MS/TP nodes; each needs its own MAC and device instance.",
+   "Mailbox values (AV13/AV14) use the parameter's internal scaling."
+  ]
+ },
+ "points": [
+  {
+   "type": "BI",
+   "instance": 0,
+   "name": "RO 1 ACT",
+   "description": "Status of bypass relay output 1",
+   "units": "",
+   "access": "R",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BI",
+   "instance": 1,
+   "name": "RO 2 ACT",
+   "description": "Status of bypass relay output 2",
+   "units": "",
+   "access": "R",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BI",
+   "instance": 2,
+   "name": "RO 3 ACT",
+   "description": "Status of bypass relay output 3",
+   "units": "",
+   "access": "R",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BI",
+   "instance": 3,
+   "name": "RO 4 ACT",
+   "description": "Status of bypass relay output 4",
+   "units": "",
+   "access": "R",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BI",
+   "instance": 4,
+   "name": "RO 5 ACT",
+   "description": "Status of bypass relay output 5",
+   "units": "",
+   "access": "R",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BI",
+   "instance": 5,
+   "name": "DI 1 ACT",
+   "description": "Status of bypass digital input 1",
+   "units": "",
+   "access": "R",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BI",
+   "instance": 6,
+   "name": "DI 2 ACT",
+   "description": "Status of bypass digital input 2",
+   "units": "",
+   "access": "R",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BI",
+   "instance": 7,
+   "name": "DI 3 ACT",
+   "description": "Status of bypass digital input 3",
+   "units": "",
+   "access": "R",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BI",
+   "instance": 8,
+   "name": "DI 4 ACT",
+   "description": "Status of bypass digital input 4",
+   "units": "",
+   "access": "R",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BI",
+   "instance": 9,
+   "name": "DI 5 ACT",
+   "description": "Status of bypass digital input 5",
+   "units": "",
+   "access": "R",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BI",
+   "instance": 10,
+   "name": "DI 6 ACT",
+   "description": "Status of bypass digital input 6",
+   "units": "",
+   "access": "R",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BO",
+   "instance": 0,
+   "name": "RO1 COMMAND",
+   "description": "Bypass relay output 1 state; needs 1401 = COMM",
+   "units": "",
+   "access": "C",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BO",
+   "instance": 1,
+   "name": "RO2 COMMAND",
+   "description": "Bypass relay output 2 state; needs 1404 = COMM",
+   "units": "",
+   "access": "C",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BO",
+   "instance": 2,
+   "name": "RO3 COMMAND",
+   "description": "Bypass relay output 3 state; needs 1407 = COMM",
+   "units": "",
+   "access": "C",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BO",
+   "instance": 3,
+   "name": "RO4 COMMAND",
+   "description": "Bypass relay output 4 state; needs 1410 = COMM and OREL-01",
+   "units": "",
+   "access": "C",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BO",
+   "instance": 4,
+   "name": "RO5 COMMAND",
+   "description": "Bypass relay output 5 state; needs 1413 = COMM and OREL-01",
+   "units": "",
+   "access": "C",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BV",
+   "instance": 0,
+   "name": "SYS RUN ACT",
+   "description": "System run status, any control source",
+   "units": "",
+   "access": "R",
+   "states": "Active: RUN, Inactive: STOP"
+  },
+  {
+   "type": "BV",
+   "instance": 1,
+   "name": "SYST START ACT",
+   "description": "System started status, any control source",
+   "units": "",
+   "access": "R",
+   "states": "Active: START, Inactive: NO START"
+  },
+  {
+   "type": "BV",
+   "instance": 2,
+   "name": "BYP FLT ACT",
+   "description": "Bypass fault status",
+   "units": "",
+   "access": "R",
+   "states": "Active: FAULT, Inactive: OK"
+  },
+  {
+   "type": "BV",
+   "instance": 3,
+   "name": "SYS FLT ACT",
+   "description": "System fault status",
+   "units": "",
+   "access": "R",
+   "states": "Active: FAULT, Inactive: OK"
+  },
+  {
+   "type": "BV",
+   "instance": 4,
+   "name": "SYSTEM MODE",
+   "description": "Whether bypass or drive runs the motor",
+   "units": "",
+   "access": "R",
+   "states": "Active: BYPASS, Inactive: DRIVE"
+  },
+  {
+   "type": "BV",
+   "instance": 5,
+   "name": "ALARM ACT",
+   "description": "Bypass alarm status",
+   "units": "",
+   "access": "R",
+   "states": "Active: ALARM, Inactive: OK"
+  },
+  {
+   "type": "BV",
+   "instance": 6,
+   "name": "BYP RUN ACT",
+   "description": "Bypass run status, any control source",
+   "units": "",
+   "access": "R",
+   "states": "Active: RUN, Inactive: STOP"
+  },
+  {
+   "type": "BV",
+   "instance": 7,
+   "name": "READY TO RUN",
+   "description": "System ready for a run command",
+   "units": "",
+   "access": "R",
+   "states": "Active: READY, Inactive: NO READY"
+  },
+  {
+   "type": "BV",
+   "instance": 8,
+   "name": "UNDERLOAD",
+   "description": "System in underload",
+   "units": "",
+   "access": "R",
+   "states": "Active: YES, Inactive: NO"
+  },
+  {
+   "type": "BV",
+   "instance": 9,
+   "name": "ENABLE ACT",
+   "description": "Combined run and start enable status",
+   "units": "",
+   "access": "R",
+   "states": "Active: ENABLE, Inactive: DISABLE"
+  },
+  {
+   "type": "BV",
+   "instance": 10,
+   "name": "RUN/STOP CMD",
+   "description": "System start command; needs 1601 = COMM",
+   "units": "",
+   "access": "C",
+   "states": "Active: RUN, Inactive: STOP"
+  },
+  {
+   "type": "BV",
+   "instance": 11,
+   "name": "OVERRIDE CMD",
+   "description": "Command override 2; needs 1701 = COMM",
+   "units": "",
+   "access": "C",
+   "states": "Active: YES, Inactive: NO"
+  },
+  {
+   "type": "BV",
+   "instance": 12,
+   "name": "RUN ENA CMD",
+   "description": "System run enable; needs 1602 = COMM",
+   "units": "",
+   "access": "C",
+   "states": "Active: ENABLE, Inactive: DISABLE"
+  },
+  {
+   "type": "BV",
+   "instance": 13,
+   "name": "OVERRIDE ACT",
+   "description": "Override 1 or 2 active",
+   "units": "",
+   "access": "R",
+   "states": "Active: YES, Inactive: NO"
+  },
+  {
+   "type": "BV",
+   "instance": 14,
+   "name": "FAULT RESET",
+   "description": "Reset a bypass fault; needs 1607 = COMM",
+   "units": "",
+   "access": "C",
+   "states": "Active: RESET, Inactive: NO"
+  },
+  {
+   "type": "BV",
+   "instance": 15,
+   "name": "START ENABLE 1",
+   "description": "System start enable 1; needs 1603 = COMM",
+   "units": "",
+   "access": "C",
+   "states": "Active: ENABLE, Inactive: DISABLE"
+  },
+  {
+   "type": "BV",
+   "instance": 16,
+   "name": "START ENABLE 2",
+   "description": "System start enable 2; needs 1604 = COMM",
+   "units": "",
+   "access": "C",
+   "states": "Active: ENABLE, Inactive: DISABLE"
+  },
+  {
+   "type": "BV",
+   "instance": 17,
+   "name": "START ENABLE 3",
+   "description": "System start enable 3; needs 1605 = COMM",
+   "units": "",
+   "access": "C",
+   "states": "Active: ENABLE, Inactive: DISABLE"
+  },
+  {
+   "type": "BV",
+   "instance": 18,
+   "name": "START ENABLE 4",
+   "description": "System start enable 4; needs 1606 = COMM",
+   "units": "",
+   "access": "C",
+   "states": "Active: ENABLE, Inactive: DISABLE"
+  },
+  {
+   "type": "BV",
+   "instance": 19,
+   "name": "PAR LOCK",
+   "description": "Locks parameter changes from the panel",
+   "units": "",
+   "access": "W",
+   "states": "Active: LOCK, Inactive: UNLOCK"
+  },
+  {
+   "type": "BV",
+   "instance": 20,
+   "name": "CTL OVERRIDE CMD",
+   "description": "Puts the bypass in BACnet control override",
+   "units": "",
+   "access": "C",
+   "states": "Active: ON, Inactive: OFF"
+  },
+  {
+   "type": "BV",
+   "instance": 21,
+   "name": "MBOX READ",
+   "description": "Reads the parameter named in AV13 into AV14",
+   "units": "",
+   "access": "W",
+   "states": "Active: READ, Inactive: RESET"
+  },
+  {
+   "type": "BV",
+   "instance": 22,
+   "name": "MBOX WRITE",
+   "description": "Writes AV14 to the parameter named in AV13",
+   "units": "",
+   "access": "W",
+   "states": "Active: WRITE, Inactive: RESET"
+  },
+  {
+   "type": "AV",
+   "instance": 0,
+   "name": "CURRENT",
+   "description": "Measured output current (par. 0101)",
+   "units": "A",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1,
+   "name": "BYPASS MODE",
+   "description": "Hand/Off/Auto status of the bypass",
+   "units": "",
+   "access": "R",
+   "states": "0=OFF, 1=HAND, 2=AUTO"
+  },
+  {
+   "type": "AV",
+   "instance": 2,
+   "name": "BYP RUN DLY",
+   "description": "Bypass run delay (par. 1614)",
+   "units": "s",
+   "access": "W",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 3,
+   "name": "LAST FLT",
+   "description": "Last bypass fault (par. 0401)",
+   "units": "",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 4,
+   "name": "ALARM WORD 1",
+   "description": "Bypass alarm word 1 (par. 0308)",
+   "units": "",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 5,
+   "name": "ALARM WORD 2",
+   "description": "Bypass alarm word 2 (par. 0309)",
+   "units": "",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 6,
+   "name": "INPUT VOLT",
+   "description": "Average line-to-line input voltage",
+   "units": "V",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 7,
+   "name": "PCB TEMP",
+   "description": "Bypass board temperature",
+   "units": "°C",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 8,
+   "name": "KW HOURS",
+   "description": "Bypass mode kilowatt hours",
+   "units": "kWh",
+   "access": "W",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 9,
+   "name": "RUN TIME",
+   "description": "Bypass mode run hours",
+   "units": "h",
+   "access": "W",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 10,
+   "name": "A-B VOLT",
+   "description": "Phase A to phase B voltage",
+   "units": "V",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 11,
+   "name": "B-C VOLT",
+   "description": "Phase B to phase C voltage",
+   "units": "V",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 12,
+   "name": "C-B VOLT",
+   "description": "Phase C to phase A voltage",
+   "units": "V",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 13,
+   "name": "MBOX PARAM",
+   "description": "Parameter number for the mailbox",
+   "units": "",
+   "access": "W",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 14,
+   "name": "MBOX DATA",
+   "description": "Mailbox value read or to be written",
+   "units": "",
+   "access": "W",
+   "states": ""
+  }
+ ],
+ "page": "https://easybacnet.com/bacnet-points-lists/abb/ach550-e-clipse-bypass",
+ "note": "Provided as-is. Point availability varies by firmware and options; verify against the live device.",
+ "disclaimer": "DISCLAIMER: reference only, provided AS IS with no warranty. May contain errors or be out of date. You must verify every point against the manufacturer's current documentation and the live device before use. easybacnet.com accepts no liability for its use and is not affiliated with the manufacturer. Terms: https://easybacnet.com/terms#content"
+}
