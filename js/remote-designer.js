@@ -627,7 +627,7 @@ async function pictureToBase64(file) {
     }
     scale *= 0.75;
   }
-  throw new Error("That picture is too big. Try a smaller one.");
+  throw Object.assign(new Error("That picture is too big. Try a smaller one."), { ownMessage: true });
 }
 if ($("bgFile")) {
   $("bgFile").onchange = async (e) => {
@@ -639,7 +639,7 @@ if ($("bgFile")) {
       model.bg = await pictureToBase64(f);
       if (model.bgDim == null) model.bgDim = 40;
       fillBgForm(); commit();
-    } catch (err) { flash(err.message || "Couldn't read that picture."); }
+    } catch (err) { flash(err && err.ownMessage ? err.message : "Couldn't read that picture. Try a JPG or PNG."); }
   };
   $("bgRemove").onclick = () => { model.bg = ""; fillBgForm(); commit(); };
   $("bgDim").oninput = () => { model.bgDim = Math.max(0, Math.min(80, +$("bgDim").value || 0)); render(); };
@@ -1296,9 +1296,11 @@ function renderRecent() {
     const c = list[+b.dataset.open];
     try {
       load(fromLayoutJson(c.layout));
-      lastCode = { code: c.code, editKey: c.editKey, expires: c.expires, savedJson: JSON.stringify(toLayoutJson()), name: c.name };
+      lastCode = { code: c.code, editKey: c.editKey, expires: c.expires, days: c.days || 30, savedJson: JSON.stringify(toLayoutJson()), name: c.name };
       render();
-      setCodeMsg("Opened. Change it and use Save changes to update the same code.", "ok");
+      setCodeMsg(c.bgDropped
+        ? "Opened. This browser no longer has this remote's background picture: choose it again before Save changes, or the code loses it."
+        : "Opened. Change it and use Save changes to update the same code.", c.bgDropped ? "err" : "ok");
     } catch (e) { setCodeMsg(e.message, "err"); }
   });
   $("recent").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => deleteCode(list[+b.dataset.del]));
@@ -1407,7 +1409,7 @@ $("templates").querySelectorAll("button").forEach((b) => b.onclick = () => {
   const want = normalizeRemoteCode(new URLSearchParams(location.search).get("code") || "");
   if (want) {
     const c = savedCodes().find((x) => x.code === want);
-    if (c) try { model = fromLayoutJson(c.layout); lastCode = { code: c.code, editKey: c.editKey, expires: c.expires, savedJson: JSON.stringify(toLayoutJson()), name: c.name }; } catch {}
+    if (c) try { model = fromLayoutJson(c.layout); lastCode = { code: c.code, editKey: c.editKey, expires: c.expires, days: c.days || 30, savedJson: JSON.stringify(toLayoutJson()), name: c.name }; } catch {}
   }
   lastSnap = snapshot();
   // First visit (nothing placed yet): show the templates, the quickest start.

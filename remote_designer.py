@@ -532,16 +532,22 @@ _ADV = _GRID + _BG + _ADV
 _FILES = PAGE[PAGE.index('      <div class="btns">\n        <button class="btn" id="dlFile">'):PAGE.index('    </section>\n  </div>\n</main>')]
 
 
+# Tim picked F (2026-12-16): it is the designer. Set TRIALS = True to build the
+# other layouts again (with a switcher in the header) for side-by-side tests.
+TRIALS = False
+
+
 def _header(on):
     links = [("Classic", "remote-designer.html", "classic"), ("B: phone first", "remote-designer-b.html", "b"),
              ("B3: quick toolbar", "remote-designer-b3.html", "b3"),
              ("F: toolbox", "remote-designer-f.html", "f")]
-    sw = "".join('<a href="%s"%s>%s</a>' % (h, ' class="on"' if k == on else "", n) for n, h, k in links)
+    sw = "".join('<a href="%s"%s>%s</a>' % (h, ' class="on"' if k == on else "", n) for n, h, k in links) if TRIALS else ""
+    links = [(n, h.replace("remote-designer.html", "remote-designer-classic.html"), k) for n, h, k in links]
     return ('<header class="site">\n'
             '  <a class="home" href="../index.html"><img src="../icon.svg" alt="" width="26" height="26" style="border-radius:6px"><span>Easy BACnet</span></a>\n'
             '  <span class="muted">&middot; Remote Designer</span> <span class="beta">BETA</span>\n'
-            '  <nav class="layouts" aria-label="Designer layouts">%s</nav>\n'
-            '  <a class="getapp" href="%%(play)s" rel="noopener">Get the app</a>\n'
+            + ('  <nav class="layouts" aria-label="Designer layouts">%s</nav>\n' if TRIALS else '%s')
+            + '  <a class="getapp" href="%%(play)s" rel="noopener">Get the app</a>\n'
             '</header>\n') % sw
 
 
@@ -886,7 +892,8 @@ PAGE_CLASSIC = PAGE.replace('      <details id="advBox" class="adv">', _GRID + '
 
 def build(write):
     """Writes the pages; returns (sitemap paths, llms.txt lines). Beta: not in the sitemap."""
-    for slug, page in ((SLUG, PAGE_CLASSIC), (SLUG + "-b", PAGE_B), (SLUG + "-b3", PAGE_B3), (SLUG + "-f", PAGE_F)):
+    pages = ((SLUG + "-classic", PAGE_CLASSIC), (SLUG + "-b", PAGE_B), (SLUG + "-b3", PAGE_B3), (SLUG + "-f", PAGE_F)) if TRIALS else ()
+    for slug, page in ((SLUG, PAGE_F.replace("Remote Designer F (beta)", "Remote Designer (beta)")),) + pages:
         write(slug + ".html", page.replace("%(play)s", PLAY).replace("%(api)s", API_PROD))
     return [], []
 
