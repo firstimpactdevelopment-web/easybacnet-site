@@ -1,0 +1,334 @@
+{
+ "manufacturer": "PoolPak",
+ "manufacturer_slug": "poolpak",
+ "model": "PoolComPak (PCP) dehumidifier, ECC-PCP controller, BACnet MS/TP interface",
+ "model_slug": "poolcompak-pcp-eccpcp-bacnet-mstp",
+ "aliases": [
+  "PCP",
+  "PoolComPak",
+  "ECC-PCP",
+  "pCONet",
+  "EG5-PCPBNMSTP"
+ ],
+ "equipment_type": "Natatorium (pool) dehumidifier",
+ "applies_to": "PoolComPak dehumidifiers fitted with the ECC-PCP controller and the Carel pCONet BACnet MS/TP interface card.",
+ "summary": "The smaller PoolComPak presents 25 objects through a Carel pCONet MS/TP card: 13 Analog Values and 12 Binary Values. The Analog Values carry return air, outside air, cold surface and pool temperatures, return air humidity, the active fault code and compressor fault count, and readable and writeable copies of the return air temperature, pool water temperature and return air humidity set points. The Binary Values report purge, AC proof, pool heating, aux pool heating, dehumidification, air heating, air cooling and the two aux air heat stages, and let the BAS force purge or non-purge mode and clear the alarm flag.",
+ "bacnet_transport": [
+  "BACnet MS/TP"
+ ],
+ "firmware": null,
+ "default_device_instance": "77000",
+ "access_inferred": false,
+ "notes": [
+  "The interface is a Carel card in the controller's serial card slot, so the object map is the controller's, not the card's.",
+  "The controller's own serial settings have to match before the card talks to it: baud rate 19200 and BAS address 1.",
+  "This is a 2010 users guide captured from the Internet Archive; check with PoolPak before relying on it for current units."
+ ],
+ "source": {
+  "title": "PoolComPak BACnet MS/TP BAS Interface Users Guide",
+  "doc_number": "EG5-PCPBNMSTP",
+  "revision_date": "2010-10-06",
+  "url": "https://web.archive.org/web/20120202043428id_/http://www.poolpak.com:80/download/pcp/PoolComPak_BACnet_Interface_EG5-PCPBNMSTP_REV-%2020101006.pdf",
+  "unofficial": true,
+  "host": "Internet Archive (Wayback Machine)"
+ },
+ "integration": {
+  "summary": "The card ships as device instance 77000 at station address 0, so set a station address before putting it on a live MS/TP trunk. Read AV 1, AV 4 and AV 5 for return air temperature, return air humidity and pool temperature, and AV 1001 for the active fault code. Set points are written to the _W objects and confirmed on the matching _R object. Purge is forced with the ForcePurge and ForceNoPurge pair.",
+  "minimum_points": [
+   {
+    "ref": "AV 1",
+    "name": "RtnAirTemp",
+    "why": "Return air temperature"
+   },
+   {
+    "ref": "AV 4",
+    "name": "RtnAirRH",
+    "why": "Return air humidity, %"
+   },
+   {
+    "ref": "AV 5",
+    "name": "PoolTemp",
+    "why": "Pool water temperature"
+   },
+   {
+    "ref": "AV 1006",
+    "name": "BASRtnTempSetp_W",
+    "why": "Write the return air temperature set point"
+   },
+   {
+    "ref": "AV 1003",
+    "name": "RtnTempSetp_R",
+    "why": "Read back the set point the controller accepted"
+   },
+   {
+    "ref": "AV 1001",
+    "name": "ActvFault",
+    "why": "Most significant active fault"
+   },
+   {
+    "ref": "BV 12",
+    "name": "ActvAlmPres",
+    "why": "Alarm flag; write Off to clear"
+   },
+   {
+    "ref": "BV 5",
+    "name": "DehumidActv",
+    "why": "Dehumidification running"
+   },
+   {
+    "ref": "BV 10",
+    "name": "ForcePurge",
+    "why": "Force purge mode"
+   }
+  ],
+  "enable": "There is no run/stop object. The BAS steers the unit through the forced purge Binary Values and the writeable set points only.",
+  "heartbeat": "No heartbeat or watchdog object is listed; the unit keeps running on its own controls if the BAS stops writing.",
+  "remote_sensors": null,
+  "setup": [
+   "BACnet MS/TP on the three-wire RS-485 terminals of the pCONet card in the CM1 serial slot.",
+   "Factory card settings: device instance 77000, station address 0, Max Master 127, Max Info Frames 20, baud 38400, APDU timeout 5000 ms, 3 retries.",
+   "Station address and MS/TP baud rate are changed with Carel's BACset utility, not from the controller keypad.",
+   "In the controller's Unit Config menu (service password 0005, factory password 9995): baud rate 19200 and BAS address 1. These are the internal link to the card, not the MS/TP settings.",
+   "The card's termination jumpers P1 (510 ohm to ground), P2 (120 ohm across the data pair) and P3 (510 ohm to +5 V) are all fitted at the factory; they belong only at the ends of the trunk."
+  ],
+  "gotchas": [
+   "Each set point has two objects, a readable one and a writeable one. Write the new value to the writeable object, then read the matching readable object to confirm the controller took it: the controller clamps out-of-range values and the readable object then shows the limit it applied instead.",
+   "The controller's set point limits are return air 70-95 °F, return air humidity 40-65 % and pool water 70-104 °F. Temperature set points are whole degrees Fahrenheit.",
+   "The active-alarm Binary Value mirrors the red light in the control module's alarm button. Writing it to Off clears the alarm flag; if a fault is still active it goes back to On by itself.",
+   "Purge takes a pair of objects, not one: ForcePurge On with ForceNoPurge Off forces purge, and the other way round forces non-purge. The freeze protection routine still overrides it.",
+   "Instance numbers are not one continuous run: the live readings are AV 1 to AV 5 and everything else is AV 1001 upwards.",
+   "The baud rate in the controller menu (19200) is the internal link between controller and card. It is not the MS/TP baud rate, which is 38400 from the factory.",
+   "The guide prints the temperature readings in °C and the temperature set points in °F; the units here are copied as printed. Check a known value on site before you scale anything."
+  ]
+ },
+ "points": [
+  {
+   "type": "AV",
+   "instance": 1,
+   "name": "RtnAirTemp",
+   "description": "Return Air Temperature",
+   "units": "°C",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 2,
+   "name": "OutsAirTemp",
+   "description": "Outside Air Temperature",
+   "units": "°C",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 3,
+   "name": "SurfaceTemp",
+   "description": "Cold Surface Temperature",
+   "units": "°C",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 4,
+   "name": "RtnAirRH",
+   "description": "Return Air Relative Humidity",
+   "units": "%",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 5,
+   "name": "PoolTemp",
+   "description": "Pool Temperature",
+   "units": "°C",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1001,
+   "name": "ActvFault",
+   "description": "Active Fault Code",
+   "units": "",
+   "access": "R",
+   "states": "0=No active fault, 1=System in off mode, aux water heating still enabled, 2=System startup active, 4=Fan motor overload tripped, 5=Fire trip active, 7=Space temperature out of normal range, 12=Defrost mode active, 13=Low refrigerant pressure, 14=High compressor motor temperature, 15=High refrigerant pressure, 16=Space temperature sensor failure, 17=Space relative humidity sensor failure, 18=Pool water temperature sensor failure, 19=Outside air temperature sensor failure, 20=Surface temperature sensor failure, 21=Controller failed self diagnostic test, 22=Compressor locked out after 10 faults"
+  },
+  {
+   "type": "AV",
+   "instance": 1002,
+   "name": "FaultCount",
+   "description": "Compressor Fault Count",
+   "units": "",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1003,
+   "name": "RtnTempSetp_R",
+   "description": "Return Air Temp Set Point (Readable)",
+   "units": "°F",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1004,
+   "name": "PoolTempSetp_R",
+   "description": "Pool Water Temp Set Point (Readable)",
+   "units": "°F",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1005,
+   "name": "RtnRHSetp_R",
+   "description": "Return Air RH Set Point (Readable)",
+   "units": "%",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1006,
+   "name": "BASRtnTempSetp_W",
+   "description": "Return Air Temp Set Point (Writeable)",
+   "units": "°F",
+   "access": "W",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1007,
+   "name": "BASPoolTempSetp_W",
+   "description": "Pool Water Temp Set Point (Writeable)",
+   "units": "°F",
+   "access": "W",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1008,
+   "name": "BASRtnRHSetp_W",
+   "description": "Return Air RH Set Point (Writeable)",
+   "units": "%",
+   "access": "W",
+   "states": ""
+  },
+  {
+   "type": "BV",
+   "instance": 1,
+   "name": "PurgeMode",
+   "description": "Purge Mode Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 2,
+   "name": "ACProof",
+   "description": "AC Proof Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 3,
+   "name": "PoolHeatActv",
+   "description": "Pool Heating Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 4,
+   "name": "AuxPoolHeatActv",
+   "description": "Aux Pool Heating Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 5,
+   "name": "DehumidActv",
+   "description": "Dehumidification Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 6,
+   "name": "AirHeatActv",
+   "description": "Air Heating Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 7,
+   "name": "AirCoolActv",
+   "description": "Air Cooling Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 8,
+   "name": "AuxAirHt1Actv",
+   "description": "Aux Air Heating Stage 1 Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 9,
+   "name": "AuxAirHt2Actv",
+   "description": "Aux Air Heating Stage 2 Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 10,
+   "name": "ForcePurge",
+   "description": "Force Purge Mode (Writeable)",
+   "units": "",
+   "access": "W",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 11,
+   "name": "ForceNoPurge",
+   "description": "Force No Purge Mode (Writeable)",
+   "units": "",
+   "access": "W",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 12,
+   "name": "ActvAlmPres",
+   "description": "Active Alarm Present",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  }
+ ],
+ "page": "https://easybacnet.com/bacnet-points-lists/poolpak/poolcompak-pcp-eccpcp-bacnet-mstp",
+ "note": "Provided as-is. Point availability varies by firmware and options; verify against the live device.",
+ "disclaimer": "DISCLAIMER: reference only, provided AS IS with no warranty. May contain errors or be out of date. You must verify every point against the manufacturer's current documentation and the live device before use. easybacnet.com accepts no liability for its use and is not affiliated with the manufacturer. Terms: https://easybacnet.com/terms#content"
+}

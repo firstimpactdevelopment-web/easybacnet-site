@@ -1,0 +1,2854 @@
+{
+  "manufacturer": "Trane",
+  "manufacturer_slug": "trane",
+  "model": "TCAA packaged air-cooled magnetic-bearing chiller",
+  "model_slug": "tcaa-air-cooled-chiller",
+  "short_model": "TCAA",
+  "aliases": [
+    "Trane TCAA",
+    "TCA-SVX001C-EN",
+    "Trane air-cooled magnetic bearing chiller",
+    "Trane TCAA chiller BMS"
+  ],
+  "equipment_type": "Air-cooled chiller",
+  "applies_to": "Trane TCAA packaged air-cooled chillers with magnetic-bearing compressors, through the unit's standard BMS interface.",
+  "summary": "A large read-mostly map: 100 analog objects carrying the chiller's temperatures, pressures, currents, power and capacity, per-compressor data for up to six magnetic-bearing compressors, fan-bank speeds and states, free cooling, pump speed and differential pressure; 196 binary objects covering every fault and status bit the chiller can raise; and just eight writable values. The eight are what the BMS actually controls: the chiller enable, the setpoint, flow setpoint, external load limit in kW, adiabatic cooling, the low-noise mode and its fan-speed limit, and the general alarm reset.",
+  "bacnet_transport": [
+    "BACnet IP",
+    "BACnet MS/TP"
+  ],
+  "firmware": null,
+  "default_device_instance": null,
+  "access_inferred": false,
+  "notes": [
+    "The BMS interface is a FieldServer ProtoNode from MSA Safety with a Trane-specific configuration, not the chiller's own controller. The object list is the gateway's map.",
+    "Every object is read-only except the AV objects. The AO and BO objects, including the ones that look like commands, are feedback.",
+    "The alarm reset needs the value 2, not 1: writing 1 does nothing.",
+    "The same gateway also speaks Modbus RTU, Modbus TCP, N2 Metasys, EtherNet/IP and (with extra hardware) LonWorks. The Modbus register for each object is printed alongside the BACnet instance in the IOM, so one map covers all of them.",
+    "Analog values are integers with one implied decimal: a reading of 452 means 45.2. The IOM marks which objects this applies to in its description column.",
+    "Ethernet port 1 is reserved for the chiller's internal Modbus TCP communication and is set at the factory. Use the other port for the BMS.",
+    "Instance IDs, baud rate, parity and security are all left to field start-up. The IOM prints a factory default password for the interface; change it when the unit is commissioned.",
+    "Chiller state and compressor state come through as analog objects holding an enumeration, not as multistate objects. The state numbers are on the chiller's own Details page, not in the BMS table.",
+    "Spare Scaled Data and Spare Unscaled Data objects are placeholders with nothing behind them on a standard unit. Leave them out of the BMS.",
+    "DTC1 to DTC6 are the compressors. A chiller with fewer compressors still exposes all six sets of objects; the unused ones read zero.",
+    "Chiller Enable and Chiller Setpoint appear twice: AO 1 and AO 2 are the read-only feedback, AV 108 and AV 107 are the writable versions. The AV pair only accepts writes once the matching option is enabled on the chiller's HMI Configuration screen; until then the chiller takes its enable and setpoint from a local or hardwired source.",
+    "Low Noise Setpoint (AV 104) is a percentage of full fan speed, not a sound level.",
+    "Chiller External Load Limiting (AV 105) is a setpoint in kW, while Chiller Limit (AO 8) is a percentage. They are not the same number.",
+    "Chiller Flow Setpoint (AV 106) is in the units of whichever setpoint mode the chiller is set to.",
+    "Adiabatic Cooling EN (AV 102) only does something if the unit has the adiabatic option fitted.",
+    "This map is close to, but not the same as, the Thermafit TACW water-cooled chiller's. Instance numbers differ throughout; do not reuse one map for the other."
+  ],
+  "source": {
+    "title": "TCAA Packaged Air-Cooled Chiller Installation, Operation, and Maintenance",
+    "doc_number": "TCA-SVX001C-EN",
+    "revision_date": "2026-06",
+    "url": "https://elibrary.tranetechnologies.com/public/commercial-hvac/Literature/Installation%20Operation%20and%20Maintenance/TCA-SVX001C-EN_06222026.pdf",
+    "private": false
+  },
+  "integration": {
+    "summary": "Write the enable, the chilled water setpoint and the load limit, and read the leaving water temperature, chiller state, capacity, power and the general alarm. Everything else on this list is diagnostics; map what the site actually needs rather than all 304 objects.",
+    "enable": "AV 108 Chiller Enable is the on/off command, and AO 1 reports it back. Enabling BMS control is a setting on the chiller's HMI Configuration screen: with it off the chiller ignores the BACnet enable and follows its local or hardwired signal.",
+    "heartbeat": null,
+    "remote_sensors": null,
+    "setup": [
+      "Enable BMS control of the setpoint and the enable on the chiller's HMI Configuration screen before expecting AV 107 and AV 108 to take a write.",
+      "Agree the device instance, baud rate and parity at start-up; the factory leaves them unset.",
+      "Change the BMS interface password at commissioning: the IOM ships a documented default."
+    ],
+    "gotchas": [
+      "Objects that read like commands, such as AO 1 Chiller Enable and AO 7 Condenser Setpoint, are read-only feedback. The writable copies are in the AV block.",
+      "Alarm reset is AV 101 and needs the value 2.",
+      "Analog values carry one implied decimal; scale by ten in the BMS or every temperature will read ten times high."
+    ],
+    "minimum_points": [
+      {
+        "ref": "AV 108",
+        "name": "Chiller Enable",
+        "why": "BMS on/off command"
+      },
+      {
+        "ref": "AV 107",
+        "name": "Chiller Setpoint",
+        "why": "Chilled water setpoint from the BMS"
+      },
+      {
+        "ref": "AV 105",
+        "name": "Chiller External Load Limiting",
+        "why": "Load limit in kW"
+      },
+      {
+        "ref": "AV 101",
+        "name": "General Alarm Reset",
+        "why": "Clears alarms; write 2"
+      },
+      {
+        "ref": "AO 9",
+        "name": "Chiller State",
+        "why": "Operating state, enumerated"
+      },
+      {
+        "ref": "AO 4",
+        "name": "Chiller Outlet Fluid Temperature",
+        "why": "Leaving chilled water temperature"
+      },
+      {
+        "ref": "AO 46",
+        "name": "Chiller Capacity",
+        "why": "Current capacity"
+      },
+      {
+        "ref": "AO 10",
+        "name": "Chiller Power",
+        "why": "Chiller input power"
+      },
+      {
+        "ref": "AO 73",
+        "name": "General Alarm",
+        "why": "Any active chiller alarm"
+      },
+      {
+        "ref": "AO 74",
+        "name": "Actual SP",
+        "why": "Setpoint the chiller is working to"
+      }
+    ]
+  },
+  "points": [
+    {
+      "type": "AO",
+      "instance": 1,
+      "name": "Chiller Enable",
+      "description": "Chiller Enable Set from BMS and Feedback",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 2,
+      "name": "Chiller User Setpoint",
+      "description": "Chiller Setpoint from BMS",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 3,
+      "name": "Chiller Inlet Fluid Temperature",
+      "description": "Chiller Inlet Temperature (Integer Value with 1 implied decimals)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 4,
+      "name": "Chiller Outlet Fluid Temperature",
+      "description": "Chiller Outlet Temperature (Integer Value with 1 implied decimals)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 5,
+      "name": "Condenser Inlet Fluid Temperature",
+      "description": "Condenser Inlet Temperature (Integer Value with 1 implied decimals)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 6,
+      "name": "Condenser Outlet Fluid Temperature",
+      "description": "Condenser Outlet Temperature (Integer Value with 1 implied decimals)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 7,
+      "name": "Condenser Setpoint",
+      "description": "Condenser Setpoint (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 8,
+      "name": "Chiller Limit",
+      "description": "Chiller Limit Percent (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 9,
+      "name": "Chiller State",
+      "description": "Chiller State (see Details Page for State Enumeration)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 10,
+      "name": "Chiller Power",
+      "description": "Chiller Power (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 11,
+      "name": "Chiller 3-Phase Current",
+      "description": "Chiller Current",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 12,
+      "name": "DTC1 Compressor Power",
+      "description": "Compressor Power (Integer Value with 1 implied decimal) - Compressor #1",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 13,
+      "name": "DTC2 Compressor Power",
+      "description": "Compressor Power (Integer Value with 1 implied decimal) - Compressor #2",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 14,
+      "name": "DTC3 Compressor Power",
+      "description": "Compressor Power (Integer Value with 1 implied decimal) - Compressor #3",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 15,
+      "name": "DTC4 Compressor Power",
+      "description": "Compressor Power (Integer Value with 1 implied decimal) - Compressor #4",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 16,
+      "name": "DTC5 Compressor Power",
+      "description": "Compressor Power (Integer Value with 1 implied decimal) - Compressor #5",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 17,
+      "name": "DTC6 Compressor Power",
+      "description": "Compressor Power (Integer Value with 1 implied decimal) - Compressor #6",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 18,
+      "name": "Chiller External Load Limiting",
+      "description": "Chiller External Load Limiting (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 19,
+      "name": "Chiller Flow Setpoint",
+      "description": "Chiller Flow Control Setpoint (Integer Value with implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 20,
+      "name": "DTC1 Suction Pressure",
+      "description": "Suction Pressure (Integer Value with 1 implied decimal) - Compressor #1",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 21,
+      "name": "DTC2 Suction Pressure",
+      "description": "Suction Pressure (Integer Value with 1 implied decimal) - Compressor #2",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 22,
+      "name": "DTC3 Suction Pressure",
+      "description": "Suction Pressure (Integer Value with 1 implied decimal) - Compressor #3",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 23,
+      "name": "DTC4 Suction Pressure",
+      "description": "Suction Pressure (Integer Value with 1 implied decimal) - Compressor #4",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 24,
+      "name": "DTC5 Suction Pressure",
+      "description": "Suction Pressure (Integer Value with 1 implied decimal) - Compressor #5",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 25,
+      "name": "DTC6 Suction Pressure",
+      "description": "Suction Pressure (Integer Value with 1 implied decimal) - Compressor #6",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 26,
+      "name": "ChillerStatus1",
+      "description": "Separated into bits - Alarms and Faults",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 27,
+      "name": "ChillerStatus2",
+      "description": "Separated into bits - Alarms and Faults",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 28,
+      "name": "Spare Unscaled Data 1",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 29,
+      "name": "Spare Unscaled Data 2",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 30,
+      "name": "DTC1 Compressor State",
+      "description": "Compressor State (see Details Page for State Enumeration) - Compressor #1",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 31,
+      "name": "DTC2 Compressor State",
+      "description": "Compressor State (see Details Page for State Enumeration) - Compressor #2",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 32,
+      "name": "DTC3 Compressor State",
+      "description": "Compressor State (see Details Page for State Enumeration) - Compressor #3",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 33,
+      "name": "DTC4 Compressor State",
+      "description": "Compressor State (see Details Page for State Enumeration) - Compressor #4",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 34,
+      "name": "DTC5 Compressor State",
+      "description": "Compressor State (see Details Page for State Enumeration) - Compressor #5",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 35,
+      "name": "DTC6 Compressor State",
+      "description": "Compressor State (see Details Page for State Enumeration) - Compressor #6",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 36,
+      "name": "Available Capacity",
+      "description": "Chiller Available Capacity in %",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 37,
+      "name": "Spare Unscaled Data 3",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 38,
+      "name": "DTC1 Discharge Pressure",
+      "description": "Discharge Pressure (Integer Value with 1 implied decimal) - Compressor #1",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 39,
+      "name": "DTC2 Discharge Pressure",
+      "description": "Discharge Pressure (Integer Value with 1 implied decimal) - Compressor #2",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 40,
+      "name": "DTC3 Discharge Pressure",
+      "description": "Discharge Pressure (Integer Value with 1 implied decimal) - Compressor #3",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 41,
+      "name": "DTC4 Discharge Pressure",
+      "description": "Discharge Pressure (Integer Value with 1 implied decimal) - Compressor #4",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 42,
+      "name": "DTC5 Discharge Pressure",
+      "description": "Discharge Pressure (Integer Value with 1 implied decimal) - Compressor #5",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 43,
+      "name": "DTC6 Discharge Pressure",
+      "description": "Discharge Pressure (Integer Value with 1 implied decimal) - Compressor #6",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 44,
+      "name": "Spare Scaled Data 1",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 45,
+      "name": "Spare Scaled Data 2",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 46,
+      "name": "Chiller Capacity",
+      "description": "Chiller Percent Capacity (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 47,
+      "name": "DTC1 3-Phase Current",
+      "description": "Compressor Current (Integer Value with 1 implied decimal) - Compressor #1",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 48,
+      "name": "DTC2 3-Phase Current",
+      "description": "Compressor Current (Integer Value with 1 implied decimal) - Compressor #2",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 49,
+      "name": "DTC3 3-Phase Current",
+      "description": "Compressor Current (Integer Value with 1 implied decimal) - Compressor #3",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 50,
+      "name": "DTC4 3-Phase Current",
+      "description": "Compressor Current (Integer Value with 1 implied decimal) - Compressor #4",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 51,
+      "name": "DTC5 3-Phase Current",
+      "description": "Compressor Current (Integer Value with 1 implied decimal) - Compressor #5",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 52,
+      "name": "DTC6 3-Phase Current",
+      "description": "Compressor Current (Integer Value with 1 implied decimal) - Compressor #6",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 53,
+      "name": "Spare Scaled Data 3",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 54,
+      "name": "Spare Scaled Data 4",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 55,
+      "name": "DTC1 Suction Temperature",
+      "description": "Suction Temperature (Integer Value with 1 implied decimal) - Compressor #1",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 56,
+      "name": "DTC2 Suction Temperature",
+      "description": "Suction Temperature (Integer Value with 1 implied decimal) - Compressor #2",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 57,
+      "name": "DTC3 Suction Temperature",
+      "description": "Suction Temperature (Integer Value with 1 implied decimal) - Compressor #3",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 58,
+      "name": "DTC4 Suction Temperature",
+      "description": "Suction Temperature (Integer Value with 1 implied decimal) - Compressor #4",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 59,
+      "name": "DTC5 Suction Temperature",
+      "description": "Suction Temperature (Integer Value with 1 implied decimal) - Compressor #5",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 60,
+      "name": "DTC6 Suction Temperature",
+      "description": "Suction Temperature (Integer Value with 1 implied decimal) - Compressor #6",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 61,
+      "name": "Spare Scaled Data 5",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 62,
+      "name": "Spare Scaled Data 6",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 63,
+      "name": "Spare Scaled Data 7",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 64,
+      "name": "Spare Scaled Data 8",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 65,
+      "name": "DTC1 Discharge Temperature",
+      "description": "Discharge Temperature (Integer Value with 1 implied decimal) - Compressor #1",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 66,
+      "name": "DTC2 Discharge Temperature",
+      "description": "Discharge Temperature (Integer Value with 1 implied decimal) - Compressor #2",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 67,
+      "name": "DTC3 Discharge Temperature",
+      "description": "Discharge Temperature (Integer Value with 1 implied decimal) - Compressor #3",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 68,
+      "name": "DTC4 Discharge Temperature",
+      "description": "Discharge Temperature (Integer Value with 1 implied decimal) - Compressor #4",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 69,
+      "name": "DTC5 Discharge Temperature",
+      "description": "Discharge Temperature (Integer Value with 1 implied decimal) - Compressor #5",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 70,
+      "name": "DTC6 Discharge Temperature",
+      "description": "Discharge Temperature (Integer Value with 1 implied decimal) - Compressor #6",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 71,
+      "name": "Spare Scaled Data 9",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 72,
+      "name": "Spare Scaled Data 10",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 73,
+      "name": "General Alarm",
+      "description": "Chiller General Alarm (1 - New Alarm Exists)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 74,
+      "name": "Actual SP",
+      "description": "Chiller Actual Setpoint (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 75,
+      "name": "Ambient Temperature",
+      "description": "Outside Air Temperature",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 76,
+      "name": "Condenser Fan Speed",
+      "description": "Fan Speed Control % Average",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 77,
+      "name": "ChillerFault1",
+      "description": "Chiller Fault word 1",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 78,
+      "name": "Chiller Flow",
+      "description": "Chiller Flow Rate",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 79,
+      "name": "Chiller Pump Speed",
+      "description": "Chiller Pump Speed",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 80,
+      "name": "ChillerFault2",
+      "description": "Chiller Fault word 2",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 81,
+      "name": "Pump DP",
+      "description": "Pump Differential Pressure",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 82,
+      "name": "FreeCool Valve",
+      "description": "FreeCooling Valve Position",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 83,
+      "name": "Fan Bank 1 State",
+      "description": "Fan Bank 1 Fan State",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 84,
+      "name": "Fan Bank 2 State",
+      "description": "Fan Bank 2 Fan State",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 85,
+      "name": "Fan Bank 3 State",
+      "description": "Fan Bank 3 Fan State",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 86,
+      "name": "Fan Bank 4 State",
+      "description": "Fan Bank 4 Fan State",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 87,
+      "name": "Average SDT",
+      "description": "Average SDT Temperature",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 88,
+      "name": "FreeCool Fan Speed",
+      "description": "Free Cooling Fan Speed",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 89,
+      "name": "FanBankSpeed1",
+      "description": "Fan Bank Speed (%) Circuit 1 (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 90,
+      "name": "FanBankSpeed2",
+      "description": "Fan Bank Speed (%) Circuit 2 (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 91,
+      "name": "FanBankSpeed3",
+      "description": "Fan Bank Speed (%) Circuit 3 (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 92,
+      "name": "FanBankSpeed4",
+      "description": "Fan Bank Speed (%) Circuit 4 (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 93,
+      "name": "LiquidLineTemp1",
+      "description": "Liquid Line Temperature Circuit 1 (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 94,
+      "name": "LiquidLineTemp2",
+      "description": "Liquid Line Temperature Circuit 2 (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 95,
+      "name": "LiquidLineTemp3",
+      "description": "Liquid Line Temperature Circuit 3 (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 96,
+      "name": "LiquidLineTemp4",
+      "description": "Liquid Line Temperature Circuit 4 (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 97,
+      "name": "Spare Scaled Data 11",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 98,
+      "name": "Spare Scaled Data 12",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 99,
+      "name": "Spare Scaled Data 13",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AO",
+      "instance": 100,
+      "name": "Spare Scaled Data 14",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 101,
+      "name": "General Alarm Reset",
+      "description": "Chiller General Alarm Reset (Send 2 to reset)",
+      "units": "",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 102,
+      "name": "Adiabatic Cooling EN",
+      "description": "Adiabatic Cooling Enable",
+      "units": "",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 103,
+      "name": "Low Noise EN",
+      "description": "Enable Fan Low Noise Function",
+      "units": "",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 104,
+      "name": "Low Noise Setpoint",
+      "description": "Fan Speed Setting for Low Noise",
+      "units": "",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 105,
+      "name": "Chiller External Load Limiting",
+      "description": "Chiller External Load Limiting (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 106,
+      "name": "Chiller Flow Setpoint",
+      "description": "Chiller Flow Control Setpoint (Integer Value with implied decimal)",
+      "units": "",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 107,
+      "name": "Chiller Setpoint",
+      "description": "Chiller Setpoint from BMS (Integer Value with 1 implied decimal)",
+      "units": "",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 108,
+      "name": "Chiller Enable",
+      "description": "Chiller Enable from BMS",
+      "units": "",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 109,
+      "name": "DTC1 Fault: Inverter Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 110,
+      "name": "DTC1 Fault: Discharge Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 111,
+      "name": "DTC1 Fault: Suction Pressure",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 112,
+      "name": "DTC1 Fault: Discharge Pressure",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 113,
+      "name": "DTC1 Fault: 3 Phase Over Current",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 114,
+      "name": "DTC1 Fault: Cavity Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 115,
+      "name": "DTC1 Fault: Leaving Air / Water",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 116,
+      "name": "DTC1 Fault: Total Compression Ratio Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 117,
+      "name": "DTC1 Fault: Generic Bearing Motor Compressor",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 118,
+      "name": "DTC1 Fault: Sensor Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 119,
+      "name": "DTC1 Fault: SCR Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 120,
+      "name": "DTC1 Fault: Lockout Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 121,
+      "name": "DTC1 Fault: Winding Temperature Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 122,
+      "name": "DTC1 Fault: Super Heat Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 123,
+      "name": "DTC2 Fault: Inverter Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 124,
+      "name": "DTC2 Fault: Discharge Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 125,
+      "name": "DTC2 Fault: Suction Pressure",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 126,
+      "name": "DTC2 Fault: Discharge Pressure",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 127,
+      "name": "DTC2 Fault: 3 Phase Over Current",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 128,
+      "name": "DTC2 Fault: Cavity Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 129,
+      "name": "DTC2 Fault: Leaving Air / Water",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 130,
+      "name": "DTC2 Fault: Total Compression Ratio Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 131,
+      "name": "DTC2 Fault: Generic Bearing Motor Compressor",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 132,
+      "name": "DTC2 Fault: Sensor Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 133,
+      "name": "DTC2 Fault: SCR Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 134,
+      "name": "DTC2 Fault: Lockout Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 135,
+      "name": "DTC2 Fault: Winding Temperature Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 136,
+      "name": "DTC2 Fault: Super Heat Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 137,
+      "name": "DTC3 Fault: Inverter Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 138,
+      "name": "DTC3 Fault: Discharge Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 139,
+      "name": "DTC3 Fault: Suction Pressure",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 140,
+      "name": "DTC3 Fault: Discharge Pressure",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 141,
+      "name": "DTC3 Fault: 3 Phase Over Current",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 142,
+      "name": "DTC3 Fault: Cavity Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 143,
+      "name": "DTC3 Fault: Leaving Air / Water",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 144,
+      "name": "DTC3 Fault: Total Compression Ratio Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 145,
+      "name": "DTC3 Fault: Generic Bearing Motor Compressor",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 146,
+      "name": "DTC3 Fault: Sensor Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 147,
+      "name": "DTC3 Fault: SCR Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 148,
+      "name": "DTC3 Fault: Lockout Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 149,
+      "name": "DTC3 Fault: Winding Temperature Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 150,
+      "name": "DTC3 Fault: Super Heat Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 151,
+      "name": "DTC4 Fault: Inverter Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 152,
+      "name": "DTC4 Fault: Discharge Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 153,
+      "name": "DTC4 Fault: Suction Pressure",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 154,
+      "name": "DTC4 Fault: Discharge Pressure",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 155,
+      "name": "DTC4 Fault: 3 Phase Over Current",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 156,
+      "name": "DTC4 Fault: Cavity Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 157,
+      "name": "DTC4 Fault: Leaving Air / Water",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 158,
+      "name": "DTC4 Fault: Total Compression Ratio Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 159,
+      "name": "DTC4 Fault: Generic Bearing Motor Compressor",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 160,
+      "name": "DTC4 Fault: Sensor Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 161,
+      "name": "DTC4 Fault: SCR Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 162,
+      "name": "DTC4 Fault: Lockout Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 163,
+      "name": "DTC4 Fault: Winding Temperature Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 164,
+      "name": "DTC4 Fault: Super Heat Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 165,
+      "name": "DTC5 Fault: Inverter Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 166,
+      "name": "DTC5 Fault: Discharge Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 167,
+      "name": "DTC5 Fault: Suction Pressure",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 168,
+      "name": "DTC5 Fault: Discharge Pressure",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 169,
+      "name": "DTC5 Fault: 3 Phase Over Current",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 170,
+      "name": "DTC5 Fault: Cavity Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 171,
+      "name": "DTC5 Fault: Leaving Air / Water",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 172,
+      "name": "DTC5 Fault: Total Compression Ratio Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 173,
+      "name": "DTC5 Fault: Generic Bearing Motor Compressor",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 174,
+      "name": "DTC5 Fault: Sensor Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 175,
+      "name": "DTC5 Fault: SCR Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 176,
+      "name": "DTC5 Fault: Lockout Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 177,
+      "name": "DTC5 Fault: Winding Temperature Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 178,
+      "name": "DTC5 Fault: Super Heat Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 179,
+      "name": "DTC6 Fault: Inverter Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 180,
+      "name": "DTC6 Fault: Discharge Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 181,
+      "name": "DTC6 Fault: Suction Pressure",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 182,
+      "name": "DTC6 Fault: Discharge Pressure",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 183,
+      "name": "DTC6 Fault: 3 Phase Over Current",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 184,
+      "name": "DTC6 Fault: Cavity Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 185,
+      "name": "DTC6 Fault: Leaving Air / Water",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 186,
+      "name": "DTC6 Fault: Total Compression Ratio Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 187,
+      "name": "DTC6 Fault: Generic Bearing Motor Compressor",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 188,
+      "name": "DTC6 Fault: Sensor Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 189,
+      "name": "DTC6 Fault: SCR Temperature",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 190,
+      "name": "DTC6 Fault: Lockout Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 191,
+      "name": "DTC6 Fault: Winding Temperature Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 192,
+      "name": "DTC6 Fault: Super Heat Fault",
+      "description": "DTCFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 193,
+      "name": "DTC1 Alarm: Inverter Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 194,
+      "name": "DTC1 Alarm: Discharge Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 195,
+      "name": "DTC1 Alarm: Suction Pressure",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 196,
+      "name": "DTC1 Alarm: Discharge Pressure",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 197,
+      "name": "DTC1 Alarm: 3 Phase Current",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 198,
+      "name": "DTC1 Alarm: Shaft / Cavity Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 199,
+      "name": "DTC1 Alarm: Leaving Water Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 200,
+      "name": "DTC1 Alarm: Total Compression Ratio",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 201,
+      "name": "DTC1 Alarm: SCR Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 202,
+      "name": "DTC1 Alarm: Super Heat Alarm",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 203,
+      "name": "DTC2 Alarm: Inverter Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 204,
+      "name": "DTC2 Alarm: Discharge Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 205,
+      "name": "DTC2 Alarm: Suction Pressure",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 206,
+      "name": "DTC2 Alarm: Discharge Pressure",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 207,
+      "name": "DTC2 Alarm: 3 Phase Current",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 208,
+      "name": "DTC2 Alarm: Shaft / Cavity Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 209,
+      "name": "DTC2 Alarm: Leaving Water Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 210,
+      "name": "DTC2 Alarm: Total Compression Ratio",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 211,
+      "name": "DTC2 Alarm: SCR Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 212,
+      "name": "DTC2 Alarm: Super Heat Alarm",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 213,
+      "name": "DTC3 Alarm: Inverter Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 214,
+      "name": "DTC3 Alarm: Discharge Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 215,
+      "name": "DTC3 Alarm: Suction Pressure",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 216,
+      "name": "DTC3 Alarm: Discharge Pressure",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 217,
+      "name": "DTC3 Alarm: 3 Phase Current",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 218,
+      "name": "DTC3 Alarm: Shaft / Cavity Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 219,
+      "name": "DTC3 Alarm: Leaving Water Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 220,
+      "name": "DTC3 Alarm: Total Compression Ratio",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 221,
+      "name": "DTC3 Alarm: SCR Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 222,
+      "name": "DTC3 Alarm: Super Heat Alarm",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 223,
+      "name": "DTC4 Alarm: Inverter Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 224,
+      "name": "DTC4 Alarm: Discharge Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 225,
+      "name": "DTC4 Alarm: Suction Pressure",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 226,
+      "name": "DTC4 Alarm: Discharge Pressure",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 227,
+      "name": "DTC4 Alarm: 3 Phase Current",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 228,
+      "name": "DTC4 Alarm: Shaft / Cavity Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 229,
+      "name": "DTC4 Alarm: Leaving Water Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 230,
+      "name": "DTC4 Alarm: Total Compression Ratio",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 231,
+      "name": "DTC4 Alarm: SCR Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 232,
+      "name": "DTC4 Alarm: Super Heat Alarm",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 233,
+      "name": "DTC5 Alarm: Inverter Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 234,
+      "name": "DTC5 Alarm: Discharge Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 235,
+      "name": "DTC5 Alarm: Suction Pressure",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 236,
+      "name": "DTC5 Alarm: Discharge Pressure",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 237,
+      "name": "DTC5 Alarm: 3 Phase Current",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 238,
+      "name": "DTC5 Alarm: Shaft / Cavity Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 239,
+      "name": "DTC5 Alarm: Leaving Water Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 240,
+      "name": "DTC5 Alarm: Total Compression Ratio",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 241,
+      "name": "DTC5 Alarm: SCR Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 242,
+      "name": "DTC5 Alarm: Super Heat Alarm",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 243,
+      "name": "DTC6 Alarm: Inverter Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 244,
+      "name": "DTC6 Alarm: Discharge Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 245,
+      "name": "DTC6 Alarm: Suction Pressure",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 246,
+      "name": "DTC6 Alarm: Discharge Pressure",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 247,
+      "name": "DTC6 Alarm: 3 Phase Current",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 248,
+      "name": "DTC6 Alarm: Shaft / Cavity Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 249,
+      "name": "DTC6 Alarm: Leaving Water Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 250,
+      "name": "DTC6 Alarm: Total Compression Ratio",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 251,
+      "name": "DTC6 Alarm: SCR Temperature",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 252,
+      "name": "DTC6 Alarm: Super Heat Alarm",
+      "description": "DTCAlarms, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 253,
+      "name": "Chiller: Evaporator Flow Fault",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 254,
+      "name": "Chiller: Condenser Flow Fault",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 255,
+      "name": "Chiller: Communication Fault",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 256,
+      "name": "Chiller: Evaporator Flow Fault with DPS",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 257,
+      "name": "Chiller: Condenser Flow Fault with DPS",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 258,
+      "name": "Chiller: Fan Fault FB1",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 259,
+      "name": "Chiller: Fan Fault FB2",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 260,
+      "name": "Chiller: Fan Fault FB3",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 261,
+      "name": "Chiller: Fan Fault FB4",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 262,
+      "name": "Chiller: HeatTrace Fault",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 263,
+      "name": "Chiller: Adiabatic System Fault",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 264,
+      "name": "Chiller: Spare Fault 1",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 265,
+      "name": "Chiller: Spare Fault 2",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 266,
+      "name": "Chiller: Spare Fault 3",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 267,
+      "name": "Chiller: Spare Fault 4",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 268,
+      "name": "Chiller: Spare Fault 5",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 269,
+      "name": "Chiller: Evaporator Pump1 Fault",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 270,
+      "name": "Chiller: Evaporator Pump1 Flow Alarm",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 271,
+      "name": "Chiller: Evaporator Pump2 Fault",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 272,
+      "name": "Chiller: Evaporator Pump2 Flow Alarm",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 273,
+      "name": "Chiller: No Chiller Pump Available",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 274,
+      "name": "Chiller: Condenser Pump1 Fault",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 275,
+      "name": "Chiller: Condenser Pump1 Flow Alarm",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 276,
+      "name": "Chiller: Condenser Pump2 Fault",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 277,
+      "name": "Chiller: Condenser Pump2 Flow Alarm",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 278,
+      "name": "Chiller: No Condenser Pump Available",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 279,
+      "name": "Chiller: Chiller Not Available",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 280,
+      "name": "Chiller: No Compressor Available Fault",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 281,
+      "name": "Chiller: Spare Fault 6",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 282,
+      "name": "Chiller: Spare Fault 7",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 283,
+      "name": "Chiller: Spare Fault 8",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 284,
+      "name": "Chiller: Spare Fault 9",
+      "description": "ChillerFaults, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 285,
+      "name": "Chiller: Evaporator Flow Switch",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 286,
+      "name": "Chiller: Condenser Flow Switch",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 287,
+      "name": "Chiller: Evaporator Pump Enable",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 288,
+      "name": "Chiller: Condenser Pump Enable",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 289,
+      "name": "Chiller: Low Lift Active Circuit 1",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 290,
+      "name": "Chiller: Low Lift Active Circuit 2",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 291,
+      "name": "Chiller: Low Lift Active Circuit 3",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 292,
+      "name": "Chiller: Low Lift Active Circuit 4",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 293,
+      "name": "Chiller: Barrel Isolation Circuit 1",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 294,
+      "name": "Chiller: Barrel Isolation Circuit 2",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 295,
+      "name": "Chiller: Barrel Isolation Circuit 3",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 296,
+      "name": "Chiller: Barrel Isolation Circuit 4",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 297,
+      "name": "Chiller: Adiabatic Cooling Active C1",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 298,
+      "name": "Chiller: Adiabatic Cooling Active C2",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 299,
+      "name": "Chiller: Adiabatic Cooling Active C3",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 300,
+      "name": "Chiller: Adiabatic Cooling Active C4",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 301,
+      "name": "Chiller: Low Noise Mode Active",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 302,
+      "name": "Chiller: At Maximum Capacity",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 303,
+      "name": "Chiller: No Compressor Available",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BO",
+      "instance": 304,
+      "name": "Chiller: Freeze Protection Active",
+      "description": "ChillerStatus, offset",
+      "units": "",
+      "access": "R",
+      "states": ""
+    }
+  ]
+}

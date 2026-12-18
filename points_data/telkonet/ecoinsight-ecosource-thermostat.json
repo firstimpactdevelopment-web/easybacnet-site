@@ -1,0 +1,494 @@
+{
+  "manufacturer": "Telkonet",
+  "manufacturer_slug": "telkonet",
+  "model": "EcoInsight / EcoSource thermostat (BACnet via EcoCommander)",
+  "model_slug": "ecoinsight-ecosource-thermostat",
+  "aliases": [
+    "EcoInsight",
+    "EcoSource",
+    "SS6000",
+    "EcoSmart",
+    "EcoCommander"
+  ],
+  "equipment_type": "Occupancy-based room thermostat (energy management)",
+  "applies_to": "Telkonet EcoInsight and EcoSource EcoSmart thermostats presented on BACnet IP through an EcoCommander gateway.",
+  "summary": "Telkonet's EcoSmart thermostats sit on a ZigBee network behind an EcoCommander gateway, which presents each of them to a BMS as its own BACnet IP device. Binary Inputs mirror the relay outputs (aux, heat, cool, fan, changeover, multi-speed, dry contacts) and occupancy; Analog Values carry room temperature and humidity, the mode and fan mode, setpoint and setback limits, recovery time, three current-transformer channels with running maximum, minimum and average, and heat, cool and fan run times. Only the mode, fan mode, user setpoint and active profile are writable.",
+  "bacnet_transport": [
+    "BACnet IP"
+  ],
+  "firmware": "BACnet stack 0.5.9, Telkonet application 1.0.8",
+  "default_device_instance": "25000 for the EcoCommander gateway; 25001 and upwards for the devices behind it",
+  "access_inferred": false,
+  "notes": [
+    "The sheet's own text says the interface presents 32 analog values and 11 binary inputs; the table actually runs AV 0 to AV 32, which is 33 objects, plus BI 0 to BI 10.",
+    "The EcoCommander gateway holds the data: thermostats and sensors report to it about every 15 minutes (the sheet says the interval can be changed in the thermostat firmware), and a BACnet read returns the cached value rather than triggering a fresh read of the device.",
+    "The gateway is device instance 25000 and hands out 25001 upwards to devices as it discovers them; once given, an instance stays with that device. The sheet says the range can be configured.",
+    "The last eight digits of a device's ZigBee MAC become its BACnet address, and the last six of those match the serial number on the device's barcode label.",
+    "Several points are printed as 'Currently N/A' in the sheet; they are listed here with that note and no units.",
+    "This is a 2015 datasheet captured from the Internet Archive; check with Telkonet before relying on it for current firmware."
+  ],
+  "source": {
+    "title": "EcoSmart + BACnet Integration",
+    "doc_number": "BACnet_Rev4",
+    "revision_date": null,
+    "url": "https://web.archive.org/web/2id_/http://www.telkonet.com/datasheets/BACnet_Rev4.pdf",
+    "unofficial": true,
+    "host": "Internet Archive (Wayback Machine)"
+  },
+  "integration": {
+    "summary": "Point the BMS at the EcoCommander (device instance 25000) and discover the thermostats it has created from 25001 upwards. Read AV 0 for room temperature, BI 10 for occupancy and the relay Binary Inputs for what the thermostat is calling for. Write AV 13 for the setpoint and AV 1 and AV 2 for the mode and fan mode. Check AV 15 before trusting a value: readings come from a cache refreshed roughly every 15 minutes.",
+    "minimum_points": [
+      {
+        "ref": "AV 0",
+        "name": "Room Temp.",
+        "why": "Room temperature"
+      },
+      {
+        "ref": "AV 13",
+        "name": "User Setpoint",
+        "why": "Setpoint, writable from the BMS"
+      },
+      {
+        "ref": "AV 1",
+        "name": "Mode",
+        "why": "Off, auto, heat or cool; writable"
+      },
+      {
+        "ref": "AV 2",
+        "name": "Fan Mode",
+        "why": "Fan off, auto, low, medium or high; writable"
+      },
+      {
+        "ref": "BI 10",
+        "name": "Occupancy",
+        "why": "Room occupied"
+      },
+      {
+        "ref": "AV 32",
+        "name": "Relative Humidity",
+        "why": "Room humidity, %"
+      },
+      {
+        "ref": "AV 15",
+        "name": "Age of Data",
+        "why": "How old the cached values are"
+      },
+      {
+        "ref": "BI 2",
+        "name": "Y1 (Cool)",
+        "why": "Cooling call"
+      }
+    ],
+    "enable": "There is no enable or run/stop object. The BMS influences the thermostat only through the writable mode, fan mode, user setpoint and active profile Analog Values.",
+    "heartbeat": "No heartbeat or communication-loss object is listed. Devices report to the gateway about every 15 minutes, and the data-age object is how a BMS spots stale values.",
+    "remote_sensors": null,
+    "setup": [
+      "BACnet IP (Annex J) on UDP 47808; the service starts automatically on the EcoCommander and binds to every Ethernet interface.",
+      "The EcoCommander itself acts as the BBMD; the BACnet network number is 2709.",
+      "Gateway device instance 25000; devices get 25001 and upwards."
+    ],
+    "gotchas": [
+      "No segmentation: the sheet says the thermostat supports neither segmented requests nor responses, so keep read-property-multiple requests small.",
+      "Values can be up to one reporting interval old; AV 15 (Age of Data) on the thermostat and AV 15 (Data Age) on the EcoGuard/EcoSwitch tell you how stale the cached data is.",
+      "The sheet notes that a BACnet integration carries a set-up and an annual fee under Telkonet's service plan."
+    ]
+  },
+  "points": [
+    {
+      "type": "BI",
+      "instance": 0,
+      "name": "AUX",
+      "description": "State of Aux Relay",
+      "units": "",
+      "access": "R",
+      "states": "1=Engaged"
+    },
+    {
+      "type": "BI",
+      "instance": 1,
+      "name": "W1 (Heat)",
+      "description": "State of W1 Relay",
+      "units": "",
+      "access": "R",
+      "states": "1=Engaged"
+    },
+    {
+      "type": "BI",
+      "instance": 2,
+      "name": "Y1 (Cool)",
+      "description": "State of Y1 Relay",
+      "units": "",
+      "access": "R",
+      "states": "1=Engaged"
+    },
+    {
+      "type": "BI",
+      "instance": 3,
+      "name": "G (Fan)",
+      "description": "State of G Relay",
+      "units": "",
+      "access": "R",
+      "states": "1=Engaged"
+    },
+    {
+      "type": "BI",
+      "instance": 4,
+      "name": "O(B)(G2)(Y2) Changeover",
+      "description": "State of O Relay",
+      "units": "",
+      "access": "R",
+      "states": "1=Engaged"
+    },
+    {
+      "type": "BI",
+      "instance": 5,
+      "name": "W2 (Y2)(G2)(G3) Multi-speed",
+      "description": "State of W2 Relay",
+      "units": "",
+      "access": "R",
+      "states": "1=Engaged"
+    },
+    {
+      "type": "BI",
+      "instance": 6,
+      "name": "Heat Valve",
+      "description": "Listed as not currently used",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BI",
+      "instance": 7,
+      "name": "Cool Valve",
+      "description": "Listed as not currently used",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "BI",
+      "instance": 8,
+      "name": "Dry Contact 1",
+      "description": "State of Dry Contact 1",
+      "units": "",
+      "access": "R",
+      "states": "1=Engaged"
+    },
+    {
+      "type": "BI",
+      "instance": 9,
+      "name": "Dry Contact 2",
+      "description": "State of Dry Contact 1",
+      "units": "",
+      "access": "R",
+      "states": "1=Engaged"
+    },
+    {
+      "type": "BI",
+      "instance": 10,
+      "name": "Occupancy",
+      "description": "",
+      "units": "",
+      "access": "R",
+      "states": "1=Occupied"
+    },
+    {
+      "type": "AV",
+      "instance": 0,
+      "name": "Room Temp.",
+      "description": "",
+      "units": "°F",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 1,
+      "name": "Mode",
+      "description": "",
+      "units": "",
+      "access": "W",
+      "states": "0=Unknown, 1=Off, 2=Auto, 3=Heat, 4=Cool"
+    },
+    {
+      "type": "AV",
+      "instance": 2,
+      "name": "Fan Mode",
+      "description": "",
+      "units": "",
+      "access": "W",
+      "states": "0=Unknown, 1=Off, 2=Auto, 3=Low, 4=Medium, 5=High"
+    },
+    {
+      "type": "AV",
+      "instance": 3,
+      "name": "Input #1",
+      "description": "",
+      "units": "A",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 4,
+      "name": "Temp. Probe",
+      "description": "",
+      "units": "°F",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 5,
+      "name": "User Heat Setpoint",
+      "description": "Listed as not currently used",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 6,
+      "name": "User Cool Setpoint",
+      "description": "Listed as not currently used",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 7,
+      "name": "User Setpoint Max",
+      "description": "",
+      "units": "°F",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 8,
+      "name": "User Setpoint Min",
+      "description": "",
+      "units": "°F",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 9,
+      "name": "Setback Limit Max",
+      "description": "",
+      "units": "°F",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 10,
+      "name": "Setback Limit Min",
+      "description": "",
+      "units": "°F",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 11,
+      "name": "Drift Hysterisis",
+      "description": "Listed as not currently used",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 12,
+      "name": "Recovery Time",
+      "description": "",
+      "units": "s",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 13,
+      "name": "User Setpoint",
+      "description": "",
+      "units": "°F",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 14,
+      "name": "Device Type",
+      "description": "EcoSource/EcoInsight = 254 (oxFE), EcoGuard = 225 (0xE1), EcoSwitch = 227(0xE3)",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 15,
+      "name": "Age of Data",
+      "description": "",
+      "units": "s",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 16,
+      "name": "Active Profile",
+      "description": "Listed as not currently used",
+      "units": "",
+      "access": "W",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 17,
+      "name": "Occupancy Bits",
+      "description": "Listed as not currently used",
+      "units": "",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 18,
+      "name": "Max CT1 Value",
+      "description": "",
+      "units": "A",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 19,
+      "name": "Min CT1 Value",
+      "description": "",
+      "units": "A",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 20,
+      "name": "Average CT1 Value",
+      "description": "",
+      "units": "A",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 21,
+      "name": "CT2 Value",
+      "description": "",
+      "units": "A",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 22,
+      "name": "Max CT2 Value",
+      "description": "",
+      "units": "A",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 23,
+      "name": "Min CT2 Value",
+      "description": "",
+      "units": "A",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 24,
+      "name": "Average CT2 Value",
+      "description": "",
+      "units": "A",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 25,
+      "name": "CT3 Value",
+      "description": "",
+      "units": "A",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 26,
+      "name": "Max CT3",
+      "description": "",
+      "units": "A",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 27,
+      "name": "Min CT3",
+      "description": "",
+      "units": "A",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 28,
+      "name": "Average CT3 Value",
+      "description": "",
+      "units": "A",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 29,
+      "name": "Heat Run Time",
+      "description": "",
+      "units": "s",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 30,
+      "name": "Cool Run Time",
+      "description": "",
+      "units": "s",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 31,
+      "name": "Fan Run Time",
+      "description": "",
+      "units": "s",
+      "access": "R",
+      "states": ""
+    },
+    {
+      "type": "AV",
+      "instance": 32,
+      "name": "Relative Humidity",
+      "description": "",
+      "units": "%",
+      "access": "R",
+      "states": ""
+    }
+  ]
+}

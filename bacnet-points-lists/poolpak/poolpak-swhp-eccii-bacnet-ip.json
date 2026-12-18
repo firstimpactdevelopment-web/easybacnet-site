@@ -1,0 +1,632 @@
+{
+ "manufacturer": "PoolPak",
+ "manufacturer_slug": "poolpak",
+ "model": "PoolPak dehumidifier, ECCIII controller, BACnet/IP interface",
+ "model_slug": "poolpak-swhp-eccii-bacnet-ip",
+ "aliases": [
+  "PPK",
+  "SWHP",
+  "ECCIII",
+  "ECC-III",
+  "pCOWeb",
+  "EG5-PPKBNIP"
+ ],
+ "equipment_type": "Natatorium (pool) dehumidifier",
+ "applies_to": "PoolPak dehumidifiers fitted with the ECCIII controller and the Carel pCOWeb BACnet/IP interface card.",
+ "summary": "PoolPak's ECCIII pool dehumidifier presents 58 objects through a Carel pCOWeb card: 45 Analog Values and 13 Binary Values. The Analog Values carry fan and compressor currents, return, outside, supply, pool and cold-surface temperatures, three relative-humidity readings, return-air CO2, the three damper feedbacks and the requested outside-air position, the fuzzy-logic control variables, compressor stage counts and fault counts, and the readable and writeable copies of the return-air temperature, pool 1 and pool 2 temperature, return-air humidity and damper limit set points. Binary Values report flow switches, occupancy, purge, compressor proof and the aux water heaters, and let the BAS force occupied, unoccupied, purge or non-purge mode and clear the alarm flag.",
+ "bacnet_transport": [
+  "BACnet IP"
+ ],
+ "firmware": null,
+ "default_device_instance": "77000",
+ "access_inferred": false,
+ "notes": [
+  "The guide says the dehumidifier must be seen on the network before set point changes take effect, and lists a wrong device instance as a cause of 'set point changes are different than requested'.",
+  "The interface is a Carel card in the controller's serial card slot, so the object map is the controller's, not the card's.",
+  "The controller's own serial settings have to match before the card talks to it: baud rate 19200 and BAS address 1.",
+  "This is a 2010 users guide captured from the Internet Archive; check with PoolPak before relying on it for current units."
+ ],
+ "source": {
+  "title": "PoolPak BACnet/IP BAS Interface Users Guide",
+  "doc_number": "EG5-PPKBNIP",
+  "revision_date": "2010-09-13",
+  "url": "https://web.archive.org/web/20120202043418id_/http://www.poolpak.com:80/download/ppk/PoolPak%20BACnet%20Interface%20-%20EG5-PPKBNIP%20REV-%2020100913.pdf",
+  "unofficial": true,
+  "host": "Internet Archive (Wayback Machine)"
+ },
+ "integration": {
+  "summary": "The card ships as device instance 77000 at 192.168.10.108, so change one or the other before putting a second unit on the network. Read AV 4, AV 11 and AV 15 for return air temperature, return air humidity and pool temperature, and AV 1001 and AV 1002 for the active compressor fault codes. Set points are written to the _W objects and confirmed on the matching _R object. Occupancy and purge are forced with pairs of Binary Values: set one of the pair On and the other Off.",
+  "minimum_points": [
+   {
+    "ref": "AV 4",
+    "name": "RtnAirTemp",
+    "why": "Return air temperature"
+   },
+   {
+    "ref": "AV 11",
+    "name": "RtnAirRH",
+    "why": "Return air humidity, %"
+   },
+   {
+    "ref": "AV 15",
+    "name": "PoolTemp1",
+    "why": "Pool water temperature"
+   },
+   {
+    "ref": "AV 1015",
+    "name": "RtnTempSetp_W",
+    "why": "Write the return air temperature set point"
+   },
+   {
+    "ref": "AV 1009",
+    "name": "RtnTempSetp_R",
+    "why": "Read back the set point the controller accepted"
+   },
+   {
+    "ref": "AV 1001",
+    "name": "Cmpr1ActvFlt",
+    "why": "Most significant active fault, system 1"
+   },
+   {
+    "ref": "BV 13",
+    "name": "ActvAlmPres",
+    "why": "Alarm flag; write Off to clear"
+   },
+   {
+    "ref": "BV 3",
+    "name": "OccMode",
+    "why": "Occupied status"
+   },
+   {
+    "ref": "BV 9",
+    "name": "ForceOcc",
+    "why": "Force occupied mode"
+   }
+  ],
+  "enable": "There is no run/stop object. The BAS steers the unit through the forced occupancy and purge Binary Values and the writeable set points only.",
+  "heartbeat": "No heartbeat or watchdog object is listed; the unit keeps running on its own controls if the BAS stops writing.",
+  "remote_sensors": null,
+  "setup": [
+   "BACnet IP on UDP 47808 (BAC0); factory device instance 77000, IP address 192.168.10.108, netmask 255.255.255.0, gateway 192.168.10.1.",
+   "Factory APDU timeout 5000 ms with 3 retries.",
+   "In the controller's configuration menu (password 9995): baud rate 19200, BAS address 1, LonWorks Inst set to NO, serial port protocol RS485. Cycle control power after changing any of them.",
+   "The card's settings are changed from its own web page: Administrator Area, then Configuration, then the Network or BACnet tab, then reboot the card.",
+   "The Ethernet socket is on the pCOWeb card in the serial slot below the CM1 keypad; keep the run under 300 feet."
+  ],
+  "gotchas": [
+   "Each set point has two objects, a readable one and a writeable one. Write the new value to the writeable object, then read the matching readable object to confirm the controller took it: the controller clamps out-of-range values and the readable object then shows the limit it applied instead.",
+   "The controller's set point limits are return air 75-95 °F, return air humidity 40-65 %, pool water 75-95 °F and damper position 0-100 %. Temperature set points are whole degrees Fahrenheit.",
+   "The active-alarm Binary Value mirrors the red light in the control module's alarm button. Writing it to Off clears the alarm flag; if a fault is still active it goes back to On by itself.",
+   "Occupancy and purge each take a pair of objects, not one: ForceOcc On with ForceUnocc Off forces occupied, and the other way round forces unoccupied. ForcePurge and ForceNoPurge work the same way, and the freeze protection routine still overrides purge.",
+   "Instance numbers are not one continuous run: the live readings are AV 1 to AV 22 and everything else is AV 1001 upwards.",
+   "The guide prints the temperature readings in °C and the temperature set points in °F; the units here are copied as printed. Check a known value on site before you scale anything."
+  ]
+ },
+ "points": [
+  {
+   "type": "AV",
+   "instance": 1,
+   "name": "SplyFanCurr",
+   "description": "Supply Fan Current",
+   "units": "A",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 2,
+   "name": "RtnFanCurr",
+   "description": "Return Fan Current",
+   "units": "A",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 3,
+   "name": "Cmpr1Curr",
+   "description": "Compressor System1 Current",
+   "units": "A",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 4,
+   "name": "RtnAirTemp",
+   "description": "Return Air Temperature",
+   "units": "°C",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 5,
+   "name": "OutsAirTemp",
+   "description": "Outside Air Temperature",
+   "units": "°C",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 6,
+   "name": "ExhDprFdBk",
+   "description": "Actual Exhaust Damper Position (%)",
+   "units": "%",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 7,
+   "name": "RecircDprFdBk",
+   "description": "Actual Recirc Damper Position (%)",
+   "units": "%",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 8,
+   "name": "OutsDprFdBk",
+   "description": "Actual Outside Air Damper Position (%)",
+   "units": "%",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 9,
+   "name": "AirOffEvapTemp",
+   "description": "Air Leaving Evaporator Temperature",
+   "units": "°C",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 10,
+   "name": "SurfTemp",
+   "description": "Cold Surface Temperature",
+   "units": "°C",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 11,
+   "name": "RtnAirRH",
+   "description": "Return Air Relative Humidity",
+   "units": "%",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 12,
+   "name": "OutsAirRH",
+   "description": "Outside Air Relative Humidity",
+   "units": "%",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 13,
+   "name": "AirOffEvapRH",
+   "description": "Air Leaving Evap Relative Humidity",
+   "units": "%",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 14,
+   "name": "Cmpr2Curr",
+   "description": "Compressor System 2 Current",
+   "units": "A",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 15,
+   "name": "PoolTemp1",
+   "description": "Pool Temperature 1",
+   "units": "°C",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 16,
+   "name": "PoolTemp2",
+   "description": "Pool Temperature 2",
+   "units": "°C",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 17,
+   "name": "SplyAirTemp",
+   "description": "Supply Air Temperature",
+   "units": "°C",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 18,
+   "name": "RtnAirCO2Lvl",
+   "description": "Return Air CO2 Level",
+   "units": "ppm",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 19,
+   "name": "FuzzyDprChg",
+   "description": "Fuzzy Logic Damper Control Variable",
+   "units": "",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 20,
+   "name": "FuzzyRatCmprChg2",
+   "description": "Fuzzy Logic Space Temp Ctl Variable",
+   "units": "",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 21,
+   "name": "FuzzyDptCmprChg",
+   "description": "Fuzzy Logic Space Dewpt Ctl Variable",
+   "units": "",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 22,
+   "name": "ReqOutsDprPos",
+   "description": "Requested Outside Air Damper Position",
+   "units": "%",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1001,
+   "name": "Cmpr1ActvFlt",
+   "description": "Cmpr System 1 Active Fault Code",
+   "units": "",
+   "access": "R",
+   "states": "0=Normal operation, no active fault, 1=Compressor system in off mode, 2=System startup active, 3=Return fan not running, 4=Supply fan not running, 5=Fire trip active, 6=Smoke purge active, 7=Return air temp out of range, 8=Both fans not running, 9=Freeze alarm, 11=Low oil pressure, 13=Low refrigerant pressure, 14=High compressor motor temperature, 15=High refrigerant pressure, 16=Compressor current transducer failure, 17=Crankcase heater breaker off, 50=Compressor locked out after 10 faults"
+  },
+  {
+   "type": "AV",
+   "instance": 1002,
+   "name": "Cmpr2ActvFlt",
+   "description": "Cmpr System 2 Active Fault Code",
+   "units": "",
+   "access": "R",
+   "states": "0=Normal operation, no active fault, 1=Compressor system in off mode, 2=System startup active, 3=Return fan not running, 4=Supply fan not running, 5=Fire trip active, 6=Smoke purge active, 7=Return air temp out of range, 8=Both fans not running, 9=Freeze alarm, 11=Low oil pressure, 13=Low refrigerant pressure, 14=High compressor motor temperature, 15=High refrigerant pressure, 16=Compressor current transducer failure, 17=Crankcase heater breaker off, 50=Compressor locked out after 10 faults"
+  },
+  {
+   "type": "AV",
+   "instance": 1003,
+   "name": "CmprStgsDesired",
+   "description": "Compressor Stages Desired (stages)",
+   "units": "",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1004,
+   "name": "CmprStgsHtCool",
+   "description": "Cmpr Stages of Heating / Cooling (stages)",
+   "units": "",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1005,
+   "name": "CmprstgsDpt",
+   "description": "Compressor Stages of Dehumidification (stages)",
+   "units": "",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1006,
+   "name": "Spc1DprLim",
+   "description": "Damper Position Limit Code",
+   "units": "",
+   "access": "R",
+   "states": "0=Normal damper limits, 1=Fire trip, all dampers closed, 2=Smoke purge, 3=Unoccupied with no dew point override, 4=Flywheel AC mode, 5=Outside air below 50 °F, 6=Cooling required, compressor running, 7=Heating or dehumidification, compressor running, 8=Supply temp below 40 °F, 9=Heating with outside air below air-off-evaporator temp, 10=System startup active"
+  },
+  {
+   "type": "AV",
+   "instance": 1007,
+   "name": "Cmpr1FaultCount",
+   "description": "Cmpr System 1 Faults Since Powerup (count)",
+   "units": "",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1008,
+   "name": "Cmpr2FaultCount",
+   "description": "Cmpr System 2 Faults Since Powerup (count)",
+   "units": "",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1009,
+   "name": "RtnTempSetp_R",
+   "description": "Return Air Temp Setpoint (Readable)",
+   "units": "°F",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1010,
+   "name": "PoolTempSetp_R",
+   "description": "Pool 1 Temp Setpoint (Readable)",
+   "units": "°F",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1011,
+   "name": "PoolTemp2Setp_R",
+   "description": "Pool 2 Temp Setpoint (Readable)",
+   "units": "°F",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1012,
+   "name": "RtnRHSetp_R",
+   "description": "Return Air RH Setpoint (Readable)",
+   "units": "%",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1013,
+   "name": "DprMinLimSetp_R",
+   "description": "Min Damper Limit Setpoint (Readable)",
+   "units": "%",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1014,
+   "name": "DprMaxLimSetp_R",
+   "description": "Max Damper Limit Setpoint (Readable)",
+   "units": "%",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1015,
+   "name": "RtnTempSetp_W",
+   "description": "Return Air Temp Setpoint (Writeable)",
+   "units": "°F",
+   "access": "W",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1016,
+   "name": "PoolTempSetp_W",
+   "description": "Pool 1 Temp Setpoint degF (Writeable)",
+   "units": "°F",
+   "access": "W",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1017,
+   "name": "PoolTemp2Setp_W",
+   "description": "Pool 2 Temp Setpoint degF (Writeable)",
+   "units": "°F",
+   "access": "W",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1018,
+   "name": "RtnRHSetp_W",
+   "description": "Return Air RH Setpoint (Writeable)",
+   "units": "%",
+   "access": "W",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1019,
+   "name": "DprMinLimSetp_W",
+   "description": "Min Damper Limit Setpoint (Writeable)",
+   "units": "%",
+   "access": "W",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1020,
+   "name": "DprMaxLimSetp_W",
+   "description": "Max Damper Limit Setpoint (Writeable)",
+   "units": "%",
+   "access": "W",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1021,
+   "name": "AuxAirHtStgs",
+   "description": "Aux Air Heat Stages Active (stages)",
+   "units": "",
+   "access": "R",
+   "states": ""
+  },
+  {
+   "type": "AV",
+   "instance": 1022,
+   "name": "Cmpr1Mode",
+   "description": "Compressor System 1 Mode",
+   "units": "",
+   "access": "R",
+   "states": "0=Compressor off, 1=Air heating, 3=Pool water heating, 4=Air cooling"
+  },
+  {
+   "type": "AV",
+   "instance": 1023,
+   "name": "Cmpr2Mode",
+   "description": "Compressor System 2 Mode",
+   "units": "",
+   "access": "R",
+   "states": "0=Compressor off, 1=Air heating, 3=Pool water heating, 4=Air cooling"
+  },
+  {
+   "type": "BV",
+   "instance": 1,
+   "name": "WtrFlow1OK",
+   "description": "Cmpr System 1 Flow Switch Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 2,
+   "name": "WtrFlow2OK",
+   "description": "Cmpr System 2 Flow Switch Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 3,
+   "name": "OccMode",
+   "description": "Occupied Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 4,
+   "name": "PurgeModeActv",
+   "description": "Purge Mode Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 5,
+   "name": "Cmpr1ACCAllow",
+   "description": "Cmpr System 1 ACC Proof Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 6,
+   "name": "Cmpr2ACCAllow",
+   "description": "Cmpr System 2 ACC Proof Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 7,
+   "name": "AuxWtrHt1",
+   "description": "Aux Pool Water Heater Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 8,
+   "name": "AuxWtrHt2",
+   "description": "Aux Pool Water Heater 2 Status",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 9,
+   "name": "ForceOcc",
+   "description": "Force Occupied Mode (Writeable)",
+   "units": "",
+   "access": "W",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 10,
+   "name": "ForceUnocc",
+   "description": "Force Unoccupied Mode (Writeable)",
+   "units": "",
+   "access": "W",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 11,
+   "name": "ForcePurge",
+   "description": "Force Purge Mode (Writeable)",
+   "units": "",
+   "access": "W",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 12,
+   "name": "ForceNoPurge",
+   "description": "Force Non-Purge Mode (Writeable)",
+   "units": "",
+   "access": "W",
+   "states": "0=Off, 1=On"
+  },
+  {
+   "type": "BV",
+   "instance": 13,
+   "name": "ActvAlmPres",
+   "description": "Active Alarm Present",
+   "units": "",
+   "access": "R",
+   "states": "0=Off, 1=On"
+  }
+ ],
+ "page": "https://easybacnet.com/bacnet-points-lists/poolpak/poolpak-swhp-eccii-bacnet-ip",
+ "note": "Provided as-is. Point availability varies by firmware and options; verify against the live device.",
+ "disclaimer": "DISCLAIMER: reference only, provided AS IS with no warranty. May contain errors or be out of date. You must verify every point against the manufacturer's current documentation and the live device before use. easybacnet.com accepts no liability for its use and is not affiliated with the manufacturer. Terms: https://easybacnet.com/terms#content"
+}
