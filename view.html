@@ -195,6 +195,7 @@
       <button type="submit" id="go">View</button>
     </form>
     <p class="msg" id="msg" role="status"></p>
+    <div id="captcha" class="hidden"></div>
     <p class="lock">Scans are encrypted on the phone or PC with this code. Our server only
     stores scrambled data and can't read it. Your browser unlocks it here. Shared scans
     delete themselves 7 days after the last one was added.</p>
@@ -240,13 +241,41 @@ function left(ms) {
   return h >= 48 ? Math.round(h / 24) + " days" : h + " hours";
 }
 
+let captchaToken = "";
 async function api(path, tries = 3) {
-  const r = await fetch(API + path, { cache: "no-store", referrerPolicy: "no-referrer" });
+  const headers = captchaToken ? { "X-Captcha": captchaToken } : {};
+  captchaToken = "";   // a CAPTCHA answer works once
+  const r = await fetch(API + path, { cache: "no-store", referrerPolicy: "no-referrer", headers });
   const j = await r.json().catch(() => ({}));
   // Busy (many scans in one code): wait and try again rather than failing halfway.
-  if (r.status === 429 && tries > 0) { await new Promise((ok) => setTimeout(ok, 15000)); return api(path, tries - 1); }
-  if (!r.ok) throw new Error(j.error || "Could not reach the server. Try again.");
+  // A wrong-code lockout is not "busy": say so straight away.
+  if (r.status === 429 && !j.locked && tries > 0) { await new Promise((ok) => setTimeout(ok, 15000)); return api(path, tries - 1); }
+  if (!r.ok) { const e = new Error(j.error || "Could not reach the server. Try again."); e.info = j; throw e; }
   return j;
+}
+
+// After too many wrong codes the server asks this browser for a CAPTCHA
+// (Cloudflare Turnstile), loaded only then.
+function loadTurnstile() {
+  if (window.turnstile) return Promise.resolve();
+  return new Promise((ok, no) => {
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.onload = ok; s.onerror = () => no(new Error("Couldn't load the check. Reload the page and try again."));
+    document.head.appendChild(s);
+  });
+}
+async function askCaptcha(siteKey, code) {
+  const box = $("captcha");
+  box.classList.remove("hidden");
+  box.textContent = "";
+  await loadTurnstile();
+  window.turnstile.render(box, { sitekey: siteKey, callback: (token) => {
+    captchaToken = token;
+    box.classList.add("hidden");
+    box.textContent = "";
+    open(code);
+  } });
 }
 
 async function open(raw) {
@@ -281,6 +310,7 @@ async function open(raw) {
   } catch (e) {
     $("out").classList.add("hidden");
     say(e.message || "Something went wrong.", true);
+    if (e.info && e.info.captcha && e.info.siteKey) askCaptcha(e.info.siteKey, code).catch((x) => say(x.message, true));
   } finally { $("go").disabled = false; }
 }
 
