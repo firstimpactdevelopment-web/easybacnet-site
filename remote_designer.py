@@ -303,9 +303,6 @@ footer.site { max-width:76rem; margin:0 auto; padding:1.5rem; color:var(--muted)
         <label class="f">Remote Name<input type="text" id="rName" maxlength="60" required aria-required="true"></label>
         <label class="f">Device ID (instance)<input type="number" id="rDev" min="0" max="4194302" placeholder="e.g. 1001"></label>
       </div>
-      <div class="row">
-        <label class="f">Device name <small>(optional)</small><input type="text" id="rDevName" maxlength="80" placeholder="e.g. AHU-1"></label>
-      </div>
       <details id="advBox" class="adv">
         <summary>Advanced options <small>IP address and port</small></summary>
         <div class="row">
@@ -554,7 +551,6 @@ def _header(on):
 
 _DEVICE_FIELDS = """        <label class="f">Remote Name<input type="text" id="rName" maxlength="60" required aria-required="true"></label>
         <label class="f">Device ID (instance)<input type="number" id="rDev" min="0" max="4194302" placeholder="e.g. 1001"></label>
-        <label class="f">Device name <small>(optional)</small><input type="text" id="rDevName" maxlength="80" placeholder="e.g. AHU-1"></label>
 """
 _TEMPLATES = """<p class="help">Each template is a starting point. Check every point number against your device's points list before you use it.</p>
         <div class="templates" id="templates"></div>"""
@@ -759,9 +755,6 @@ PAGE_F = (_HEAD.replace("<title>Remote Designer (beta)", "<title>Remote Designer
       <div class="rgrid">
         <div>
           <h2>Remote</h2>
-          <div class="row">
-            <label class="f">Device name <small>(optional)</small><input type="text" id="rDevName" maxlength="80" placeholder="e.g. AHU-1"></label>
-          </div>
 """ + _ADV + """        </div>
         <div>
           <h2>Remote code</h2>

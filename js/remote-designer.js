@@ -574,7 +574,6 @@ $("redo").onclick = redo;
 function fillDeviceForm() {
   $("rName").value = model.name;
   $("rDev").value = model.deviceInstance ?? "";
-  $("rDevName").value = model.deviceName;
   $("rIp").value = model.deviceIp;
   $("rPort").value = model.devicePort || 47808;
   // Advanced (IP/port) stays folded unless this remote uses it.
@@ -661,13 +660,12 @@ $("gridRows").onchange = () => {
 };
 
 let devTimer;
-for (const id of ["rName", "rDev", "rDevName", "rIp", "rPort"]) {
+for (const id of ["rName", "rDev", "rIp", "rPort"]) {
   $(id).addEventListener("input", () => {
     checkDevice();
     const d = num($("rDev").value);
     model.name = $("rName").value;
     model.deviceInstance = Number.isInteger(d) && d >= 0 && d < MAX_INSTANCE ? d : null;
-    model.deviceName = $("rDevName").value;
     model.deviceIp = $("rIp").value.trim();
     const p = num($("rPort").value);
     model.devicePort = Number.isInteger(p) && p > 0 && p < 65536 ? p : 47808;
@@ -1277,7 +1275,7 @@ function renderCodeArea() {
   const copy = (t, what) => navigator.clipboard?.writeText(t).then(() => setCodeMsg(what + " copied.", "ok"), () => setCodeMsg("Couldn't copy. Select the code and copy it by hand.", "err"));
   $("copyCode").onclick = () => copy(pretty, "Code");
   $("copyMsg").onclick = () => copy(
-    `Here's an Easy BACnet remote for ${model.deviceName.trim() || "device " + model.deviceInstance}. ` +
+    `Here's an Easy BACnet remote: ${model.name.trim() || "device " + model.deviceInstance}. ` +
     `In the Easy BACnet app: Custom Remotes > menu > Get remote by code, then type ${pretty}. ` +
     `The code works until ${fmtDate(lastCode.expires)}. ` +
     `It downloads a copy: if the remote is changed later, download it again with the same code.`, "Message");
